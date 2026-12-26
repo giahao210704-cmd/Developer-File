@@ -1,0 +1,91 @@
+name: Agentic Apps CI and retail sync
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Update the approved retail snapshot in ADB'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 19 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name != 'schedule' || vars.RETAIL_NIGHTLY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      RUN_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Build, lint, type-check and test in Chromium
+        run: |
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          bash deploy/runbook.sh build
+      - name: Build a clean container and check the embedded store
+        run: |
+          docker build -f deploy/Containerfile --tag studio:ci .
+          docker run --network none --rm studio:ci python -c "from control.storage import RunStore; assert RunStore().check()['readable']"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: studio-runtime
+          path: fusion-studio.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  sync:
+    needs: verify
+    if: >-
+      github.repository == 'giahao210704-cmd/Developer-File' &&
+      github.ref == 'refs/heads/main' && vars.RETAIL_SYNC_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.RETAIL_NIGHTLY == 'true'))
+    environment: retail-adb
+    concurrency:
+      group: retail-adb
+      cancel-in-progress: false
+    timeout-minutes: 8
+    # Isolated ephemeral VCN runner group restricted to this workflow on main.
+    runs-on:
+      group: studio-retail-vcn
+      labels: retail-sync
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            control
+            data
+      - name: Check the read-only Jupyter export
+        run: python3 -m control.retail_sync /run/jupyter/retail.csv > /dev/null
+      - name: Verify and commit one snapshot
+        if: github.event_name == 'schedule' || inputs.apply
+        env:
+          WORKFLOW_STORE: adb
+          ADB_WALLET_DIR: /run/adb
+          ADB_DSN: ${{ vars.ADB_DSN }}
+          ADB_USER: ${{ secrets.ADB_WRITER_USER }}
+          ADB_PASSWORD: ${{ secrets.ADB_WRITER_PASSWORD }}
+          ADB_WALLET_PASSWORD: ${{ secrets.ADB_WALLET_PASSWORD }}
+        run: python3 -m control.retail_sync /run/jupyter/retail.csv --target adb --apply > /dev/null

@@ -205,3 +205,52 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Frontend
+node_modules/
+.vite/
+/fusion-builder.tar.gz
+.wheels/
+*.sqlite3*
+smart-allocation.tar.gz
+
+# Studio release
+fusion-studio.tar.gz
+Fusion-Agent-Studio.html
+.terraform/
+*.tfstate*
+*.tfvars
+backend.hcl
+.env.*
+!.env.example
+.vercel/
+
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+Oracle-Agentic-Application-Builder.html
+
+studio-runs.sqlite3*
+
+# Oracle mTLS material
+Wallet_*/
+Wallet_*.zip
+ewallet.*
+cwallet.sso
+tnsnames.ora
+sqlnet.ora
+keystore.jks
+truststore.jks
+ojdbc.properties
+
+# Local Jupyter output and private deployment material
+*.csv
+*.parquet
+*.ipynb
+!notebooks/retail_export.ipynb
+*.pem
+*.p12
+*.key
+*.jks

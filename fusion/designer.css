@@ -1,0 +1,631 @@
+/* Workflow desk. The graph remains in Cartesian coordinates for RTL locales. */
+.designPage {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: radial-gradient(ellipse at 48% 52%, #05435a, #073443 72%);
+  --line: #285669;
+  --muted: #abcdcf;
+  --card: #0b3d4e;
+  --accent: #f3cc85;
+  --base: #072d39;
+  --bg: #042531;
+  --side: #052631;
+  --active: #10495c;
+  color: #f6fbfc;
+}
+.designPage:before,
+.catalogPage:before,
+.fusionStudio:has(.bar):before {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: repeating-linear-gradient(
+    107deg,
+    #e3c08c 0 7%,
+    #708891 7% 9%,
+    #513f4f 9% 15%,
+    #d9a789 15% 18%,
+    #c45f49 18% 24%,
+    #8eacb5 24% 32%,
+    #e4d5b8 32% 37%,
+    #7a4850 37% 44%
+  );
+  z-index: 3;
+}
+.designTitle,
+.designTools,
+.designFooter,
+.workHead,
+.stepCard,
+.canvasBadge,
+.turn > div,
+.testControls,
+.runStatus,
+.binaryChoice,
+.detailsTabs,
+.editorActions,
+.chatBottom form,
+.nodeGroup button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.designTitle {
+  padding: 17px 20px 12px;
+  flex: none;
+  gap: 12px;
+  min-width: 0;
+}
+.designTitle > button:first-child {
+  background: #1b647b;
+  border-radius: 4px;
+  align-self: flex-start;
+  padding: 6px;
+}
+.designTitle > div:first-of-type {
+  flex: 1;
+  min-width: 100px;
+}
+.designTitle h1,
+.designTitle small,
+.workHead h2,
+.stepCard strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.designTitle h1 {
+  font-size: 21px;
+  letter-spacing: -0.45px;
+  font-weight: 700;
+}
+.designTitle small {
+  display: block;
+  color: #c6dde1;
+  font-size: 12px;
+}
+.designTools,
+.designFooter,
+.canvasBadge {
+  background: #04232edb;
+  border: 1px solid #305260;
+  border-radius: 9px;
+  gap: 4px;
+  padding: 5px;
+  flex: none;
+}
+.designTools i,
+.designFooter i {
+  height: 18px;
+  width: 1px;
+  background: #32525d;
+  margin-inline: 4px;
+}
+.designPage button {
+  border-radius: 5px;
+  color: #f1f8fb;
+  font-size: 13px;
+}
+.designPage button:is(:hover, :focus-visible):not(:disabled),
+.designPage .is-active,
+.designPage button[aria-pressed='true'] {
+  background: #14516a;
+  color: white;
+}
+.designPage :is(.icon, .canvasBadge button) {
+  min-height: 32px;
+  min-width: 32px;
+}
+.flowDesk {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  isolation: isolate;
+  padding: 0 12px 12px;
+  gap: 8px;
+}
+.designCanvas {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  margin-bottom: 42px;
+}
+.designCanvas .react-flow__handle {
+  background: #397d90;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #99d3e0;
+}
+.designCanvas .react-flow__handle:hover {
+  background: #ffd786;
+  border-color: #ffd786;
+  box-shadow: 0 0 0 3px #ffd78655;
+}
+.stepCard {
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid #47808b;
+  background: #08506a;
+  box-shadow: 0 4px 9px #01242c3b;
+  border-radius: 10px;
+  gap: 12px;
+  transition:
+    border-color var(--fast),
+    box-shadow var(--fast);
+}
+.stepIcon,
+.nodeGroup button i {
+  color: white;
+  display: grid;
+  place-items: center;
+  background-image:
+    repeating-linear-gradient(125deg, #fff1 0 1px, transparent 1px 4px),
+    linear-gradient(60deg, #15152c33 30%, transparent 30% 80%, #fff2 80%);
+  flex: none;
+}
+.stepIcon {
+  align-self: stretch;
+  width: 45px;
+  border-radius: 8px 0 0 8px;
+}
+.stepIcon svg.lucide {
+  width: 22px;
+  height: 22px;
+}
+.stepCard > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+}
+.stepCard strong {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.stepCard small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: #c8e2e7;
+}
+.stepCard .bpDot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid #8dc9d6;
+  margin: 0 10px auto 0;
+  align-self: end;
+  margin-bottom: 7px;
+  margin-top: auto;
+}
+.stepCard.done {
+  border-color: #7eb66f;
+}
+.stepCard.done > svg {
+  position: absolute;
+  right: 5px;
+  top: -11px;
+  background: #61a24e;
+  border-radius: 50%;
+  padding: 2px;
+}
+.stepCard.related {
+  border-color: #49d8db;
+  box-shadow: 0 0 0 1px #49d8db;
+}
+.stepCard.focus,
+.stepCard.paused {
+  border-color: #ffd377;
+  box-shadow:
+    0 0 0 1px #ffd377,
+    0 0 18px #a8f0fa33;
+}
+.stepCard button.bpOn,
+.stepCard .bpDot:hover {
+  background: #f05143 !important;
+  border-color: #ffa389;
+}
+.stepCard.running {
+  outline: 3px solid #4be2d3;
+  animation: runPulse 1s infinite alternate;
+}
+@keyframes runPulse {
+  to {
+    box-shadow: 0 0 0 9px #319db531;
+  }
+}
+.canvasBadge {
+  position: absolute;
+  inset: 8px auto auto 10px;
+  z-index: 5;
+}
+.canvasBadge button,
+.designFooter button:not(.icon),
+.testControls button:not(.icon),
+.outlined,
+.workInner .row button:not(.icon) {
+  padding: 7px 12px;
+}
+.designFooter {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  background: #021c26fa;
+  box-shadow: 0 3px 12px #00141d54;
+  white-space: nowrap;
+}
+.designFooter button:not(.icon) {
+  background: #0c4256;
+}
+.designPage button.releaseFlow,
+.designPage .darkRun {
+  background: #faf8f5;
+  color: #0a2431;
+  font-weight: 600;
+}
+.workDrawer,
+.testChat {
+  border: 1px solid #27607366;
+  background: #062e3bde;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  z-index: 6;
+  min-height: 0;
+  overflow: hidden;
+  flex: none;
+  transition: width var(--normal);
+}
+.workDrawer {
+  width: clamp(310px, 26%, 430px);
+  background: #03242eed;
+  animation: slideWork var(--normal) var(--ease);
+}
+.testChat {
+  width: clamp(225px, 20%, 375px);
+  background: #062b369e;
+}
+.wideDrawer {
+  width: min(52%, 700px);
+}
+@keyframes slideWork {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.workHead {
+  padding: 12px 14px 6px;
+  flex: none;
+  gap: 3px;
+}
+.workHead h2 {
+  margin-inline-end: auto;
+  font-size: 16px;
+  letter-spacing: -0.3px;
+}
+.workInner,
+.chatStream,
+.promptSettings,
+.chatIntro {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.workInner,
+.chatStream {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 8px 18px 24px;
+}
+.workInner > * {
+  flex: none;
+}
+.workInner .stack {
+  gap: 14px;
+  min-width: 0;
+}
+.workInner p,
+.workInner small,
+.chatIntro p,
+.chatBottom small {
+  font-size: 12px;
+  color: #b2ced6;
+}
+.designPage [role='alert'] {
+  color: #ffb1a0;
+}
+.designPage :is(input, select, textarea) {
+  color: white;
+  background-color: #062d38;
+  border: 1px solid #426371;
+  min-width: 0;
+  font-size: 13px;
+  border-radius: 5px;
+}
+.nodeGroup button {
+  color: var(--ink);
+  justify-content: flex-start;
+  width: 100%;
+  border-bottom: 1px solid #285060;
+  padding: 7px 0;
+  cursor: grab;
+}
+.nodeGroup button i {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+}
+.nodeGroup button > svg,
+.testControls .icon {
+  margin-inline-start: auto;
+}
+.workInner .outlined,
+.removeStep {
+  padding: 9px;
+  border: 1px solid #365d69;
+}
+.designPage .removeStep {
+  color: #ffac9b;
+}
+.runStatus,
+.nodeResults b {
+  color: #9bd675;
+  font-weight: 550;
+}
+.traceEntry,
+.workInner .answerBox,
+.historyLine,
+.blockInfo,
+.nodeResults pre {
+  border-radius: 7px;
+  border: 1px solid #144150;
+  padding: 12px;
+  background: #001d26;
+  overflow-wrap: anywhere;
+}
+.workInner .answerBox {
+  color: #e9fafc;
+  font-size: 14px;
+}
+.traceEntry summary {
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.traceEntry summary svg {
+  float: right;
+}
+.traceEntry span,
+.nodeResults small {
+  display: block;
+  margin: 12px 0 4px;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #b2d1d9;
+}
+.traceEntry pre,
+.nodeResults pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 230px;
+  overflow: auto;
+  color: #e2f7f9;
+  font: 12px/1.5 monospace;
+}
+.historyLine {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+}
+.chatStream {
+  padding: 16px;
+}
+.chatIntro {
+  align-items: flex-start;
+  margin-block: auto;
+  gap: 12px;
+}
+.chatIntro .logo,
+.turn .logo {
+  color: #e35942;
+  width: 24px;
+  flex: none;
+}
+.chatIntro button,
+.chatState {
+  padding: 10px 12px;
+  background: #0c4050;
+  border: 1px solid #25586a;
+  text-align: start;
+  line-height: 1.5;
+}
+.turn p,
+.processing {
+  background: #021d27;
+  border-radius: 8px;
+  padding: 13px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.turn > p {
+  margin: 0 0 16px auto;
+  background: #0c5166;
+  max-width: 91%;
+  width: fit-content;
+}
+.turn > div {
+  align-items: flex-start;
+}
+.turn .logo {
+  margin-top: 12px;
+  width: 19px;
+}
+.chatBottom {
+  margin: 12px;
+}
+.chatBottom form {
+  background: #001c25;
+  border-radius: 7px;
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+.chatBottom textarea {
+  border: none;
+  flex: 1;
+  background: transparent;
+  resize: none;
+  padding: 4px 0;
+  line-height: 1.5;
+}
+.promptSettings strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.binaryChoice {
+  margin-top: 6px;
+  gap: 2px;
+  border: 1px solid #315060;
+  width: fit-content;
+  padding: 3px;
+  border-radius: 5px;
+}
+.binaryChoice button,
+.detailsTabs button {
+  padding: 7px 12px;
+}
+.detailsTabs {
+  border-bottom: 1px solid #20434f;
+}
+.detailsTabs button[aria-pressed='true'] {
+  color: #f3ca80;
+  background: none;
+  border-bottom: 2px solid #f3ca80;
+  border-radius: 0;
+}
+.editorField {
+  background: #1c2d3b;
+  border: 1px solid #506575;
+  border-radius: 5px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.editorField > div:first-child {
+  display: flex;
+}
+.editorField pre,
+.editorField textarea {
+  white-space: pre;
+  font:
+    12px/1.55 ui-monospace,
+    monospace;
+  color: #ebedf5;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 12px 9px;
+  resize: vertical;
+}
+.editorField pre {
+  color: #879aa8;
+  overflow: hidden;
+  max-height: 137px;
+  flex: none;
+  min-width: 28px;
+}
+.editorField textarea {
+  flex: 1;
+  white-space: pre-wrap;
+  padding-inline-start: 1px;
+  border-radius: 0;
+}
+.editorActions {
+  justify-content: flex-end;
+  background: #0e2431;
+  padding: 5px;
+}
+.editorActions button {
+  padding: 4px 8px;
+  font-size: 11px;
+  border: 1px solid #425b6a;
+}
+@media (max-width: 1170px) {
+  .designTitle small {
+    display: none;
+  }
+  .testChat {
+    width: 218px;
+  }
+  .flowDesk {
+    padding-inline: 5px;
+  }
+  .workDrawer {
+    width: 295px;
+  }
+  .wideDrawer {
+    width: 420px;
+  }
+  .designTitle {
+    gap: 5px;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 950px) {
+  .designTitle {
+    padding-inline-start: 56px;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 13px;
+  }
+  .designTitle h1 {
+    font-size: 16px;
+  }
+  .designTools {
+    order: 5;
+    flex: 1;
+    justify-content: center;
+    overflow-x: auto;
+    margin-inline-start: -46px;
+    padding: 1px 6px;
+    gap: 1px;
+  }
+  .workDrawer,
+  .testChat {
+    position: absolute;
+    inset: 0 6px 67px auto;
+    width: min(96%, 390px);
+    background: #022631;
+  }
+  .workDrawer {
+    z-index: 7;
+  }
+  .designFooter {
+    bottom: 7px;
+    gap: 1px;
+    max-width: 98%;
+    padding: 3px;
+    overflow: auto;
+  }
+  .designFooter button:not(.icon) {
+    padding: 7px 8px;
+  }
+  .designFooter button:nth-child(2),
+  .designFooter i,
+  .designFooter button:not(.icon) svg {
+    display: none;
+  }
+  .designCanvas {
+    margin-bottom: 50px;
+  }
+  .flowDesk.hasPane .canvasBadge {
+    display: none;
+  }
+}

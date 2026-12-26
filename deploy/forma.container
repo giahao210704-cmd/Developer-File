@@ -1,0 +1,14 @@
+[Unit]
+Description=Fusion Agent Studio
+After=network-online.target
+
+[Container]
+Image=localhost/fusion-studio:current
+PublishPort=127.0.0.1:3000:3000
+Volume=fusion-studio-data:/data
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

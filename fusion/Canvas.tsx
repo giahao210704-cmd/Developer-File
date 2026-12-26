@@ -1,0 +1,1345 @@
+import { PageFrame } from './PageFrame'
+import { isWorkerRequest, workerNumber } from './worker-intent'
+import { tr, phrase } from './locale'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  rectSortingStrategy,
+  arrayMove,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { animate, motion, useReducedMotion } from 'motion/react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpRight,
+  Boxes,
+  Bot,
+  PanelLeft,
+  ChartNoAxesCombined,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  Copy,
+  Ellipsis,
+  GripVertical,
+  Landmark,
+  Package,
+  Plus,
+  SendHorizontal,
+  Settings2,
+  Sparkles,
+  Trash2,
+  Truck,
+  Headset,
+  Users,
+  X,
+} from 'lucide-react'
+import {
+  type App,
+  type Widget,
+  type Binding,
+  uid,
+  kinds,
+  makeWidget,
+  agentNames,
+  defaultBinding,
+  domainOf,
+} from './schema'
+import {
+  evaluate,
+  metric,
+  summary,
+  priorities,
+  ask,
+  askRetail,
+  match,
+  compact,
+  records,
+  type Snapshot,
+} from './retail'
+import { runControl, inspectGraph } from './control'
+import { audit, go, edit, set, modal, notify, runWorkflow, useStudio } from './store'
+import { Empty, Field, Icon, Pop, Select, Window } from './ui'
+import { testTeam, templates } from './teams'
+import { Corner } from './Art'
+import { BoundTable } from './Sources'
+import { Plot, Ring, legends } from './Plots'
+
+const colors = {
+  Inventory: '#27d2bf',
+  Sales: '#70b3fe',
+  Workforce: '#b8a1fc',
+  Financial: '#f5b84b',
+  Operations: '#84cc65',
+  Service: '#df9382',
+}
+const icons = {
+  Inventory: Package,
+  Sales: ChartNoAxesCombined,
+  Workforce: Users,
+  Financial: Landmark,
+  Operations: Truck,
+  Service: Headset,
+}
+export function setWidget(app: App, id: string, change: Partial<Widget>) {
+  edit({ widgets: app.widgets.map((w) => (w.id === id ? { ...w, ...change } : w)) })
+}
+export const agentMime = 'application/x-fusion-agent'
+export function bindAgent(app: App, w: Widget, id: string) {
+  const agent = app.agents.find((a) => a.id === id)
+  if (!agent) return
+  const allowed = agent.permissions ?? kinds
+  if (!allowed.length || (w.table && !allowed.includes(w.kind)))
+    return notify('Enable widget permissions for this agent first.')
+  setWidget(app, w.id, {
+    agent: agent.id,
+    binding: defaultBinding(agent.id),
+    kind: allowed.includes(w.kind) ? w.kind : allowed[0],
+  })
+  set({ selected: w.id })
+}
+export function Summary({ app, data }: { app: App; data: Snapshot }) {
+  return (
+    <motion.section layout="position" className="summary">
+      <svg viewBox="0 0 240 132" preserveAspectRatio="none" aria-hidden>
+        {Array.from({ length: 19 }, (_, i) => (
+          <path
+            key={i}
+            d={`M ${20 + i * 5} 150 Q ${60 + i * 7} ${65 - i * 3} ${115 + i * 4} ${75 - i * 3} T 255 ${12 - i * 5}`}
+            stroke="#409991"
+            opacity={0.38 - i * 0.011}
+            strokeWidth=".9"
+            fill="none"
+          />
+        ))}
+      </svg>
+      <div className="flex items-center gap-2">
+        <Sparkles />
+        <h3>{tr('Executive Summary')}</h3>
+      </div>
+      <p>{summary(app, data)}</p>
+    </motion.section>
+  )
+}
+function Count({ value, unit }: { value: number; unit: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const reduce = useReducedMotion()
+  useEffect(() => {
+    const el = ref.current!
+    const a = animate(0, value, {
+      duration: reduce ? 0 : 0.6,
+      onUpdate: (n) => {
+        el.textContent = unit === 'B VND' ? compact(n) : Math.round(n) + (unit === '%' ? '%' : '')
+      },
+    })
+    return () => a.stop()
+  }, [value, unit, reduce])
+  return <span ref={ref}>{value}</span>
+}
+function Key({ color, text }: { color: string; text: string }) {
+  return (
+    <span className="key">
+      <i style={{ background: color }} />
+      {tr(text)}
+    </span>
+  )
+}
+export function RenderWidget({ w, data: d, app }: { w: Widget; data: Snapshot; app: App }) {
+  const m = metric(d, w.binding)
+  const agent = app.agents.find((a) => a.id === w.agent)!
+  const role = useStudio((s) => s.role)
+  const selected = useStudio((s) => s.selected)
+  const logs = useStudio((s) => s.logs)
+  const [record, choose] = useState(0)
+  const rows = (d.rows ?? records).filter(
+    (r) => d.source === 'Vietnam retail network' || r[1] === d.source,
+  )
+  const item = rows[record] || rows[0]
+  const number = (
+    <div className="metric">
+      <b>
+        <Count value={m.value} unit={m.unit} />
+      </b>
+      {m.unit === 'at-risk SKUs' ? (
+        <small>{tr('SKUs at risk')}</small>
+      ) : m.unit === 'B VND' ? (
+        <small>VND</small>
+      ) : null}
+      <span className={'trend ' + (m.risk ? 'warning' : 'success')}>
+        {!m.risk && <ArrowUpRight />}
+        {tr(m.change)}
+      </span>
+    </div>
+  )
+  const run = () => runWorkflow(false, app, w.actionId)
+  if (agent.permissions && !agent.permissions.includes(w.kind))
+    return (
+      <Empty>
+        {w.kind} disabled in widget permissions for {tr(agent.name)}.
+      </Empty>
+    )
+  if (
+    !agent.roles.includes(role) ||
+    !agent.tools.includes(w.table ? 'Read bound table' : 'Read retail snapshot')
+  )
+    return <Empty>Access restricted for {tr(agent.name)}. Check Security and Tools.</Empty>
+  if (w.table) return <BoundTable binding={w.table} />
+  const text = /short|brief/i.test(w.prompt) ? m.insight.split('.')[0] + '.' : m.insight
+  switch (w.kind) {
+    case 'Sankey':
+      return (
+        <>
+          <small>Revenue by city and district · billion VND</small>
+          <Plot widget={w} data={d} />
+        </>
+      )
+    case 'Message List':
+      return (
+        <div className="auto messageList">
+          <p>{m.insight}</p>
+          {rows.slice(0, 3).map((r, i) => (
+            <button key={r[0]} className="record" onClick={() => modal('details:' + w.id)}>
+              {r[0]}
+              <small>
+                {w.binding === 'Service'
+                  ? ['Delivery delay', 'Return requested', 'Escalated case'][i]
+                  : r[3] + ' stock exceptions'}
+              </small>
+            </button>
+          ))}
+        </div>
+      )
+    case 'Change List':
+      return (
+        <div className="auto messageList">
+          <p>{w.binding} · recent changes</p>
+          {logs.filter((l) => l.appId === app.id).length ? (
+            logs
+              .filter((l) => l.appId === app.id)
+              .map((l, i) => (
+                <div className="record" key={i}>
+                  {l.title}
+                  <small>{l.detail}</small>
+                </div>
+              ))
+          ) : (
+            <Empty>No changes recorded.</Empty>
+          )}
+        </div>
+      )
+    case 'Artifacts Review':
+      return (
+        <div className="auto messageList">
+          {app.comms.map((c) => (
+            <button className="record" key={c.id} onClick={() => modal('message:' + c.id)}>
+              {c.title}
+              <small>{c.channel} · Review</small>
+            </button>
+          ))}
+          {!app.comms.length && <Empty>No templates available.</Empty>}
+        </div>
+      )
+    case 'Multicard':
+      return (
+        <div className="grid2 auto multiCard">
+          {rows.map((r) => (
+            <div key={r[0]}>
+              <small>{r[0]}</small>
+              <h3>
+                {w.binding === 'Workforce'
+                  ? r[4] + '% ready'
+                  : w.binding === 'Inventory'
+                    ? r[3] + ' at risk'
+                    : compact(r[2])}
+              </h3>
+            </div>
+          ))}
+        </div>
+      )
+    case 'Area Chart':
+    case 'Line Chart':
+    case 'Bar Chart':
+    case 'Forecast Chart':
+    case 'Heatmap':
+      return (
+        <>
+          {number}
+          <Plot widget={w} data={d} />
+          {['Line Chart', 'Area Chart', 'Forecast Chart'].includes(w.kind) && (
+            <div className="legend">
+              <Key
+                color={w.binding === 'Inventory' ? legends.teal : legends.blue}
+                text={w.binding === 'Inventory' ? 'At risk' : 'Actual'}
+              />
+              <Key
+                color={w.binding === 'Inventory' ? legends.gold : legends.teal}
+                text={
+                  w.kind === 'Forecast Chart'
+                    ? 'Forecast'
+                    : w.binding === 'Inventory'
+                      ? 'Safety limit'
+                      : 'Plan'
+                }
+              />
+            </div>
+          )}
+        </>
+      )
+    case 'Donut Chart': {
+      const v = Math.min(100, Math.round(m.value)),
+        training = Math.round((100 - v) * 0.625)
+      return (
+        <div className="donut">
+          <div>
+            <Plot widget={w} data={d} />
+            <Ring value={v} />
+          </div>
+          <div className="stack">
+            {['Ready', 'Training', 'Open'].map((label, i) => (
+              <div className="row" key={label}>
+                <Key color={[legends.teal, legends.blue, legends.gold][i]} text={label} />
+                <strong>{[v, training, 100 - v - training][i]}%</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      )
+    }
+    case 'Data Table':
+      if (w.binding === 'Financial')
+        return (
+          <div className="auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>{tr('District')}</th>
+                  <th>{tr('Plan')}</th>
+                  <th>{tr('Actual')}</th>
+                  <th>{tr('Change')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(([district, , revenue]) => (
+                  <tr key={district}>
+                    <td>{district}</td>
+                    <td>{compact(revenue * 0.93)}</td>
+                    <td>{compact(revenue)}</td>
+                    <td className="success">+{compact(revenue * 0.07)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      return (
+        <div className="auto">
+          <table>
+            <thead>
+              <tr>
+                <th>District</th>
+                <th>VND</th>
+                <th>{tr('Risk')}</th>
+                <th>{tr('Ready')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r[0]}>
+                  <td>{r[0]}</td>
+                  <td>{compact(r[2])}</td>
+                  <td>{r[3]}</td>
+                  <td>{r[4]}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    case 'Record List':
+      if (w.binding === 'Sales')
+        return (
+          <div className="auto dealRows">
+            {rows.map(([district, city, revenue, risk], i) => (
+              <button
+                key={district}
+                aria-expanded={record === i}
+                className="record"
+                onClick={() => choose(record === i ? -1 : i)}
+              >
+                <span>
+                  <strong>
+                    {district} · {compact(0.67 * revenue)}
+                  </strong>
+                  {record === i && (
+                    <small>
+                      {city} · {risk} {tr('SKUs at risk')}
+                    </small>
+                  )}
+                </span>
+                <b className={risk >= 7 ? 'danger' : risk >= 4 ? 'warning' : 'success'}>
+                  {tr(risk >= 7 ? 'High risk' : risk >= 4 ? 'At risk' : 'Healthy')}
+                </b>
+                <ChevronRight />
+              </button>
+            ))}
+          </div>
+        )
+      return (
+        <div className="auto">
+          {rows.map((r, i) => (
+            <button className="record" key={r[0]} onClick={() => choose(i)}>
+              {r[0]}
+              <span>
+                {record === i ? r[3] + ' at risk · ' : ''}
+                {compact(r[2])}
+              </span>
+            </button>
+          ))}
+        </div>
+      )
+    case 'Record Detail':
+      return (
+        <div className="fill stack">
+          <select aria-label="District" value={item[0]} onChange={(e) => choose(e.target.selectedIndex)}>
+            {rows.map((r) => (
+              <option key={r[0]}>{r[0]}</option>
+            ))}
+          </select>
+          <p>
+            {item[1]} · {compact(item[2])} revenue · {item[3]} at-risk SKUs · {item[4]}% ready
+          </p>
+        </div>
+      )
+    case 'Timeline':
+      return (
+        <div className="auto">
+          {logs
+            .filter((l) => l.appId === app.id)
+            .slice(0, 6)
+            .map((l, i) => (
+              <p key={i}>✓ {l.title}</p>
+            ))}
+          {!logs.some((l) => l.appId === app.id) && <Empty>No activity yet.</Empty>}
+        </div>
+      )
+    case 'Workflow Flow':
+      return (
+        <div className="auto">
+          {app.nodes.map((n) => (
+            <p key={n.id}>↓ {n.title}</p>
+          ))}
+        </div>
+      )
+    case 'Progress Tracker':
+      return (
+        <div className="fill">
+          {number}
+          <progress max="100" value={Math.min(m.value, 100)} />
+          <p>{text}</p>
+        </div>
+      )
+    case 'Priority List':
+      return (
+        <div className="auto">
+          {priorities(app, d).map((p) => (
+            <button key={p.title} onClick={() => modal('priority:' + p.binding)} className="record">
+              {p.title}
+              <ChevronRight />
+            </button>
+          ))}
+        </div>
+      )
+    case 'Action Panel':
+      return (
+        <div className="fill stack">
+          <button className="btn primary" onClick={run}>
+            {tr('Run workflow')}
+          </button>
+          <button className="btn" onClick={() => modal('history')}>
+            {tr('Execution history')}
+          </button>
+        </div>
+      )
+    case 'Approval Card':
+      return (
+        <div className="fill stack">
+          <p>{text}</p>
+          <button className="btn" onClick={() => modal('priority:' + w.binding)}>
+            Review request
+          </button>
+        </div>
+      )
+    case 'Summary Card':
+      return <p className="fill">{summary(app, d)}</p>
+    case 'Insight Card':
+      return (
+        <div className="fill stack">
+          <Sparkles />
+          <p>{text}</p>
+          <small>
+            {tr(agent.name)} · {tr('Simulated')}
+          </small>
+        </div>
+      )
+    case 'Alert Card':
+      return (
+        <div className={'fill stack ' + (m.risk ? 'warning' : 'success')}>
+          {m.risk ? <CircleAlert /> : <Check />}
+          <strong>{text}</strong>
+        </div>
+      )
+    case 'Recommendation Card':
+      return (
+        <div className="fill stack">
+          <p>{text}</p>
+          <button className="link" onClick={run}>
+            Review recommended workflow <ArrowUpRight />
+          </button>
+        </div>
+      )
+    default:
+      return (
+        <div className="fill">
+          {number}
+          <p>{text}</p>
+          {selected === w.id && <small>{tr(agent.name)}</small>}
+        </div>
+      )
+  }
+}
+function Tile({
+  app,
+  w,
+  index,
+  layout,
+  data,
+  runtime,
+}: {
+  app: App
+  w: Widget
+  index: number
+  layout: boolean
+  data: Snapshot
+  runtime: boolean
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: w.id,
+    disabled: runtime,
+  })
+  const selected = useStudio((s) => s.selected === w.id)
+  const [size, resize] = useState<{ height: number; span: number }>()
+  const drag = useRef({ x: 0, y: 0, col: 50, start: 6 })
+  const span = size?.span ?? (app.columns === 1 ? 12 : app.columns === 3 && w.span === 6 ? 4 : w.span)
+  const move = (delta: number) =>
+    edit({
+      widgets: arrayMove(
+        app.widgets,
+        index,
+        Math.max(0, Math.min(app.widgets.length - 1, index + delta)),
+      ),
+    })
+  const open = () => set({ selected: w.id })
+  const Symbol = icons[w.binding]
+  const reduced = useReducedMotion()
+  function start(e: PointerEvent<HTMLButtonElement>) {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = {
+      x: e.clientX,
+      y: e.clientY,
+      col: (e.currentTarget.closest('.grid12')?.clientWidth || 600) / 12,
+      start: span,
+    }
+  }
+  return (
+    <div
+      ref={setNodeRef}
+      data-slot={w.id}
+      className={'unit ' + (isDragging ? 'dragging' : '')}
+      style={{
+        gridColumn: 'span ' + span,
+        height: layout ? Math.max(128, (size?.height ?? w.height) - 126) : (size?.height ?? w.height),
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
+    >
+      <motion.article
+        layout={!isDragging && !size ? 'position' : false}
+        initial={reduced ? false : { opacity: 0, scale: 0.97, y: 5 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{
+          duration: 0.3,
+          delay: Math.min(index, 5) * 0.055,
+          layout: { type: 'spring', duration: 0.3, bounce: 0.06 },
+        }}
+        className={'tile ' + (!runtime && selected ? 'selected' : '')}
+        style={{ '--tint': colors[w.binding] } as CSSProperties}
+        onClick={runtime ? undefined : open}
+        onDragOver={
+          runtime
+            ? undefined
+            : (e) => {
+                if (e.dataTransfer.types.includes(agentMime)) {
+                  e.preventDefault()
+                  e.currentTarget.classList.add('slotDrop')
+                }
+              }
+        }
+        onDragLeave={(e) => e.currentTarget.classList.remove('slotDrop')}
+        onDrop={
+          runtime
+            ? undefined
+            : (e) => {
+                e.currentTarget.classList.remove('slotDrop')
+                const id = e.dataTransfer.getData(agentMime)
+                if (!id) return
+                e.preventDefault()
+                bindAgent(app, w, id)
+              }
+        }
+      >
+        <div className="tileHead">
+          {!runtime && (
+            <button className="handle" {...attributes} {...listeners} aria-label={'Move ' + w.title}>
+              <GripVertical />
+            </button>
+          )}
+          <Symbol />
+          <h3>{tr(w.title)}</h3>
+          {runtime ? (
+            <Icon i={ArrowUpRight} name={'Details ' + w.title} on={() => modal('details:' + w.id)} />
+          ) : (
+            <div onClick={(e) => e.stopPropagation()}>
+              <Pop
+                label={'Edit ' + w.title}
+                trigger={<Ellipsis />}
+                choices={[
+                  ['Widget settings', open, Settings2],
+                  ['Move up', () => move(-1), ArrowUp],
+                  ['Move down', () => move(1), ArrowDown],
+                  [
+                    'Duplicate',
+                    () =>
+                      edit({ widgets: [...app.widgets, { ...w, title: w.title + ' copy', id: uid() }] }),
+                    Copy,
+                  ],
+                  [
+                    'Remove',
+                    () => {
+                      edit({ widgets: app.widgets.filter((t) => t.id !== w.id) })
+                      set({ selected: '' })
+                    },
+                    Trash2,
+                  ],
+                ]}
+              />
+            </div>
+          )}
+        </div>
+        {layout ? (
+          <>
+            <i className="shortRule" />
+            <button className="agentTag" onClick={open}>
+              <Bot />
+              <span>
+                <strong>{tr(app.agents.find((a) => a.id === w.agent)?.name || '')}</strong>
+                <small>
+                  {w.table
+                    ? w.table.snapshot.provider + ' · ' + w.table.snapshot.rows.length + ' rows'
+                    : tr(w.kind) + ' · ' + tr(w.binding)}
+                </small>
+              </span>
+              <small>{domainOf(w.agent)}</small>
+            </button>
+          </>
+        ) : (
+          <RenderWidget app={app} w={w} data={data} />
+        )}
+        {!runtime && (
+          <button
+            className="resize"
+            title="Resize widget"
+            aria-label={'Resize ' + w.title}
+            onPointerDown={start}
+            onPointerMove={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                const d = drag.current
+                resize({
+                  height: Math.max(200, Math.min(500, w.height + Math.round(e.clientY - d.y))),
+                  span: Math.max(3, Math.min(12, d.start + Math.round((e.clientX - d.x) / d.col))),
+                })
+              }
+            }}
+            onPointerCancel={() => resize(undefined)}
+            onPointerUp={() => {
+              if (size) setWidget(app, w.id, size)
+              resize(undefined)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
+                setWidget(app, w.id, {
+                  span: Math.max(3, Math.min(12, w.span + (e.key === 'ArrowRight' ? 1 : -1))),
+                })
+            }}
+          />
+        )}
+      </motion.article>
+    </div>
+  )
+}
+function Ask({
+  app,
+  data,
+  runtime,
+  dock = false,
+}: {
+  app: App
+  data: Snapshot
+  runtime: boolean
+  dock?: boolean
+}) {
+  const [scope, focus] = useState('')
+  const [loading, wait] = useState(false)
+  const [review, mark] = useState(false)
+  const [canShare, share] = useState(false)
+  const routes = (app.teams ?? []).flatMap((t) =>
+    t.release?.tools.includes('Integrate')
+      ? t.release.workers.flatMap((id) => {
+          const worker = app.agents.find((a) => a.id === id)
+          return worker ? [{ id: t.id + '/' + id, team: t.release!, worker }] : []
+        })
+      : [],
+  )
+  const route = routes.find((r) => r.id === scope)
+  const display =
+    route &&
+    app.widgets.find(
+      (w) =>
+        w.agent === route.worker.id &&
+        !w.table &&
+        (!route.worker.permissions || route.worker.permissions.includes(w.kind)),
+    )
+  const slot = app.widgets.find((w) => w.id === scope)
+  const team = route?.team ?? app.teams?.find((t) => t.id === scope)?.release
+  const record = (data.rows ?? records).find((r) => r[0] === scope)
+  const [messages, saveChat] = useState<string[][]>([])
+  const chat = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (chat.current) chat.current.scrollTop = chat.current.scrollHeight
+  }, [messages])
+  const [input, type] = useState(''),
+    [reply, setReply] = useState('')
+  const respond = (answer: string) => {
+    setReply(answer)
+    if (answer && dock) saveChat((items) => [...items.slice(-19), [input, answer]])
+  }
+  const role = useStudio((s) => s.role)
+  async function submit() {
+    if (!input.trim() || loading) return
+    mark(false)
+    share(false)
+    setReply('')
+    try {
+      if (isWorkerRequest(input)) {
+        modal('team-management:' + workerNumber(input))
+        type('')
+        return
+      }
+      if (scope === 'retail-insights') {
+        if (
+          !app.agents.some(
+            (agent) => agent.roles.includes(role) && agent.tools.includes('Read retail snapshot'),
+          )
+        )
+          throw Error(tr('Access denied'))
+        wait(true)
+        respond(await askRetail(data, input))
+        type('')
+        return
+      }
+      if (scope === 'payables-flow' && app.control) {
+        const agent = app.agents.find((a) => a.id === 'Invoice')
+        if (!agent?.roles.includes(role) || !agent.tools.includes('Read retail snapshot'))
+          throw Error('Invoice Agent access restricted.')
+        const issue = inspectGraph(app.control)[0]
+        if (issue) throw Error(issue)
+        wait(true)
+        const result = await runControl(app.control, input, 'run')
+        const detail =
+          result.status === 'Approval'
+            ? 'Open Approvals for human review.'
+            : result.status === 'Blocked'
+              ? result.trace.at(-1)?.output
+              : 'Resume in Workflow Builder → Run history.'
+        respond(
+          (result.answer || detail) +
+            '\nPayables Agent · ' +
+            tr(result.status) +
+            ' · ' +
+            result.trace.length +
+            ' ' +
+            tr('steps'),
+        )
+        type('')
+        audit('Ask Oracle · Payables', result.status)
+        return
+      }
+      if (route) {
+        const r = evaluate(route.worker, data, role, input)
+        respond(route.team.format === 'JSON' ? JSON.stringify(r, null, 2) : r.insight + '\n' + r.source)
+        share(true)
+        type('')
+        return
+      }
+      if (team) {
+        wait(true)
+        const result = await testTeam(
+          team,
+          team.template === templates[0] ? JSON.stringify({ learningCreationInput: input }) : input,
+        )
+        respond(
+          team.format === 'JSON'
+            ? JSON.stringify(result, null, 2)
+            : result.text + '\n' + result.source + ' · Simulation',
+        )
+        mark(result.review)
+        share(!result.review)
+        type('')
+        return
+      }
+      if (record) {
+        respond(
+          record[0] +
+            ' · ' +
+            record[1] +
+            ' · ' +
+            compact(record[2]) +
+            ' revenue · ' +
+            record[3] +
+            ' at-risk SKUs · ' +
+            record[4] +
+            '% shift coverage · ' +
+            record[5] +
+            '% on-time delivery.',
+        )
+        type('')
+        return
+      }
+      if (slot) {
+        const agent = app.agents.find((a) => a.id === slot.agent)!
+        if (
+          !agent.roles.includes(role) ||
+          !agent.tools.includes(slot.table ? 'Read bound table' : 'Read retail snapshot')
+        )
+          throw Error('Access restricted.')
+        respond(ask('' + (slot.table ? 'table' : input), { ...app, widgets: [slot] }, role, data))
+        type('')
+        return
+      }
+      if (/explain.*app|giải thích.*ứng dụng|アプリ.*説明|اشرح التطبيق/i.test(input)) {
+        respond(
+          [
+            tr(app.name),
+            tr(app.description),
+            ...app.widgets.map((w) => tr(w.title) + ' · ' + tr(w.kind)),
+          ].join('\n'),
+        )
+        type('')
+        return
+      }
+      if (!runtime && /^(add|thêm|tao|tạo|create|追加|أضف|إنشاء)/i.test(input)) {
+        const matched = match(input)
+        if (!matched.length) throw Error('Try “Add a sales bar chart” or use Add widget.')
+        const kind = kinds.find((k) => input.toLowerCase().includes(k.toLowerCase())) || 'KPI Card'
+        const added = matched.map((id) => makeWidget(id, kind))
+        edit({ widgets: [...app.widgets, ...added] })
+        respond('Added ' + added.map((w) => w.title).join(', ') + '.')
+      } else respond(ask(input, app, role, data))
+      type('')
+    } catch (e) {
+      respond(String(e))
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <>
+      {dock && (
+        <div ref={chat} className="chatLog auto stack" aria-live="polite">
+          <div className="userBubble">{app.description}</div>
+          <div className="chatBubble">
+            <p>
+              {app.widgets.length
+                ? 'These agents are on your canvas. Select one to edit its settings.'
+                : 'Describe a section to start your application.'}
+            </p>
+            {app.widgets.map((w) => (
+              <button key={w.id} onClick={() => set({ selected: w.id })}>
+                <Bot />
+                {tr(w.title)}
+              </button>
+            ))}
+            <p>Try adding a widget or asking about the current data.</p>
+          </div>
+          {!messages.length && (
+            <div className="chips">
+              <button onClick={() => modal('team-management')}>{tr('Team Management Agent')}</button>
+              {['Add a budget bar chart', 'Review inventory risks'].map((t) => (
+                <button key={t} onClick={() => type(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
+          {messages.map(([q, a], i) => (
+            <div className="stack" key={i}>
+              <div className="userBubble">{q}</div>
+              <div className="chatBubble">{a}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      <form
+        className="ask"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        <span className="oracleRing" aria-hidden />
+        <input
+          value={input}
+          onChange={(e) => type(e.target.value)}
+          aria-label={tr('Ask AI')}
+          placeholder={
+            runtime
+              ? (app.askPrompt || 'Ask Oracle') + '…'
+              : dock
+                ? 'Ask Oracle…'
+                : app.askPrompt || 'Ask Oracle'
+          }
+        />
+        {!dock && (
+          <select
+            className="scope"
+            aria-label={tr('Ask Oracle scope')}
+            value={scope}
+            disabled={loading}
+            onChange={(e) => {
+              if (e.target.value === 'team-management') {
+                modal('team-management')
+                return
+              }
+              focus(e.target.value)
+              setReply('')
+              mark(false)
+            }}
+          >
+            <option value="">{tr('All records')}</option>
+            {app.teams?.some((t) => t.release) && (
+              <optgroup label={tr('Agent teams')}>
+                {app.teams
+                  .filter((t) => t.release)
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.release!.name}
+                    </option>
+                  ))}
+              </optgroup>
+            )}
+            {routes.length > 0 && (
+              <optgroup label={tr('Team workers')}>
+                {routes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.team.name} · {r.worker.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {app.control && (
+              <optgroup label={tr('Workflow agents')}>
+                <option value="payables-flow">
+                  {tr('Payables Agent')} · {tr(app.control.name)}
+                </option>
+              </optgroup>
+            )}
+            <optgroup label={tr('Agent slots')}>
+              {app.widgets.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {tr(w.title)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={tr('Selected records')}>
+              {(data.rows ?? records)
+                .filter((r) => data.source === 'Vietnam retail network' || r[1] === data.source)
+                .map((r) => (
+                  <option key={r[0]}>{r[0]}</option>
+                ))}
+            </optgroup>
+            <option value="team-management">HCM · {tr('Team Management Agent')}</option>
+            {data.storage && <option value="retail-insights">{tr('Retail intelligence')}</option>}
+          </select>
+        )}
+        <button aria-label={tr('Ask')} disabled={!input.trim() || loading}>
+          <SendHorizontal />
+        </button>
+      </form>
+      {loading && <div className="skeleton" />}
+      {reply && !dock && (
+        <div className="response">
+          <Icon i={X} on={() => respond('')} name="Dismiss answer" />
+
+          <p>{reply}</p>
+          {team && review && (
+            <div className="chips">
+              {['Approve', 'Reject'].map((choice) => (
+                <button
+                  key={choice}
+                  onClick={() => {
+                    mark(false)
+                    share(choice === 'Approve')
+                    audit('Team review', choice + ' · ' + team.name)
+                    setReply(reply + '\n' + choice + ' · Recorded locally. No external action.')
+                  }}
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+          )}
+          {team && canShare && (
+            <div className="chips">
+              {display && team.tools.includes('Navigate') && (
+                <button onClick={() => modal('details:' + display.id)}>Open display</button>
+              )}
+              {team.tools.includes('Communicate') && app.suggest !== false && (
+                <button onClick={() => set({ modal: 'message:answer', replyDraft: reply })}>
+                  {tr('Draft communication')}
+                </button>
+              )}
+            </div>
+          )}
+          {scope === 'payables-flow' && (
+            <div className="chips">
+              <button onClick={() => go('designer')}>{tr('Workflow Builder')}</button>
+              <button onClick={() => go('approvals')}>{tr('Approvals')}</button>
+            </div>
+          )}
+          {!team && scope !== 'payables-flow' && scope !== 'retail-insights' && (
+            <div className="chips">
+              {slot && <button onClick={() => modal('details:' + slot.id)}>Open display</button>}
+              <button onClick={() => runWorkflow(false, app, slot?.actionId)}>Run action</button>
+              {app.comms.length > 0 && (
+                <button onClick={() => modal('message:' + app.comms[0].id)}>
+                  {tr('Draft communication')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+export function Canvas({
+  app,
+  data,
+  runtime = false,
+  initialized = true,
+}: {
+  app: App
+  data: Snapshot
+  runtime?: boolean
+  initialized?: boolean
+}) {
+  const [layout, design] = useState(!runtime)
+  const selected = useStudio((s) => s.selected)
+  const [dock, chat] = useState(false)
+  const [floating, float] = useState(false)
+  const risk = app.widgets.some((w) => !w.table && w.binding === 'Inventory') && data.risk > 0
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  return (
+    <div className={'surface canvasHost ' + (runtime ? 'runtime' : layout ? 'blueprint' : '')}>
+      {dock && (
+        <motion.aside
+          className={'assistantDock ' + (floating ? 'floatingChat' : '')}
+          initial={{ opacity: 0, x: -16 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.24 }}
+        >
+          <div className="panelTitle">
+            <Sparkles />
+            <h3>Ask Oracle</h3>
+            <Icon i={PanelLeft} name="Toggle floating chat" on={() => float(!floating)} />
+            <Icon i={X} name="Close build chat" on={() => chat(false)} />
+          </div>
+          <Ask app={app} data={data} runtime={false} dock />
+        </motion.aside>
+      )}
+      {!runtime && (
+        <div className="panelTitle">
+          <Icon i={PanelLeft} name="Build chat" on={() => chat(!dock)} active={dock} />
+          <h3>{tr('Application Canvas')}</h3>
+          <div className="viewSwitch">
+            <button aria-pressed={layout} onClick={() => design(true)}>
+              {tr('Layout')}
+            </button>
+            <button aria-pressed={!layout} onClick={() => design(false)}>
+              {tr('Data')}
+            </button>
+          </div>
+          <button className="link" onClick={() => modal('section')}>
+            <Plus />
+            {tr('Section')}
+          </button>
+          <button className="btn mini" onClick={() => modal('widget')}>
+            <Plus />
+            {tr('Add widget')}
+          </button>
+        </div>
+      )}
+      <div className={'canvas ' + (runtime ? 'auto' : 'fixedCanvas')}>
+        {runtime && (
+          <div className="runtimeHeading">
+            <Corner />
+            <div className="eyebrow">
+              {app.widgets.length > 0 && app.widgets.every((w) => w.table)
+                ? 'Read-only · ' +
+                  Array.from(new Set(app.widgets.map((w) => w.table!.snapshot.provider))).join(' + ')
+                : tr(app.source) +
+                  ' · VND · ' +
+                  (data.revision
+                    ? 'Jupyter · ' + data.revision.slice(0, 8) + ' · ' + tr('Includes estimates')
+                    : tr('Sample data')) +
+                  (data.storage === 'adb'
+                    ? ' · Autonomous Database'
+                    : data.storage === 'sqlite'
+                      ? ' · SQLite DEV'
+                      : '')}
+            </div>
+            <h1>{tr(app.name)}</h1>
+            {app.subtitle && <p>{app.subtitle}</p>}
+          </div>
+        )}
+        {!dock && (!runtime || app.askEnabled !== false) && (
+          <Ask app={app} data={data} runtime={runtime} />
+        )}
+        {app.summary &&
+          (runtime ? (
+            <motion.section
+              className={'execInsight ' + (risk ? 'atRisk' : '')}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <h2>
+                {risk
+                  ? phrase(
+                      data.risk + ' SKUs Need Replenishment Across ' + data.stores + ' Stores',
+                      data.risk + ' SKU cần bổ sung tại ' + data.stores + ' cửa hàng',
+                      data.stores + '店舗で' + data.risk + '品目の補充が必要です',
+                      'يلزم تجديد مخزون ' + data.risk + ' صنفًا في ' + data.stores + ' متجرًا',
+                    )
+                  : tr('Executive Summary')}
+              </h2>
+              <p>{summary(app, data)}</p>
+            </motion.section>
+          ) : (
+            <Summary app={app} data={data} />
+          ))}
+        <DndContext
+          id="dashboard"
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={({ active, over }) => {
+            if (!over || active.id === over.id) return
+            edit({
+              widgets: arrayMove(
+                app.widgets,
+                app.widgets.findIndex((w) => w.id === active.id),
+                app.widgets.findIndex((w) => w.id === over.id),
+              ),
+            })
+          }}
+        >
+          {initialized ? (
+            <SortableContext items={app.widgets} strategy={rectSortingStrategy}>
+              <GridFrame runtime={runtime} selected={selected} key={String(layout)}>
+                <div className="grid12">
+                  {app.widgets.map((w, i) => (
+                    <Tile
+                      key={w.id}
+                      layout={layout}
+                      w={w}
+                      app={app}
+                      data={data}
+                      runtime={runtime}
+                      index={i}
+                    />
+                  ))}
+                </div>
+              </GridFrame>
+            </SortableContext>
+          ) : (
+            <div className="skeleton" />
+          )}
+        </DndContext>
+        {!app.widgets.length && (
+          <Empty>
+            <Boxes />
+            <h3>{tr('Start with a widget')}</h3>Use Ask AI or choose a section from the library.
+          </Empty>
+        )}
+        {!runtime && (
+          <button className="dashed" onClick={() => modal('section')}>
+            <Plus />
+            {tr('Add section')}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+export function Library({ app, section }: { app: App; section: boolean }) {
+  const [query, search] = useState('')
+  const [agent, choose] = useState<Widget['agent']>('Inventory')
+  const [kind, select] = useState<Widget['kind']>('KPI Card')
+  const [title, name] = useState('')
+  const allowed = app.agents.find((a) => a.id === agent)?.permissions
+  const entries = kinds.filter(
+    (k) => (!allowed || allowed.includes(k)) && k.toLowerCase().includes(query.toLowerCase()),
+  )
+  function add(k: Widget['kind'], id: Widget['agent'], t: string, b?: Binding) {
+    const allowedKinds = app.agents.find((a) => a.id === id)?.permissions ?? kinds
+    if (!allowedKinds.includes(k))
+      return notify('This widget is disabled in ' + id + ' Agent permissions.')
+    const w = makeWidget(id, k, t || undefined)
+    w.binding = b || defaultBinding(id)
+    if (section) w.span = 12
+    edit({ widgets: [...app.widgets, w] })
+    set({ selected: w.id })
+    modal()
+    notify('Added ' + w.title)
+    requestAnimationFrame(() =>
+      document.querySelector('.unit:last-child')?.scrollIntoView({ block: 'nearest' }),
+    )
+  }
+  return (
+    <Window title={section ? 'Add section' : 'Widget library'} wide>
+      {section ? (
+        <div className="grid2">
+          {(
+            Object.entries({
+              Inventory: ['Inventory Intelligence', 'Area Chart'],
+              Sales: ['Sales Pipeline', 'Bar Chart'],
+              Workforce: ['Workforce Readiness', 'Donut Chart'],
+              Financial: ['Financial Planning', 'Line Chart'],
+              Operations: ['Operations Activities', 'Progress Tracker'],
+              Service: ['Service Health', 'Message List'],
+            }) as [Binding, [string, Widget['kind']]][]
+          ).map(([binding, [t, k]]) => {
+            const Icon = icons[binding]
+            return (
+              <button
+                className="option"
+                key={t}
+                onClick={() =>
+                  add(
+                    k,
+                    binding === 'Service'
+                      ? 'Customer Service'
+                      : binding === 'Operations'
+                        ? 'Logistics'
+                        : binding,
+                    t,
+                    binding,
+                  )
+                }
+              >
+                <Icon />
+                {t}
+                <small>
+                  {
+                    {
+                      Inventory: 'Availability and supply signals',
+                      Sales: 'Pipeline risk and deal momentum',
+                      Operations: 'Capacity and fulfillment',
+                      Workforce: 'Staffing and training',
+                      Financial: 'Spend, budget and forecasts',
+                      Service: 'Open issues and customer health',
+                    }[binding]
+                  }
+                </small>
+              </button>
+            )
+          })}
+          <button className="option" onClick={() => modal('widget')}>
+            <Plus />
+            Custom widget
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="grid2">
+            <Select title="Agent" options={agentNames} value={agent} change={choose} />
+            <Field title="Widget title" value={title} change={name} placeholder={agent + ' · ' + kind} />
+          </div>
+          <input
+            placeholder={tr('Search widgets…')}
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <div className="grid3">
+            {entries.map((k) => (
+              <button key={k} className="option" aria-pressed={kind === k} onClick={() => select(k)}>
+                {k}
+              </button>
+            ))}
+          </div>
+          {!entries.length && <Empty>No widget matches your search.</Empty>}
+          <button
+            className="btn primary"
+            disabled={!entries.length}
+            onClick={() => add(entries.includes(kind) ? kind : entries[0], agent, title)}
+          >
+            <Plus />
+            {tr('Add widget')}
+          </button>
+        </>
+      )}
+    </Window>
+  )
+}
+
+function GridFrame({
+  runtime,
+  children,
+  selected,
+}: {
+  runtime: boolean
+  children: React.ReactNode
+  selected: string
+}) {
+  return runtime ? (
+    <>{children}</>
+  ) : (
+    <PageFrame label="Application Canvas" items=".unit" focus={selected}>
+      {children}
+    </PageFrame>
+  )
+}

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "operations",
+    "name": "Operations Activities",
+    "module": "SCM",
+    "prompt": "Compare order demand with production capacity and flag shortfalls."
+  },
+  {
+    "id": "sales",
+    "name": "Sales Pipeline",
+    "module": "CX",
+    "prompt": "Summarize the sales pipeline and deal risks by stage."
+  },
+  {
+    "id": "workforce",
+    "name": "Workforce Readiness",
+    "module": "HCM",
+    "prompt": "Review staffing coverage, certification and team readiness."
+  },
+  {
+    "id": "finance",
+    "name": "Finance Planning",
+    "module": "ERP",
+    "prompt": "Track actual revenue versus plan and identify forecast gaps."
+  },
+  {
+    "id": "benefits",
+    "name": "Benefits Analyst",
+    "module": "HCM",
+    "prompt": "Monitor enrollment progress and pending benefits cases."
+  },
+  {
+    "id": "sourcing",
+    "name": "Strategic Sourcing",
+    "module": "SCM",
+    "prompt": "Monitor supplier coverage, sourcing events and delivery performance."
+  },
+  {
+    "id": "payables",
+    "name": "Accounts Payable",
+    "module": "ERP",
+    "prompt": "Surface payment exceptions and due invoices."
+  },
+  {
+    "id": "industry",
+    "name": "Industry Operations",
+    "module": "Industry",
+    "prompt": "Track plant utilization and maintenance events."
+  },
+  {
+    "id": "intelligence",
+    "name": "Data Intelligence",
+    "module": "OCI",
+    "prompt": "Show refresh health and quality checks for enterprise datasets."
+  }
+]

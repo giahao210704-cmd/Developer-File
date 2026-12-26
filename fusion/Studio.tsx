@@ -1,0 +1,954 @@
+'use client'
+import { useEffect, useState, useRef, type PointerEvent } from 'react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import {
+  Database,
+  Users,
+  Wrench,
+  BookOpen,
+  Bell,
+  Home as HomeIcon,
+  CheckCircle2,
+  ChevronDown,
+  CloudCheck,
+  Download,
+  Eye,
+  FileCheck2,
+  FolderOpen,
+  Grid2X2,
+  Layers,
+  LayoutDashboard,
+  PanelRight,
+  PenLine,
+  Play,
+  Plus,
+  Redo2,
+  RefreshCw,
+  Send,
+  Settings2,
+  Undo2,
+  Upload,
+  Workflow,
+  X,
+} from 'lucide-react'
+import {
+  useStudio,
+  state,
+  set,
+  go,
+  save,
+  undo,
+  modal,
+  restore,
+  notify,
+  activate,
+  currentApp,
+  runWorkflow,
+  publish,
+  exportDefinition,
+  importApp,
+} from './store'
+import { pages, check, type Screen, type App, saveFile, stamp, roles } from './schema'
+import { readRetail, metric, type Snapshot } from './retail'
+import { Busy, Icon, Pop, Window } from './ui'
+import { Canvas, Library } from './Canvas'
+import { Middle, Inspector, Communication, Review, RunPanel, HistoryPanel } from './Panels'
+import { Agents } from './Agents'
+import { Patterns } from './Patterns'
+import { DockMenu, MiniDock, Versions } from './Dock'
+import { Navigation } from './Navigation'
+import { Home } from './Home'
+import { Designer } from './Designer'
+import { OperatingModel } from './OperatingModel'
+import { Flow } from './Flow'
+import { activeClassic, fusionBindings } from './fusion'
+import { Sources, BoundTable } from './Sources'
+import { Teams } from './Teams'
+import { Generate } from './Generate'
+import { Management } from './Management'
+import { Applications, Documents, Connectors, Policies } from './Layers'
+import { Models, Resources, Workflows, Systems } from './Catalog'
+import { useDocumentLanguage, tr } from './locale'
+function Shell() {
+  useDocumentLanguage()
+  const {
+    screen,
+    ready,
+    message,
+    modal: dialog,
+    unread,
+    role,
+    app: draft,
+    past,
+    future,
+    storageError,
+    projects,
+    active,
+    live,
+  } = useStudio()
+  const app = useStudio(currentApp)
+  const runtime = screen === 'workspace' || screen === 'preview'
+  const project = projects.find((p) => p.draft.id === active)!
+  const q = useQuery({
+    queryKey: ['retail', app.source],
+    queryFn: () => readRetail(app.source),
+    refetchInterval: app.refresh ? app.refresh * 60000 : false,
+    enabled: ready,
+  })
+  const release = live && project.released
+  const offline = typeof location !== 'undefined' && !location.protocol.startsWith('http')
+  const valid = check(draft)
+  useEffect(() => {
+    function route() {
+      const path = (location.hash.slice(1) ||
+        (location.protocol.startsWith('http') ? location.pathname.split('/')[1] : '')) as Screen
+      go(!path ? 'home' : pages.includes(path) ? path : 'builder', false)
+    }
+    restore()
+    route()
+    if (location.hash === '#import-classic') modal('classic')
+    function key(e: KeyboardEvent) {
+      if (state().modal) return
+      if (!(e.metaKey || e.ctrlKey)) return
+      if (e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        save()
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        go(state().screen === 'preview' ? 'builder' : 'preview')
+      }
+      if (
+        e.key.toLowerCase() === 'z' &&
+        !['preview', 'workspace'].includes(state().screen) &&
+        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+      ) {
+        e.preventDefault()
+        undo(e.shiftKey)
+      }
+    }
+    window.addEventListener('popstate', route)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('popstate', route)
+      window.removeEventListener('keydown', key)
+    }
+  }, [])
+  useEffect(() => {
+    if (!ready) return
+    const run = () => {
+      const s = state(),
+        a = currentApp(s),
+        trigger = a.nodes.find((n) => n.type === 'Trigger')
+      if (!trigger || !['workspace', 'preview'].includes(s.screen) || s.modal) return
+      if (trigger.trigger === 'Low stock') {
+        const key = 'lowstock:' + a.id + ':' + a.source + ':' + trigger.id
+        try {
+          if (
+            !sessionStorage.getItem(key) &&
+            !check(a).length &&
+            s.lastRun?.status !== 'Running' &&
+            s.lastRun?.status !== 'Approval'
+          ) {
+            sessionStorage.setItem(key, 'started')
+            runWorkflow(false, a)
+          }
+        } catch {
+          return
+        }
+        return
+      }
+      if (trigger.trigger !== 'Schedule') return
+      const time = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(Date.now())
+      const key = 'daily:' + a.id + ':' + time
+      if (a.schedule === time && s.lastRun?.status !== 'Running' && s.lastRun?.status !== 'Approval') {
+        const today = stamp(Date.now())
+        try {
+          if (sessionStorage.getItem(key) === today) return
+          sessionStorage.setItem(key, today)
+          runWorkflow(false, a)
+        } catch {
+          return
+        }
+      }
+    }
+    const timer = setInterval(run, 10000)
+    return () => clearInterval(timer)
+  }, [ready])
+  if (!ready) return <Busy />
+  function openPublish() {
+    modal(valid.length ? 'validate' : 'publish')
+  }
+  function exportJson() {
+    saveFile(app.code + '.json', JSON.stringify(exportDefinition(app), null, 2))
+  }
+  const paper = ['management', 'systems', 'models'].includes(screen)
+  const hasDock = ![
+    'home',
+    'generate',
+    'builder',
+    'designer',
+    'policies',
+    'workspace',
+    'preview',
+  ].includes(screen)
+  const view = screen === 'builder' || runtime
+  const special = [
+    'home',
+    'workflows',
+    'designer',
+    'systems',
+    'models',
+    'policy',
+    'approvals',
+    'credentials',
+    'monitor',
+  ].includes(screen)
+  return (
+    <Navigation
+      screen={screen}
+      utilities={
+        <>
+          <Icon name="Studio menu" i={FolderOpen} on={() => modal('projects')} />
+          <Pop
+            label="Tools"
+            trigger={
+              <>
+                <Wrench />
+                {tr('Tools')}
+                <ChevronDown />
+              </>
+            }
+            choices={[
+              ['AI Agent Studio', () => go('teams'), Users],
+              ['Agentic Application Builder', () => go('builder'), Grid2X2],
+              ['Workflow Builder', () => go('designer'), Workflow],
+              ['Action Editor', () => go('actions'), Workflow],
+              [
+                'Template Editor',
+                () => {
+                  go('builder')
+                  modal('templates')
+                },
+                Send,
+              ],
+              ['Six building blocks', () => modal('blocks'), BookOpen],
+            ]}
+          />
+          {screen === 'builder' && (
+            <button
+              aria-label={tr('Data sources')}
+              title={tr('Data sources')}
+              className="dataBtn"
+              onClick={() => modal('sources')}
+            >
+              <Database />
+              <span>{tr('Data sources')}</span>
+            </button>
+          )}
+
+          <button
+            className="icon bell"
+            aria-label={tr('Notifications')}
+            onClick={() => {
+              set({ unread: 0 })
+              modal('notifications')
+            }}
+          >
+            <Bell />
+            {unread > 0 && <i />}
+          </button>
+          <Pop
+            label="User and role"
+            trigger={<span className="avatar">LT</span>}
+            choices={[
+              ...roles.map(
+                (r) =>
+                  [
+                    r + (role === r ? ' ✓' : ''),
+                    () => {
+                      if (!app.roles.includes(r)) {
+                        notify('Role not enabled on this application.')
+                        return
+                      }
+                      set({ role: r })
+                      notify('Simulating as ' + r)
+                    },
+                  ] as [string, () => void],
+              ),
+              ['About Studio', () => modal('about')],
+            ]}
+          />
+        </>
+      }
+    >
+      <main
+        className={
+          'fusionStudio screen-' +
+          screen +
+          (paper ? ' paperWorkspace' : '') +
+          (hasDock ? ' withDock' : '')
+        }
+      >
+        {view && (
+          <div className="bar">
+            <div className="appTitle">
+              <span className="appIcon">
+                <Layers />
+              </span>
+              <Pop
+                label="Application menu"
+                trigger={
+                  <>
+                    <strong>
+                      {tr(app.name || 'Untitled workspace')}
+                      {app.subtitle && <small className="subTitle">{app.subtitle}</small>}
+                    </strong>
+                    <ChevronDown />
+                  </>
+                }
+                choices={[
+                  ['My applications', () => go('apps'), FolderOpen],
+                  ['Application versions', () => modal('versions'), Database],
+                  ['Templates & models', () => modal('patterns'), Grid2X2],
+                  ['New application', () => go('generate'), Plus],
+                  ['Export JSON', exportJson, Download],
+                  ['Fusion connections', () => modal('about'), Settings2],
+                ]}
+              />
+              <span className={'badge ' + (release ? 'success' : '')}>
+                {release ? tr('Published') + ' v' + project.version : tr(runtime ? 'Preview' : 'Draft')}
+              </span>
+            </div>
+            <div className="tools" aria-label="Builder controls">
+              {runtime && <DockMenu />}
+              <Icon name="Studio home" i={HomeIcon} on={() => go('home')} />
+              <div className="vline" />
+              <Icon name="Team Management Agent" i={Users} on={() => modal('team-management')} />
+              {runtime ? (
+                <>
+                  <span className="stamp">
+                    Linh Trần · {role} · {stamp(q.dataUpdatedAt)} ICT
+                  </span>
+                  <Icon
+                    name="Refresh"
+                    i={RefreshCw}
+                    on={() =>
+                      void q
+                        .refetch()
+                        .then((result) =>
+                          notify(result.isError ? 'Snapshot unavailable.' : 'Snapshot refreshed'),
+                        )
+                    }
+                  />
+                  <button className="btn" onClick={() => go('builder')}>
+                    <PenLine />
+                    {tr('Edit')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Icon name="Undo" i={Undo2} on={() => undo()} disabled={!past.length} />
+                  <Icon name="Redo" i={Redo2} on={() => undo(true)} disabled={!future.length} />
+                  <div className="vline" />
+                  <button
+                    className="tool"
+                    aria-label={tr(storageError ? 'Save failed' : 'Save draft')}
+                    title={tr('Save draft')}
+                    onClick={() => save()}
+                  >
+                    <CloudCheck />
+                    <span>{tr(storageError ? 'Save failed' : 'Save draft')}</span>
+                  </button>
+                  <button
+                    className="tool"
+                    aria-label={tr('Validate')}
+                    title={tr('Validate')}
+                    onClick={() => modal('validate')}
+                  >
+                    <FileCheck2 />
+                    <span>{tr('Validate')}</span>
+                  </button>
+                  <button
+                    className="tool"
+                    aria-label={tr('Test')}
+                    title={tr('Test')}
+                    onClick={() => runWorkflow()}
+                  >
+                    <Play />
+                    <span>{tr('Test')}</span>
+                  </button>
+                  <button className="btn" onClick={() => go('preview')}>
+                    <Eye />
+                    {tr('Preview')}
+                  </button>
+                </>
+              )}
+              {!release && (
+                <button className="btn primary" disabled={!!valid.length} onClick={openPublish}>
+                  <Upload />
+                  {tr('Publish')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {paper && (
+          <div className="paperTabs">
+            <button onClick={() => modal('patterns')}>
+              <Grid2X2 />
+              {tr('Templates & models')}
+            </button>
+            <button onClick={() => modal('workflow-patterns')}>
+              <Workflow />
+              {tr('Workflow templates')}
+            </button>
+          </div>
+        )}
+        <motion.div
+          className="body"
+          key={screen + active}
+          initial={{ opacity: 0.3, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+        >
+          {screen === 'home' ? (
+            <Home />
+          ) : screen === 'management' ? (
+            <Management />
+          ) : screen === 'apps' ? (
+            <Applications />
+          ) : screen === 'resources' ? (
+            <Resources app={draft} />
+          ) : screen === 'marketplace' ? (
+            <Patterns marketplace />
+          ) : screen === 'documents' && q.data ? (
+            <Documents app={draft} data={q.data} />
+          ) : screen === 'connectors' ? (
+            <Connectors app={draft} />
+          ) : screen === 'policies' ? (
+            <Policies app={draft} />
+          ) : screen === 'workflows' ? (
+            <Workflows app={draft} />
+          ) : screen === 'systems' ? (
+            q.isError ? (
+              <button className="btn" onClick={() => void q.refetch()}>
+                {tr('Retry')}
+              </button>
+            ) : q.data ? (
+              <Systems app={draft} data={q.data} />
+            ) : (
+              <Busy />
+            )
+          ) : screen === 'models' ? (
+            <Models app={draft} />
+          ) : screen === 'designer' ? (
+            <Designer app={draft} />
+          ) : special ? (
+            <OperatingModel screen={screen} app={draft} />
+          ) : q.isError ? (
+            <div className="empty">
+              Snapshot unavailable.
+              <button className="btn" onClick={() => void q.refetch()}>
+                {tr('Retry')}
+              </button>
+            </div>
+          ) : !q.data ? (
+            <div className="skeleton" />
+          ) : screen === 'generate' ? (
+            <Generate />
+          ) : screen === 'teams' ? (
+            <Teams app={draft} />
+          ) : screen === 'agents' ? (
+            <Agents app={draft} data={q.data} />
+          ) : screen === 'actions' ? (
+            <Flow app={draft} />
+          ) : (
+            <Boards app={app} runtime={runtime} data={q.data} />
+          )}
+        </motion.div>
+        {hasDock && <MiniDock />}
+        {dialog === 'versions' ? (
+          <Versions />
+        ) : dialog === 'patterns' || dialog === 'workflow-patterns' ? (
+          <Window wide title={dialog === 'patterns' ? 'Templates & models' : 'Workflow templates'}>
+            <Patterns workflows={dialog === 'workflow-patterns'} team={screen === 'management'} />
+          </Window>
+        ) : (
+          q.data && (
+            <Overlays
+              dialog={dialog}
+              data={q.data}
+              app={app}
+              runtime={runtime}
+              offline={offline}
+              exportJson={exportJson}
+            />
+          )
+        )}
+        <AnimatePresence>
+          {message && (
+            <motion.div
+              className="toast"
+              role="status"
+              initial={{ x: 16, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22 }}
+            >
+              {tr(message)}
+              <Icon i={X} name="Dismiss" on={() => set({ message: '' })} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+    </Navigation>
+  )
+}
+function Boards({ app, data, runtime }: { app: App; data: Snapshot; runtime: boolean }) {
+  const [phase, stage] = useState(runtime ? 0 : 3)
+  useEffect(() => {
+    if (!runtime) return
+    let id = 0,
+      step = 0
+    const advance = () => {
+      stage(++step)
+      if (step < 3) id = requestAnimationFrame(advance)
+    }
+    id = requestAnimationFrame(advance)
+    return () => cancelAnimationFrame(id)
+  }, [runtime])
+  const [widths, size] = useState(runtime ? [75, 25] : [55, 22])
+  const [hide, collapse] = useState([false, false])
+  const [mobile, drawer] = useState('')
+  const selected = useStudio((s) => s.selected)
+  const grid = useRef<HTMLDivElement>(null)
+  const drag = useRef({ x: 0, from: [0, 0], side: 0 })
+  const [dragging, resize] = useState(false)
+  useEffect(() => {
+    if (selected && app.widgets.some((w) => w.id === selected)) collapse((h) => [h[0], false])
+  }, [selected, app.widgets])
+  function change(i: number, delta: number, from = widths) {
+    const copy = [...from]
+    if (i === 0) {
+      copy[0] = Math.min(Math.max(from[0] + delta, 35), runtime ? 81 : from[0] + from[1] - 17)
+      copy[1] = from[1] + from[0] - copy[0]
+    } else copy[1] = Math.min(Math.max(from[1] + delta, 17), 100 - from[0] - 18)
+    size(copy)
+  }
+  function move(e: PointerEvent<HTMLDivElement>) {
+    if (!dragging || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+    const { x, side, from } = drag.current
+    change(
+      side,
+      ((document.dir === 'rtl' ? -1 : 1) * ((e.clientX - x) * 100)) / (grid.current?.clientWidth || 1),
+      from,
+    )
+  }
+  const splitter = (i: number) => (
+    <div
+      className="split"
+      tabIndex={0}
+      role="separator"
+      aria-label={i ? 'Resize properties' : 'Resize canvas'}
+      aria-orientation="vertical"
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault()
+          change(i, e.key === 'ArrowLeft' ? -1 : 1)
+        }
+      }}
+      onPointerDown={(e) => {
+        drag.current = { x: e.clientX, from: widths, side: i }
+        resize(true)
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={move}
+      onPointerCancel={() => resize(false)}
+      onPointerUp={() => resize(false)}
+      onDoubleClick={() => size(runtime ? [75, 25] : [55, 22])}
+    />
+  )
+  const right = runtime ? 0 : hide[1] ? 42 : 100 - widths[0] - widths[1]
+  const column2 = hide[0] ? '42px' : widths[1] + '%'
+  const column3 = runtime ? '0px' : hide[1] ? '42px' : right + '%'
+  const compressed = (i: number, title: string) => (
+    <button className="compressed" onClick={() => collapse((h) => h.map((v, j) => (i === j ? !v : v)))}>
+      <PanelRight />
+      {title}
+    </button>
+  )
+  return (
+    <div
+      className="boardsWrap"
+      data-phase={
+        [
+          'Summary overview',
+          'Initialize display widgets',
+          'Initialize actions',
+          'Initialize communications',
+        ][phase]
+      }
+    >
+      <div className="mobileTabs">
+        <button aria-pressed={!mobile} onClick={() => drawer('')}>
+          <LayoutDashboard />
+          {tr('Canvas')}
+        </button>
+        <button aria-pressed={mobile === 'actions'} onClick={() => drawer('actions')}>
+          <Send />
+          {tr(runtime ? 'Priority Actions' : 'Actions')}
+        </button>
+        {!runtime && (
+          <button aria-pressed={mobile === 'settings'} onClick={() => drawer('settings')}>
+            <Settings2 />
+            {tr('Properties')}
+          </button>
+        )}
+      </div>
+      <div
+        ref={grid}
+        className={'boards ' + (runtime ? 'viewer ' : '') + (dragging ? 'dragging ' : '') + mobile}
+        style={{ gridTemplateColumns: 'minmax(0,1fr) ' + column2 + ' ' + column3 }}
+      >
+        <Canvas data={data} app={app} runtime={runtime} initialized={phase >= 1} />
+        <div className="column second">
+          {!hide[0] && splitter(0)}
+          {hide[0] ? (
+            compressed(0, 'Communications')
+          ) : (
+            <>
+              {phase < 2 ? (
+                <div className="skeleton" />
+              ) : (
+                <Middle app={app} data={data} runtime={runtime} outreach={phase >= 3} />
+              )}
+              <button
+                className="fold"
+                title="Collapse communications"
+                onClick={() => collapse([true, hide[1]])}
+              >
+                <PanelRight />
+              </button>
+            </>
+          )}
+        </div>
+        {!runtime && (
+          <div className="column third">
+            {!hide[1] && !hide[0] && splitter(1)}
+            {hide[1] ? (
+              compressed(1, 'Properties')
+            ) : (
+              <>
+                <Inspector app={app} />
+                <button
+                  className="fold"
+                  title="Collapse properties"
+                  onClick={() => collapse([hide[0], true])}
+                >
+                  <PanelRight />
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+function Overlays({
+  app,
+  data,
+  dialog,
+  runtime,
+  offline,
+  exportJson,
+}: {
+  app: App
+  data: Snapshot
+  dialog: string
+  runtime: boolean
+  offline: boolean
+  exportJson: () => void
+}) {
+  const { projects, active } = useStudio()
+  const [error, fail] = useState('')
+  const [mode, id] = dialog.split(':')
+  const issues = check(app)
+  if (mode === 'team-management')
+    return (
+      <Window title={tr('Team Management Agent')} wide>
+        <Management embedded initialNumber={id} />
+      </Window>
+    )
+  if (mode === 'sources' && !runtime) return <Sources app={app} offline={offline} />
+  if (mode === 'section' || mode === 'widget') return <Library app={app} section={mode === 'section'} />
+  if (mode === 'message') return <Communication id={id} app={app} data={data} runtime={runtime} />
+  if (mode === 'priority') return <Review app={app} data={data} binding={id} />
+  if (mode === 'history' || mode === 'notifications')
+    return <HistoryPanel app={app} notifications={mode === 'notifications'} />
+  if (mode === 'run') return <RunPanel />
+  if (mode === 'details') {
+    const w = app.widgets.find((w) => w.id === id)!
+    if (w.table)
+      return (
+        <Window title={w.title} wide>
+          <BoundTable binding={w.table} />
+        </Window>
+      )
+    return (
+      <Window title={w.title}>
+        <small>
+          {app.source} · {w.agent} {tr('Agent')}
+        </small>
+        <p>{metric(data, w.binding).insight}</p>
+        <button className="btn" onClick={() => modal('priority:' + w.binding)}>
+          Review action
+        </button>
+      </Window>
+    )
+  }
+  if (mode === 'validate')
+    return (
+      <Window title="Validate application">
+        {issues.length ? (
+          issues.map((s, i) => (
+            <p className="danger" key={i}>
+              {s}
+            </p>
+          ))
+        ) : (
+          <>
+            <div className="success flex items-center gap-2">
+              <CheckCircle2 />
+              {tr('Schema valid')}
+            </div>
+            <p>
+              {app.widgets.length} widgets · {app.comms.length} communications · {app.nodes.length}{' '}
+              workflow nodes
+            </p>
+          </>
+        )}
+        <button className="btn" onClick={exportJson}>
+          <Download />
+          {tr('Export JSON')}
+        </button>
+      </Window>
+    )
+  if (mode === 'publish')
+    return (
+      <Window title="Publish application">
+        <h3>{app.name}</h3>
+        <p>
+          {tr(
+            'Save a new version on this device and open the executive workspace. No Oracle Fusion records or external services will be changed.',
+          )}
+        </p>
+        <small>Roles · {app.roles.join(', ')}</small>
+        <button className="btn primary" onClick={publish}>
+          {tr('Confirm publish')}
+        </button>
+      </Window>
+    )
+  if (mode === 'classic')
+    return (
+      <Window title="Copy from Classic Studio">
+        <p>
+          Import the active classic draft into a new retail workspace. All pages will be combined. Agent
+          types, prompts, card titles and templates will be mapped to their closest equivalents.
+        </p>
+        <p>
+          Review the new sample workflow and roles before publishing. Live connections, prior approvals
+          and version history stay in Classic Studio.
+        </p>
+        {error && <p className="danger">{error}</p>}
+        <button
+          className="btn primary"
+          onClick={() => {
+            try {
+              activate(activeClassic())
+              fail('')
+              notify('Classic draft copied. Review the mapped agents and roles.')
+            } catch {
+              fail('Open a classic draft first, or use Import application with a saved JSON file.')
+            }
+          }}
+        >
+          Copy active draft
+        </button>
+        <a className="link" href="/classic/">
+          Open Classic Studio
+        </a>
+      </Window>
+    )
+  if (mode === 'blocks')
+    return (
+      <Window title="Six building blocks" wide>
+        {[
+          ['Ask Oracle', 'Ask a question about an agent, selected record or published team.', 'builder'],
+          [
+            'Summary section',
+            'Choose a priority, risk or opportunity focus in App Settings.',
+            'builder',
+          ],
+          ['Agent slots', 'Arrange sales, inventory, finance and service agents.', 'section'],
+          ['Widgets', 'Choose a permitted display and edit its prompt.', 'widget'],
+          ['Actions', 'Build a reusable workflow with a human approval gate.', 'actions'],
+          ['Communications', 'Create a reusable email, text, PDF or presentation.', 'templates'],
+        ].map(([title, detail, target], i) => (
+          <button
+            className="record"
+            key={title}
+            onClick={() => {
+              if (target === 'actions') go('actions')
+              else {
+                go('builder')
+                if (target !== 'builder') modal(target)
+              }
+            }}
+          >
+            {i + 1}. {title}
+            <small>{detail}</small>
+          </button>
+        ))}
+      </Window>
+    )
+  if (mode === 'templates' && !runtime)
+    return (
+      <Window title="Template Editor" wide>
+        <h3>App-defined communications</h3>
+        {app.comms.map((c) => (
+          <button key={c.id} className="record" onClick={() => modal('message:' + c.id)}>
+            {c.title}
+            <small>{c.channel}</small>
+          </button>
+        ))}
+        <div className="chips">
+          {['PowerPoint', 'PDF', 'Email', 'Text'].map((k) => (
+            <button key={k} onClick={() => modal('message:new-' + k)}>
+              <Plus />
+              {k}
+            </button>
+          ))}
+        </div>
+        <small>Agent-generated suggestions appear in Preview when follow-up is needed.</small>
+      </Window>
+    )
+  if (mode === 'about')
+    return (
+      <Window title="Oracle AI Agent Studio · DEV">
+        <h3>AI Agent Studio · Fusion Applications</h3>
+        <p>
+          Independent prototype with ERP, SCM, HCM and CX agents. AI, approvals and connectors run in
+          simulation. No Oracle tenant is connected.
+        </p>
+        <p>Simulated retail data · VND · Asia/Ho_Chi_Minh</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Fusion</th>
+              <th>{tr('Agent')}</th>
+              <th>Binding</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fusionBindings(app).map((b) => (
+              <tr key={b.widgetId}>
+                <td>{b.module}</td>
+                <td>{b.agent}</td>
+                <td>{b.binding}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!offline && (
+          <div className="stack">
+            {[
+              ['/classic/', 'Classic Studio'],
+              ['/builder/', 'Fusion REST workflow designer'],
+              ['/allocation/', 'Smart Allocation'],
+              ['/hcm/', 'HCM library'],
+            ].map(([href, title]) => (
+              <a className="record" href={href} key={href}>
+                {title} ↗
+              </a>
+            ))}
+          </div>
+        )}
+      </Window>
+    )
+  if (mode === 'projects')
+    return (
+      <Window title="My applications">
+        <button className="btn primary" onClick={() => go('generate')}>
+          <Plus />
+          {tr('New application')}
+        </button>
+        {projects.map((p) => (
+          <button className="record" key={p.draft.id} onClick={() => activate(p.draft)}>
+            {p.draft.id === active && <CheckCircle2 />}
+            {p.draft.name || 'Untitled'}
+            <small>{p.version ? 'v' + p.version : 'Draft'}</small>
+          </button>
+        ))}
+        <hr />
+        {!offline && (
+          <button
+            className="btn"
+            onClick={() => {
+              fail('')
+              modal('classic')
+            }}
+          >
+            Copy from Classic Studio
+          </button>
+        )}
+        <button className="btn" onClick={exportJson}>
+          {tr('Export JSON')}
+        </button>
+        <label className="field">
+          {tr('Import application')}
+          <input
+            type="file"
+            accept="application/json"
+            onChange={async (e) => {
+              const f = e.target.files?.[0]
+              if (!f) return
+              try {
+                if (f.size > 500000) throw Error()
+                importApp(await f.text())
+                fail('')
+              } catch {
+                fail('Invalid application JSON or file over 500 KB. Your draft is unchanged.')
+              }
+            }}
+          />
+        </label>
+        {error && <p className="danger">{error}</p>}
+        <button className="link" onClick={() => modal('about')}>
+          Fusion Applications & connections
+        </button>
+      </Window>
+    )
+  return null
+}
+export default function Studio() {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: 1, staleTime: 30000, refetchOnWindowFocus: false } },
+      }),
+  )
+  return (
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={client}>
+        <Shell />
+      </QueryClientProvider>
+    </MotionConfig>
+  )
+}

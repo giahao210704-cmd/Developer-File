@@ -1,0 +1,21 @@
+FROM python:3.12-slim
+WORKDIR /app
+ARG INSTALL_OCI=false
+ARG STUDIO_UID=65534
+COPY requirements.txt .
+RUN --mount=type=bind,source=.,target=/source \
+    if [ -d /source/.wheels ]; then pip install --no-cache-dir --no-index --find-links=/source/.wheels -r requirements.txt; \
+    else pip install --no-cache-dir -r requirements.txt; fi
+RUN if [ "$INSTALL_OCI" = true ]; then pip install --no-cache-dir oci==2.160.0; fi
+RUN mkdir -m 755 /app/data && mkdir /data && chown "$STUDIO_UID:$STUDIO_UID" /data
+COPY --chmod=644 server.py studio_api.py generation_api.py source_api.py assistant_api.py .
+COPY control/ control/
+COPY --chmod=444 data/workflow.json data/CallAPI.json data/approved-tools.json /app/data/
+COPY allocation/ allocation/
+COPY dist/ dist/
+RUN chmod -R u=rwX,go=rX control allocation dist
+USER ${STUDIO_UID}:${STUDIO_UID}
+ENV WORKFLOW_DB=/data/studio-runs.sqlite3 BIND=0.0.0.0 PORT=3000 ALLOCATION_DB=/data/decisions.sqlite3 PYTHONDONTWRITEBYTECODE=1
+EXPOSE 3000
+CMD ["python", "server.py"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["python", "-c", "from urllib.request import urlopen; import json; assert json.load(urlopen('http://127.0.0.1:3000/api/allocation',timeout=3))['revision'] > 0"]

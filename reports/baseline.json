@@ -1,0 +1,18 @@
+{
+  "baseline": {
+    "node": "allocation",
+    "model": "Python",
+    "cases": 400,
+    "correct": 400,
+    "errors": 0,
+    "exactMatch": 1.0,
+    "p50ms": 0.1366,
+    "p95ms": 0.2882,
+    "tokens": 0,
+    "aiUnits": 0,
+    "usd": 0
+  },
+  "llm": [],
+  "recommended": {},
+  "status": "No configured OCI sweep. Only the deterministic engine was measured."
+}

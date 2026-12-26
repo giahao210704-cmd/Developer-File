@@ -1,0 +1,19 @@
+name: fusion-agent-studio-dev
+services:
+  studio:
+    image: fusion-studio:local
+    platform: linux/amd64
+    pull_policy: never
+    ports:
+      - "127.0.0.1:${STUDIO_PORT:-3004}:3000"
+    volumes:
+      - studio-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+volumes:
+  studio-data:

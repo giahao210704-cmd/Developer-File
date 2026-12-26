@@ -1,0 +1,996 @@
+{
+  "schemaVersion": 1,
+  "timezone": "Asia/Ho_Chi_Minh",
+  "currency": "VND",
+  "lifecycle": [
+    "Summary overview",
+    "Initialize display widgets",
+    "Initialize actions",
+    "Initialize communications"
+  ],
+  "mode": "simulation",
+  "authorization": "deny-external",
+  "bindings": [
+    {
+      "widgetId": "5ulxkt1fqxu6s1yk7vrv",
+      "module": "SCM",
+      "agent": "Inventory",
+      "binding": "Inventory",
+      "source": "Vietnam retail network",
+      "permission": "mock-read"
+    },
+    {
+      "widgetId": "dc3ids6gpg311pf9qg7",
+      "module": "CX",
+      "agent": "Sales",
+      "binding": "Sales",
+      "source": "Vietnam retail network",
+      "permission": "mock-read"
+    },
+    {
+      "widgetId": "pbbe8c1o9kfa0wf0y5q",
+      "module": "HCM",
+      "agent": "Workforce",
+      "binding": "Workforce",
+      "source": "Vietnam retail network",
+      "permission": "mock-read"
+    },
+    {
+      "widgetId": "h7pcvn11nnoha1bz9pb0",
+      "module": "ERP",
+      "agent": "Financial",
+      "binding": "Financial",
+      "source": "Vietnam retail network",
+      "permission": "mock-read"
+    },
+    {
+      "widgetId": "swsimm10h9cy51lsewqa",
+      "module": "SCM",
+      "agent": "Logistics",
+      "binding": "Operations",
+      "source": "Vietnam retail network",
+      "permission": "mock-read"
+    },
+    {
+      "widgetId": "zwosti1cl07zududn14",
+      "module": "CX",
+      "agent": "Customer Service",
+      "binding": "Service",
+      "source": "Vietnam retail network",
+      "permission": "mock-read"
+    }
+  ],
+  "app": {
+    "id": "f3i5r55civf4s6u1eo",
+    "name": "Executive Decision Support Workspace",
+    "code": "EXEC_DECISION_SUPPORT",
+    "description": "Monitor retail performance, manage stock risks and coordinate decisions across Vietnam.",
+    "subtitle": "Vietnam retail operations",
+    "askEnabled": true,
+    "askPrompt": "Ask Oracle",
+    "summaryFocus": "Priority",
+    "summaryPrompt": "Highlight the most important changes and next steps.",
+    "suggest": true,
+    "teams": [
+      {
+        "id": "1iodq5l170s1r3445306",
+        "draft": {
+          "template": "Benefit Policy Advisor",
+          "name": "Benefit Policy Advisor · Copy 2",
+          "prompt": "Answer only from approved benefits policies. Escalate questions without a matching policy.",
+          "workers": [
+            "Benefit Policy Advisor"
+          ],
+          "approval": true,
+          "credential": "Benefits sandbox · read only",
+          "topics": [
+            "Conversation escalation",
+            "Benefits & legal",
+            "Greetings"
+          ],
+          "tools": [
+            "Retrieve",
+            "Integrate",
+            "Communicate",
+            "Navigate",
+            "Process"
+          ],
+          "trigger": false,
+          "inputType": "string",
+          "variable": "",
+          "expression": "",
+          "format": "Text"
+        },
+        "version": 1,
+        "release": {
+          "template": "Benefit Policy Advisor",
+          "name": "Benefit Policy Advisor · Copy 2",
+          "prompt": "Answer only from approved benefits policies. Escalate questions without a matching policy.",
+          "workers": [
+            "Benefit Policy Advisor"
+          ],
+          "approval": true,
+          "credential": "Benefits sandbox · read only",
+          "topics": [
+            "Conversation escalation",
+            "Benefits & legal",
+            "Greetings"
+          ],
+          "tools": [
+            "Retrieve",
+            "Integrate",
+            "Communicate",
+            "Navigate",
+            "Process"
+          ],
+          "trigger": false,
+          "inputType": "string",
+          "variable": "",
+          "expression": "",
+          "format": "Text"
+        }
+      },
+      {
+        "id": "hx1gz111j1bd613cf0rm",
+        "draft": {
+          "template": "Learning Creation Assistant",
+          "name": "Learning Creation Assistant · Copy 1",
+          "prompt": "Create a learning draft from the REST input and send it to a reviewer.",
+          "workers": [
+            "Learning Creation Assistant"
+          ],
+          "approval": true,
+          "credential": "Learning sandbox · create draft",
+          "topics": [
+            "Conversation escalation",
+            "Benefits & legal",
+            "Greetings"
+          ],
+          "tools": [
+            "Retrieve",
+            "Integrate",
+            "Communicate",
+            "Navigate",
+            "Process"
+          ],
+          "trigger": true,
+          "inputType": "string",
+          "variable": "learningCreationInput",
+          "expression": "{{$context.$triggers.REST.$input.learningCreationInput}}",
+          "format": "Text"
+        },
+        "version": 1,
+        "release": {
+          "template": "Learning Creation Assistant",
+          "name": "Learning Creation Assistant · Copy 1",
+          "prompt": "Create a learning draft from the REST input and send it to a reviewer.",
+          "workers": [
+            "Learning Creation Assistant"
+          ],
+          "approval": true,
+          "credential": "Learning sandbox · create draft",
+          "topics": [
+            "Conversation escalation",
+            "Benefits & legal",
+            "Greetings"
+          ],
+          "tools": [
+            "Retrieve",
+            "Integrate",
+            "Communicate",
+            "Navigate",
+            "Process"
+          ],
+          "trigger": true,
+          "inputType": "string",
+          "variable": "learningCreationInput",
+          "expression": "{{$context.$triggers.REST.$input.learningCreationInput}}",
+          "format": "Text"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "id": "1i1ehxhmrmjbg14hlzqe",
+        "name": "Stock transfer with COO approval",
+        "nodes": [
+          {
+            "id": "1274es07a2qs11pd1tsb",
+            "type": "Trigger",
+            "x": 50,
+            "y": 170,
+            "title": "Inventory alert",
+            "agent": "Inventory",
+            "threshold": 10,
+            "command": "Draft transfer",
+            "retry": 1,
+            "trigger": "Manual",
+            "role": "COO"
+          },
+          {
+            "id": "ttiwj98ujtjf4rxddn",
+            "type": "Agent",
+            "x": 282,
+            "y": 170,
+            "title": "Check inventory",
+            "agent": "Inventory",
+            "threshold": 10,
+            "command": "Draft transfer",
+            "retry": 1,
+            "trigger": "Manual",
+            "role": "COO"
+          },
+          {
+            "id": "128syn8fphx2mbpzrp2",
+            "type": "Condition",
+            "x": 514,
+            "y": 170,
+            "title": "Stock risk threshold",
+            "agent": "Inventory",
+            "threshold": 10,
+            "command": "Draft transfer",
+            "retry": 1,
+            "trigger": "Manual",
+            "role": "COO"
+          },
+          {
+            "id": "1hc3am9tvh2b98dddkx",
+            "type": "Approval",
+            "x": 746,
+            "y": 170,
+            "title": "Review transfer",
+            "agent": "Inventory",
+            "threshold": 10,
+            "command": "Draft transfer",
+            "retry": 1,
+            "trigger": "Manual",
+            "role": "COO"
+          },
+          {
+            "id": "f7mqg11cemlb91jakxkd",
+            "type": "API action",
+            "x": 978,
+            "y": 170,
+            "title": "Draft transfer",
+            "agent": "Inventory",
+            "threshold": 10,
+            "command": "Draft transfer",
+            "retry": 1,
+            "trigger": "Manual",
+            "role": "COO"
+          }
+        ],
+        "edges": [
+          {
+            "id": "galw98fvfh5tsefiw9",
+            "source": "1274es07a2qs11pd1tsb",
+            "target": "ttiwj98ujtjf4rxddn"
+          },
+          {
+            "id": "q6n6a11jb81sp1rl8tdr",
+            "source": "ttiwj98ujtjf4rxddn",
+            "target": "128syn8fphx2mbpzrp2"
+          },
+          {
+            "id": "sklrg6lcaxg7csvlxg",
+            "source": "128syn8fphx2mbpzrp2",
+            "target": "1hc3am9tvh2b98dddkx"
+          },
+          {
+            "id": "gmsm5s5gsro01g6sx1f",
+            "source": "1hc3am9tvh2b98dddkx",
+            "target": "f7mqg11cemlb91jakxkd"
+          }
+        ]
+      }
+    ],
+    "domain": "All modules",
+    "source": "Vietnam retail network",
+    "summary": true,
+    "columns": 2,
+    "refresh": 0,
+    "roles": [
+      "CEO",
+      "COO",
+      "CFO",
+      "Store Manager"
+    ],
+    "agents": [
+      {
+        "id": "Financial",
+        "name": "Financial Agent",
+        "description": "ERP · Vietnam retail",
+        "task": "Monitor financial performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Cash Flow",
+        "name": "Cash Flow Agent",
+        "description": "ERP · Vietnam retail",
+        "task": "Monitor cash flow performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Budget",
+        "name": "Budget Agent",
+        "description": "ERP · Vietnam retail",
+        "task": "Monitor budget performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Invoice",
+        "name": "Invoice Agent",
+        "description": "ERP · Vietnam retail",
+        "task": "Monitor invoice performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Cost Intelligence",
+        "name": "Cost Intelligence Agent",
+        "description": "ERP · Vietnam retail",
+        "task": "Monitor cost intelligence performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Inventory",
+        "name": "Inventory Agent",
+        "description": "SCM · Vietnam retail",
+        "task": "Monitor inventory performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Procurement",
+        "name": "Procurement Agent",
+        "description": "SCM · Vietnam retail",
+        "task": "Monitor procurement performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Forecasting",
+        "name": "Forecasting Agent",
+        "description": "SCM · Vietnam retail",
+        "task": "Monitor forecasting performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Logistics",
+        "name": "Logistics Agent",
+        "description": "SCM · Vietnam retail",
+        "task": "Monitor logistics performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Wastage",
+        "name": "Wastage Agent",
+        "description": "SCM · Vietnam retail",
+        "task": "Monitor wastage performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Recruitment",
+        "name": "Recruitment Agent",
+        "description": "HCM · Vietnam retail",
+        "task": "Monitor recruitment performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Payroll",
+        "name": "Payroll Agent",
+        "description": "HCM · Vietnam retail",
+        "task": "Monitor payroll performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Workforce",
+        "name": "Workforce Agent",
+        "description": "HCM · Vietnam retail",
+        "task": "Monitor workforce performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Attendance",
+        "name": "Attendance Agent",
+        "description": "HCM · Vietnam retail",
+        "task": "Monitor attendance performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Performance",
+        "name": "Performance Agent",
+        "description": "HCM · Vietnam retail",
+        "task": "Monitor performance performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Sales",
+        "name": "Sales Agent",
+        "description": "CX · Vietnam retail",
+        "task": "Monitor sales performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Marketing",
+        "name": "Marketing Agent",
+        "description": "CX · Vietnam retail",
+        "task": "Monitor marketing performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Customer Service",
+        "name": "Customer Service Agent",
+        "description": "CX · Vietnam retail",
+        "task": "Monitor customer service performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Retention",
+        "name": "Retention Agent",
+        "description": "CX · Vietnam retail",
+        "task": "Monitor retention performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      {
+        "id": "Revenue",
+        "name": "Revenue Agent",
+        "description": "CX · Vietnam retail",
+        "task": "Monitor revenue performance and exceptions.",
+        "prompt": "Summarize the current metric, flag risks and recommend the next action. Use only the selected retail snapshot.",
+        "model": "GPT-OSS-120B",
+        "documents": [
+          "Retail operating policy"
+        ],
+        "knowledge": "",
+        "vector": true,
+        "tools": [
+          "Read retail snapshot",
+          "Read bound table"
+        ],
+        "memory": false,
+        "roles": [
+          "CEO",
+          "COO",
+          "CFO",
+          "Store Manager"
+        ],
+        "schema": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"agent\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Financial\",\n        \"Cash Flow\",\n        \"Budget\",\n        \"Invoice\",\n        \"Cost Intelligence\",\n        \"Inventory\",\n        \"Procurement\",\n        \"Forecasting\",\n        \"Logistics\",\n        \"Wastage\",\n        \"Recruitment\",\n        \"Payroll\",\n        \"Workforce\",\n        \"Attendance\",\n        \"Performance\",\n        \"Sales\",\n        \"Marketing\",\n        \"Customer Service\",\n        \"Retention\",\n        \"Revenue\"\n      ]\n    },\n    \"metric\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Inventory\",\n        \"Sales\",\n        \"Workforce\",\n        \"Financial\",\n        \"Operations\",\n        \"Service\",\n        \"Data Table\"\n      ]\n    },\n    \"value\": {\n      \"type\": \"number\"\n    },\n    \"unit\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"insight\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"minLength\": 1\n    },\n    \"risk\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"agent\",\n    \"metric\",\n    \"value\",\n    \"unit\",\n    \"insight\",\n    \"source\",\n    \"risk\"\n  ],\n  \"additionalProperties\": false\n}"
+      }
+    ],
+    "widgets": [
+      {
+        "id": "5ulxkt1fqxu6s1yk7vrv",
+        "agent": "Inventory",
+        "title": "Inventory Intelligence",
+        "kind": "Area Chart",
+        "span": 6,
+        "height": 258,
+        "binding": "Inventory",
+        "prompt": "Show the main metric, trend and exceptions.",
+        "actionId": "1i1ehxhmrmjbg14hlzqe"
+      },
+      {
+        "id": "dc3ids6gpg311pf9qg7",
+        "agent": "Sales",
+        "title": "Sales Pipeline",
+        "kind": "Bar Chart",
+        "span": 6,
+        "height": 258,
+        "binding": "Sales",
+        "prompt": "Show the main metric, trend and exceptions."
+      },
+      {
+        "id": "pbbe8c1o9kfa0wf0y5q",
+        "agent": "Workforce",
+        "title": "Workforce Readiness",
+        "kind": "Donut Chart",
+        "span": 6,
+        "height": 258,
+        "binding": "Workforce",
+        "prompt": "Show the main metric, trend and exceptions."
+      },
+      {
+        "id": "h7pcvn11nnoha1bz9pb0",
+        "agent": "Financial",
+        "title": "Financial Planning",
+        "kind": "Line Chart",
+        "span": 6,
+        "height": 258,
+        "binding": "Financial",
+        "prompt": "Show the main metric, trend and exceptions."
+      },
+      {
+        "id": "swsimm10h9cy51lsewqa",
+        "agent": "Logistics",
+        "title": "Operations Activities",
+        "kind": "Progress Tracker",
+        "span": 12,
+        "height": 258,
+        "binding": "Operations",
+        "prompt": "Show the main metric, trend and exceptions."
+      },
+      {
+        "id": "zwosti1cl07zududn14",
+        "agent": "Customer Service",
+        "title": "Service Health",
+        "kind": "Message List",
+        "span": 12,
+        "height": 258,
+        "binding": "Service",
+        "prompt": "Show the main metric, trend and exceptions."
+      }
+    ],
+    "comms": [
+      {
+        "id": "kzbc09jcor0tzepvp4",
+        "channel": "Email",
+        "title": "Daily executive brief",
+        "recipients": [
+          "CEO"
+        ],
+        "instructions": "Summarize the key metrics and list the next actions.",
+        "content": ""
+      },
+      {
+        "id": "5k728vtubwlg1xdhqxr",
+        "channel": "PDF",
+        "title": "Inventory risk report",
+        "recipients": [
+          "COO"
+        ],
+        "instructions": "Summarize the key metrics and list the next actions.",
+        "content": ""
+      },
+      {
+        "id": "2mrh7192mub311qjklt",
+        "channel": "PowerPoint",
+        "title": "Board presentation",
+        "recipients": [
+          "CFO"
+        ],
+        "instructions": "Summarize the key metrics and list the next actions.",
+        "content": ""
+      },
+      {
+        "id": "e4wq41136cbwt1dqvpc9",
+        "channel": "Text",
+        "title": "Priority alert",
+        "recipients": [
+          "COO"
+        ],
+        "instructions": "Summarize the highest priority action in a short message.",
+        "content": ""
+      }
+    ],
+    "nodes": [
+      {
+        "id": "1274es07a2qs11pd1tsb",
+        "type": "Trigger",
+        "x": 50,
+        "y": 170,
+        "title": "Inventory alert",
+        "agent": "Inventory",
+        "threshold": 10,
+        "command": "Draft transfer",
+        "retry": 1,
+        "trigger": "Manual",
+        "role": "COO"
+      },
+      {
+        "id": "ttiwj98ujtjf4rxddn",
+        "type": "Agent",
+        "x": 282,
+        "y": 170,
+        "title": "Check inventory",
+        "agent": "Inventory",
+        "threshold": 10,
+        "command": "Draft transfer",
+        "retry": 1,
+        "trigger": "Manual",
+        "role": "COO"
+      },
+      {
+        "id": "128syn8fphx2mbpzrp2",
+        "type": "Condition",
+        "x": 514,
+        "y": 170,
+        "title": "Stock risk threshold",
+        "agent": "Inventory",
+        "threshold": 10,
+        "command": "Draft transfer",
+        "retry": 1,
+        "trigger": "Manual",
+        "role": "COO"
+      },
+      {
+        "id": "1hc3am9tvh2b98dddkx",
+        "type": "Approval",
+        "x": 746,
+        "y": 170,
+        "title": "Review transfer",
+        "agent": "Inventory",
+        "threshold": 10,
+        "command": "Draft transfer",
+        "retry": 1,
+        "trigger": "Manual",
+        "role": "COO"
+      },
+      {
+        "id": "f7mqg11cemlb91jakxkd",
+        "type": "API action",
+        "x": 978,
+        "y": 170,
+        "title": "Draft transfer",
+        "agent": "Inventory",
+        "threshold": 10,
+        "command": "Draft transfer",
+        "retry": 1,
+        "trigger": "Manual",
+        "role": "COO"
+      }
+    ],
+    "edges": [
+      {
+        "id": "galw98fvfh5tsefiw9",
+        "source": "1274es07a2qs11pd1tsb",
+        "target": "ttiwj98ujtjf4rxddn"
+      },
+      {
+        "id": "q6n6a11jb81sp1rl8tdr",
+        "source": "ttiwj98ujtjf4rxddn",
+        "target": "128syn8fphx2mbpzrp2"
+      },
+      {
+        "id": "sklrg6lcaxg7csvlxg",
+        "source": "128syn8fphx2mbpzrp2",
+        "target": "1hc3am9tvh2b98dddkx"
+      },
+      {
+        "id": "gmsm5s5gsro01g6sx1f",
+        "source": "1hc3am9tvh2b98dddkx",
+        "target": "f7mqg11cemlb91jakxkd"
+      }
+    ],
+    "schedule": "08:00"
+  }
+}

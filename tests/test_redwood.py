@@ -1,0 +1,682 @@
+"""Exercises the static Next export and the real Python DEV endpoints together."""
+
+import json
+import os
+import re
+import threading
+import unittest
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+from server import create_server
+
+
+class RedwoodUI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = create_server(("127.0.0.1", 0), None)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.server.server_port}/"
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(
+            executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium")
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.server.runs.db.close()
+
+    def setUp(self):
+        self.context = self.browser.new_context(
+            viewport={"width": 1440, "height": 920}, reduced_motion="reduce"
+        )
+        self.p = self.context.new_page()
+        self.p.set_default_timeout(5500)
+        self.errors = []
+        self.p.on("pageerror", lambda error: self.errors.append(str(error)))
+
+    def tearDown(self):
+        self.context.close()
+        self.assertFalse(self.errors)
+
+    def click(self, text):
+        self.p.get_by_role("button", name=text, exact=True).first.click()
+
+    def test_module_layers_and_navigation(self):
+        p = self.p
+        p.goto(self.url)
+        self.click("Browse modules")
+        expect(p.locator(".moduleDirectory button")).to_have_count(11)
+        p.get_by_label("Search modules").fill("credentials")
+        expect(p.locator(".moduleDirectory button")).to_have_count(1)
+        self.click("AI Agent Studio")
+        expect(p.locator(".composer")).to_be_visible()
+        names = [
+            "AI Agent Studio",
+            "Applications",
+            "Workflows",
+            "Resources",
+            "Connectors",
+            "Document Templates",
+            "Policy",
+            "Approvals",
+            "Credentials",
+            "Monitoring and Evaluation",
+            "Marketplace",
+        ]
+        expect(p.locator(".railItem span")).to_have_text(names)
+        for title in names[1:]:
+            p.locator(".railItem").get_by_text(title, exact=True).click()
+            expect(p.locator(".railItem[aria-current=page]")).to_have_text(title)
+            expect(p.locator(".catalogTitle h1")).to_have_text(
+                "My applications" if title == "Applications" else title
+            )
+            expect(p.locator(".moduleQuery input")).to_be_visible()
+            expect(p.locator(".langPicker select")).to_have_count(1)
+            expect(p.locator(".miniDock")).to_be_visible()
+            if title != "Marketplace":
+                expect(p.locator(".moduleLibrary")).to_be_visible()
+            self.assertTrue(
+                p.locator(".moduleLayer").evaluate(
+                    "e=>e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1"
+                )
+            )
+
+    def test_resources_marketplace_and_team_links(self):
+        p = self.p
+        p.goto(self.url + "resources/")
+        self.click("SCM")
+        expect(p.locator(".resourceRow")).to_have_count(5)
+        p.get_by_label("Search resources").fill("Inventory Agent")
+        expect(p.locator(".resourceRow")).to_have_count(1)
+        self.click("Inventory Agent")
+        expect(p.locator(".agentMain h1")).to_have_text("Inventory Agent")
+        expect(p.locator(".railItem[aria-current=page]")).to_have_text("Resources")
+        self.click("Workflows")
+        self.click("Agent Teams")
+        expect(p.locator(".teamPage")).to_be_visible()
+        expect(p.locator(".railItem[aria-current=page]")).to_have_text("Workflows")
+        self.click("Marketplace")
+        p.get_by_label("Type", exact=True).select_option("Application")
+        expect(p.locator(".patternTiles article")).to_have_count(1)
+        self.click("Use Template")
+        expect(p.locator(".appTitle")).to_contain_text("Executive Advisor App")
+
+    def test_policy_filter_and_credential_scope(self):
+        p = self.p
+        p.goto(self.url + "policy/")
+        p.get_by_label("Search policies").fill("Role design")
+        expect(p.locator(".policyGrid article")).to_have_count(1)
+        expect(p.locator(".policyGrid h2")).to_have_text("Role design")
+        p.get_by_label("Search policies").fill("missing policy")
+        self.click("Reset")
+        expect(p.locator(".policyGrid article")).to_have_count(5)
+        self.click("Credentials")
+        p.get_by_label("Search credentials").fill("Learning")
+        expect(p.locator(".credentialRow")).to_have_count(1)
+        self.click("Open")
+        expect(p.locator(".templateTile")).to_have_count(1)
+        expect(p.locator(".templateTile")).to_contain_text(
+            "Learning Creation Assistant"
+        )
+
+    def test_workflow_canvas_has_no_attribution(self):
+        p = self.p
+        for path, card in [("designer", ".stepCard"), ("actions", ".flowCard")]:
+            p.goto(self.url + path + "/")
+            expect(p.locator(card).first).to_be_visible()
+            expect(p.locator(".react-flow__attribution")).to_have_count(0)
+            expect(p.get_by_text("React Flow", exact=True)).to_have_count(0)
+            # A straight SVG edge has a zero-width or zero-height box. Check the
+            # painted path, including horizontal and vertical segments.
+            edges = p.locator(".react-flow__edge-path")
+            expect(edges).to_have_count(9 if path == "designer" else 4)
+            self.assertTrue(
+                edges.evaluate_all("""paths => paths.every(edge => {
+                const style = getComputedStyle(edge)
+                return edge.getTotalLength() > 0 && style.stroke !== 'none' &&
+                  parseFloat(style.strokeWidth) > 0 && Number(style.strokeOpacity) > 0 &&
+                  edge.checkVisibility({opacityProperty:true, visibilityProperty:true})
+            })""")
+            )
+
+    def test_prompt_sse_and_context(self):
+        p = self.p
+        p.goto(self.url)
+        expect(p.locator(".railItem")).to_have_count(11)
+        self.click("Collapse sidebar")
+        expect(p.locator(".redFrame")).to_have_class("redFrame miniRail startFrame")
+        self.click("Expand sidebar")
+        self.click("Inventory balance analyst")
+        with p.expect_response("**/api/fusion/generate") as generation:
+            self.click("Submit prompt")
+        self.assertIn("text/event-stream", generation.value.headers["content-type"])
+        expect(p.locator(".appTitle")).to_contain_text("Inventory balance analyst")
+        expect(p.locator(".tile").first).to_contain_text("Inventory")
+        self.click("AI Agent Studio")
+        self.click("Choose context")
+        p.locator(".scopeMenu").get_by_text("Workflows").click()
+        self.click("Invoice inquiry")
+        self.click("Submit prompt")
+        expect(p.locator(".designTitle")).to_contain_text("Invoice Inquiry")
+        self.click("Applications")
+        self.click("Edit")
+        p.get_by_label("Ask Oracle scope").select_option("payables-flow")
+        p.get_by_label("Ask AI").fill("Invoice INV-1042")
+        self.click("Ask")
+        expect(p.locator(".response")).to_contain_text("Scheduled for payment")
+        self.click("Workflows")
+        self.click("Edit")
+        self.click("Studio home")
+        expect(p.locator(".railRecent")).to_contain_text("Invoice Inquiry")
+
+    def test_breakpoint_step_history(self):
+        p = self.p
+        p.goto(self.url + "designer/")
+        expect(p.locator(".stepCard")).to_have_count(10)
+        self.click("Breakpoint · Classify request")
+        self.click("Run")
+        expect(p.locator(".runStatus")).to_contain_text("Breakpoint · 3")
+        self.click("Step")
+        expect(p.locator(".runStatus")).to_contain_text("Paused · 4")
+        self.click("Continue")
+        expect(p.locator(".runStatus")).to_contain_text("Completed · 8")
+        expect(p.locator(".answerBox")).to_contain_text("84,500,000 VND")
+        p.reload()
+        self.click("Run history")
+        p.locator(".historyLine").first.click()
+        expect(p.locator(".traceEntry")).to_have_count(8)
+        expect(p.locator(".answerBox")).to_contain_text("Scheduled")
+        p.get_by_label("Invoice question").fill("Approve INV-1042")
+        self.click("Run")
+        self.click("Continue")
+        expect(p.locator(".answerBox")).to_contain_text("Only invoice lookups")
+
+    def test_node_edit_branch_and_mock(self):
+        p = self.p
+        p.goto(self.url + "designer/")
+        p.locator(".stepCard").filter(has_text="Invoice identified?").click()
+        p.get_by_label("False branch").select_option("")
+        self.click("Validate")
+        expect(p.locator(".workInner")).to_contain_text("connect no")
+        self.click("Undo")
+        self.click("Validate")
+        expect(p.locator(".workInner")).to_contain_text("Workflow valid")
+        self.click("Close panel")
+        p.locator(".stepCard").filter(has_text="Payables specialist").click()
+        p.get_by_label("Mock output").fill("Fixture 99")
+        self.click("Run")
+        expect(p.locator(".answerBox")).to_have_text("Fixture 99")
+        self.click("Close panel")
+        self.click("Auto layout")
+        self.click("Undo")
+        self.click("Redo")
+        p.locator(".stepCard").filter(has_text="Set inquiry context").click()
+        self.click("Insert node")
+        expect(p.locator(".nodeGroup button")).to_have_count(25)
+        p.get_by_label("Search nodes").fill("Human Approval")
+        p.locator(".nodeGroup button").first.drag_to(
+            p.locator(".designCanvas"), target_position={"x": 80, "y": 80}
+        )
+        expect(p.locator(".stepCard")).to_have_count(11)
+        self.click("Run")
+        expect(p.locator(".runStatus")).to_contain_text("Approval")
+        self.click("Approvals")
+        self.click("Approve")
+        expect(p.locator(".securityPage")).to_contain_text(
+            "No pending invoice approvals"
+        )
+
+    def test_security_plan_and_evaluation(self):
+        p = self.p
+        p.goto(self.url + "policy/")
+        expect(p.get_by_role("button", name="Simulate").nth(1)).to_be_disabled()
+        for i in range(5):
+            self.click("Simulate")
+            expect(p.locator(".policyRow .passed")).to_have_count(i + 1)
+        p.get_by_role("switch", name="Enable permission groups").click()
+        self.click("Create custom role")
+        p.get_by_role("switch", name="Team visibility reviewed").click()
+        expect(p.locator(".policyGrid")).to_contain_text("7 of 7")
+        with p.expect_download() as event:
+            self.click("Export review plan")
+        plan = json.loads(Path(event.value.path()).read_text())
+        self.assertFalse(plan["readyForProduction"])
+        self.assertEqual(len(plan["roles"][0]["duties"]), 2)
+        self.assertFalse(plan["roles"][0]["channels"])
+        self.click("Monitoring and Evaluation")
+        self.click("Evaluate workflow")
+        expect(p.get_by_text("Pass ·", exact=False)).to_have_count(6)
+
+    def test_mobile_navigation(self):
+        p = self.p
+        p.set_viewport_size({"width": 390, "height": 844})
+        p.goto(self.url)
+        self.click("Open navigation")
+        self.click("Workflows")
+        self.click("Edit")
+        expect(p.locator(".stepCard")).to_have_count(10)
+        self.click("Debugger")
+        self.click("Run")
+        expect(p.locator(".answerBox")).to_contain_text("An Phú")
+        self.assertEqual(p.evaluate("document.documentElement.scrollWidth"), 390)
+
+    def test_language_preference_and_payables(self):
+        p = self.p
+        p.goto(self.url)
+        select = p.locator(".langPicker select")
+        expect(select).to_have_count(1)
+        self.assertNotIn("Simulated AI", p.locator("body").inner_text())
+        self.assertNotIn("Ask Oracle", p.locator(".composer").inner_text())
+        self.assertNotIn("Try Payables Agent", p.locator("body").inner_text())
+        select.select_option("vi-VN")
+        expect(p.locator("h1")).to_have_text("Bạn muốn xây dựng ứng dụng gì?")
+        self.click("Quy trình")
+        self.click("Chỉnh sửa")
+        expect(p.locator(".designTitle")).to_contain_text("Tra cứu hóa đơn")
+        system = p.get_by_label("Chỉ dẫn hệ thống")
+        system.fill("Read only. Preserve IDs.")
+        for region, expected in [
+            ("ja-JP", "支払い予定"),
+            ("ar-AE", "مجدولة للدفع"),
+            ("vi-VN", "Đã lên lịch thanh toán"),
+            ("en-US", "Scheduled for payment"),
+        ]:
+            select.select_option(region)
+            expect(p.locator("html")).to_have_attribute(
+                "dir", "rtl" if region == "ar-AE" else "ltr"
+            )
+            expect(p.locator("html")).to_have_attribute("lang", region)
+            p.reload()
+            expect(p.locator(".editorField textarea").first).to_have_value(
+                "Read only. Preserve IDs."
+            )
+            p.locator(".chatBottom button").click()
+            expect(p.locator(".turn")).to_contain_text(expected)
+            expect(p.locator(".nodeResults")).to_contain_text("84,500,000 VND")
+            expect(p.locator(".nodeResults")).to_contain_text(region)
+
+    def test_library_and_model_binding(self):
+        p = self.p
+        p.goto(self.url + "workflows/")
+        self.click("Copy")
+        expect(p.locator(".flowRow")).to_have_count(2)
+        p.get_by_label("Search workflows").fill("copy")
+        expect(p.locator(".flowRow")).to_have_count(1)
+        with p.expect_download() as download:
+            self.click("Download")
+        self.click("Delete")
+        self.click("Confirm delete")
+        expect(p.locator(".flowRow")).to_have_count(0)
+        p.locator(".importFlow input").set_input_files(
+            {
+                "name": "saved.json",
+                "mimeType": "application/json",
+                "buffer": Path(download.value.path()).read_bytes(),
+            }
+        )
+        expect(p.locator(".flowRow")).to_have_count(2)
+        self.click("Oracle Fusion Business Systems")
+        expect(p.locator(".pillarGrid button")).to_have_count(4)
+        p.locator(".pillarGrid button").nth(2).click()
+        expect(p.locator(".archAgents button")).to_have_count(6)
+        expect(p.locator(".archAgents")).to_contain_text("Team Management Agent")
+        p.locator(".archAgents").get_by_role("button", name="Recruitment Agent").click()
+        expect(p.locator(".agentMain")).to_contain_text("Recruitment Agent")
+        self.click("Models")
+        expect(p.locator(".modelGrid button")).to_have_count(8)
+        p.locator(".modelGrid button").nth(1).click()
+        p.reload()
+        p.locator(".modelTarget select").select_option("Recruitment")
+        expect(p.locator(".modelGrid button").nth(1)).to_have_attribute(
+            "aria-pressed", "true"
+        )
+
+    def test_locale_sync_and_retail(self):
+        p = self.p
+        p.goto(self.url + "applications/")
+        p.get_by_label("Application name").fill("Đà Nẵng · FinOps")
+        tab = p.context.new_page()
+        try:
+            tab.goto(self.url)
+            tab.locator(".langPicker select").select_option("ar-AE")
+            expect(p.locator("html")).to_have_attribute("dir", "rtl")
+            expect(p.locator(".appTitle")).to_contain_text("Đà Nẵng · FinOps")
+            p.locator(".ask input").fill("ما وضع المخزون؟")
+            p.locator(".ask button").click()
+            expect(p.locator(".response")).to_contain_text("مخزون")
+            tab.locator(".langPicker select").select_option("ja-JP")
+            expect(p.locator("html")).to_have_attribute("dir", "ltr")
+            p.locator(".ask input").fill("在庫を確認")
+            p.locator(".ask button").click()
+            expect(p.locator(".response")).to_contain_text("安全在庫")
+        finally:
+            tab.close()
+
+    def test_team_worker_reference_and_scoped_sessions(self):
+        p = self.p
+        p.goto(self.url + "management/")
+        self.click("Sign in · DEV")
+        with p.expect_response("**/api/fusion/team") as event:
+            self.click("Worker 1001")
+        self.assertIn("no-store", event.value.headers["cache-control"])
+        expect(p.locator(".workerResult")).to_contain_text("Nguyễn Minh Anh")
+        expect(p.locator(".workerResult")).to_contain_text("HCM · workers · 1001")
+        expect(p.locator(".identityFlow .allowed")).to_have_count(7)
+        self.click("Worker 2001")
+        expect(p.locator(".refusal")).to_contain_text("Access denied")
+        expect(p.locator(".workerResult")).to_have_count(0)
+        self.click("Sign out")
+        p.get_by_label("Demo manager").select_option("north")
+        self.click("Sign in · DEV")
+        self.click("Worker 1001")
+        expect(p.locator(".refusal")).to_contain_text("Access denied")
+        self.click("Worker 2001")
+        expect(p.locator(".workerResult")).to_contain_text("Đỗ Thu Trang")
+        self.assertNotIn("Đỗ Thu Trang", p.evaluate("JSON.stringify(localStorage)"))
+        self.click("Sign out")
+        expect(p.locator(".workerResult")).to_have_count(0)
+        self.assertEqual(
+            p.request.post(
+                self.url + "api/fusion/team",
+                data={"command": "lookup", "number": "1001"},
+            ).status,
+            403,
+        )
+
+    def test_document_and_communication(self):
+        p = self.p
+        p.goto(self.url + "documents/")
+        self.click("Add")
+        p.get_by_label("Section content").fill("Quarterly report")
+        expect(p.locator(".docPreview")).to_contain_text("Quarterly report")
+        p.get_by_label("Name", exact=True).fill("Regional review")
+        self.click("Publish")
+        expect(p.locator(".templateRow")).to_contain_text("Regional review")
+        self.click("Applications")
+        self.click("Edit")
+        self.click("Add communication")
+        p.locator("select").filter(has_text="Select a template").select_option(
+            label="Regional review"
+        )
+        self.click("Save template")
+        expect(p.locator(".commInspector")).to_have_count(0)
+
+    def test_ask_oracle_delegation_and_denied_gateway(self):
+        p = self.p
+        p.goto(self.url + "applications/")
+        p.get_by_label("Ask AI").fill("Xem nhân viên 1001")
+        self.click("Ask")
+        self.click("Sign in · DEV")
+        expect(p.get_by_label("Worker number")).to_have_value("1001")
+        p.get_by_label("Worker number").press("Enter")
+        expect(p.locator(".workerResult")).to_contain_text("Nguyễn Minh Anh")
+        self.click("Close")
+        expect(p.locator("body")).not_to_contain_text("Nguyễn Minh Anh")
+        p.route(
+            "**/api/fusion/team",
+            lambda route: route.fulfill(status=403, json={"error": "Access denied"}),
+        )
+        p.goto(self.url + "management/")
+        expect(p.locator(".refusal")).to_contain_text("Access denied")
+        expect(p.get_by_label("Demo manager")).to_have_count(0)
+        expect(p.get_by_label("Worker number")).to_be_disabled()
+
+    def test_pointer_keeps_workflow_edges_visible(self):
+        p = self.p
+        p.goto(self.url + "designer/")
+        nodes = p.locator(".designCanvas .stepCard")
+        expect(nodes).to_have_count(10)
+        expect(p.locator(".designCanvas .react-flow__edge-path")).to_have_count(9)
+        expect(p.locator(".chatBottom small")).to_contain_text("SQLite")
+        # Allow the initial fit to settle before checking the geometry at each frame.
+        p.wait_for_timeout(250)
+        p.evaluate("""() => {
+          const root = document.querySelector('.designCanvas')
+          const paths = [...root.querySelectorAll('.react-flow__edge-path')]
+          const boxes = [...root.querySelectorAll('.react-flow__node, .react-flow__handle')]
+          const geometry = () => boxes.map(el => {
+            const r = el.getBoundingClientRect()
+            return [r.x, r.y, r.width, r.height].map(n=>n.toFixed(2)).join('/')
+          }).join(',')
+          const start = geometry()
+          const monitor = window.monitor = {hidden:0, moved:0, lostEdges:0}
+          function frame() {
+            if (boxes.some(n => getComputedStyle(n).visibility === 'hidden')) monitor.hidden++
+            if (geometry() !== start) monitor.moved++
+            if (paths.some(n => !n.isConnected || !n.getAttribute('d'))) monitor.lostEdges++
+            monitor.frame = requestAnimationFrame(frame)
+          }
+          frame()
+        }""")
+        for node in nodes.all():
+            node.hover()
+            expect(node).to_have_class(re.compile(r"\bfocus\b"))
+            self.assertGreater(p.locator(".stepCard.related").count(), 0)
+            for port in node.locator(".react-flow__handle").all():
+                port.hover()
+                p.evaluate("() => new Promise(requestAnimationFrame)")
+        p.mouse.move(20, 10)
+        p.evaluate("() => new Promise(requestAnimationFrame)")
+        counts = p.evaluate("""() => {
+          const {hidden, moved, lostEdges, frame} = window.monitor
+          cancelAnimationFrame(frame)
+          return [hidden,moved,lostEdges]
+        }""")
+        self.assertEqual(counts, [0, 0, 0])
+        expect(p.locator(".stepCard.focus")).to_contain_text("Classify request")
+
+    def test_composer_first_line_and_logo(self):
+        p = self.p
+        p.goto(self.url)
+        for lang, width in [
+            ("en-US", 1440),
+            ("vi-VN", 1080),
+            ("ja-JP", 390),
+            ("ar-AE", 390),
+        ]:
+            p.set_viewport_size({"width": width, "height": 900})
+            p.locator(".langPicker select").first.select_option(lang)
+            expect(p.locator("html")).to_have_attribute("lang", lang)
+            p.locator("#intent").fill("First line\nSecond line")
+            offset, gap, title_font, prompt_font = p.evaluate("""async () => {
+              await document.fonts.ready
+              const rect = sel => document.querySelector(sel).getBoundingClientRect()
+              const logo=rect('.composer .logo'), area=rect('#intent')
+              const input=getComputedStyle(document.querySelector('#intent'))
+              const title=getComputedStyle(document.querySelector('.introWelcome h1'))
+              return [Math.abs(logo.top + logo.height/2 - (area.top + parseFloat(input.paddingTop) + parseFloat(input.lineHeight)/2)),
+                input.direction==='rtl'?logo.left-area.right:area.left-logo.right,title.fontFamily,input.fontSize]
+            }""")
+            self.assertLess(offset, 1, lang)
+            self.assertGreater(gap, 5, lang)
+            self.assertIn("Georgia", title_font)
+            self.assertEqual(prompt_font, "16px")
+
+    def test_connector_reports_verified_storage_only(self):
+        p = self.p
+        p.goto(self.url + "connectors/")
+        state = p.locator(".workflowConnection [role=status]")
+        expect(state).to_contain_text("SQLite active")
+        p.route(
+            "**/api/fusion/workflows/connection",
+            lambda route: route.fulfill(json={"storage": "adb", "readable": True}),
+        )
+        self.click("Test connection")
+        expect(state).to_contain_text("Workflow schema readable")
+        p.route(
+            "**/api/fusion/workflows/connection",
+            lambda route: route.fulfill(status=503, json={"error": "unavailable"}),
+        )
+        self.click("Test connection")
+        expect(state).to_contain_text("Connection unavailable")
+        p.route(
+            "**/api/fusion/workflows/connection",
+            lambda route: route.fulfill(status=403, json={"error": "denied"}),
+        )
+        self.click("Test connection")
+        expect(state).to_contain_text("Access denied")
+
+    def test_template_model_versions_and_session_boundary(self):
+        p = self.p
+        p.goto(self.url + "apps/")
+        self.click("Templates & models")
+        p.get_by_label("Model", exact=True).select_option("Gemini")
+        p.get_by_label("Family", exact=True).select_option("SCM")
+        p.get_by_label("Search templates").fill("Procurement Policy Advisor")
+        self.click("Use Template")
+        expect(p.locator(".appTitle")).to_contain_text("Procurement Policy Advisor")
+        self.click("Application menu")
+        p.get_by_role("menuitem", name="Application versions").click()
+        with p.expect_response(
+            lambda r: (
+                r.request.method == "POST"
+                and r.url.endswith("/api/fusion/applications")
+            )
+        ) as response:
+            self.click("Save version")
+        self.assertEqual(response.value.status, 200)
+        snap = response.value.json()["snapshot"]
+        expect(p.get_by_role("dialog")).to_contain_text("Version saved")
+        url = self.url + "api/fusion/applications?snapshot=" + snap
+        result = p.request.get(url)
+        self.assertIn("no-store", result.headers["cache-control"])
+        app = result.json()["app"]
+        agent = next(a for a in app["agents"] if a["id"] == "Procurement")
+        self.assertEqual(agent["model"], "Gemini")
+        self.assertEqual(
+            p.request.post(
+                self.url + "api/fusion/applications", data=dict(app, owner_id="other")
+            ).status,
+            422,
+        )
+        other = self.pw.request.new_context()
+        try:
+            self.assertEqual(other.get(url).status, 403)
+            self.assertEqual(
+                other.get(self.url + "api/fusion/applications").json()["versions"], []
+            )
+        finally:
+            other.dispose()
+        p.locator(".window .record").first.click()
+        expect(p.locator(".window")).to_have_count(0)
+        current = p.evaluate(
+            "JSON.parse(localStorage.getItem('fusion.builder.v2')).active"
+        )
+        self.assertNotEqual(current, app["id"])
+
+    def test_compact_menu_and_workflow_nodes(self):
+        p = self.p
+        p.goto(self.url + "connectors/")
+        for channel in ("PowerPoint", "PDF", "Email", "Text"):
+            p.locator(".dockTrigger:visible").click()
+            p.get_by_role("menuitem", name="New Template").click()
+            p.get_by_role("menuitem", name=channel, exact=True).click()
+            expect(p.locator(".documentLayer").get_by_label("Channel")).to_have_value(
+                channel
+            )
+            p.locator(".documentLayer").get_by_role("button", name="Close").click()
+        p.goto(self.url + "actions/")
+        node = p.locator(".flowCard").nth(1)
+        expect(node.locator(".lucide-bot")).to_be_visible()
+        node.click()
+        p.get_by_label("Node type").select_option("LLM")
+        expect(node.locator(".stepIcon.LLM .lucide-bot")).to_be_visible()
+        before = node.bounding_box()
+        for n in p.locator(".flowCard").all():
+            n.hover()
+        self.assertEqual(node.bounding_box(), before)
+        expect(p.locator(".react-flow__edge-path")).to_have_count(4)
+
+    def test_small_application_list_pages_by_rendered_height(self):
+        p = self.p
+        p.goto(self.url + "apps/")
+        self.click("Executive Advisor App")
+        expect(p.locator(".appTitle")).to_contain_text("Executive Advisor App")
+        p.goto(self.url + "apps/")
+        for w, h in ((1024, 720), (375, 667)):
+            p.set_viewport_size({"width": w, "height": h})
+            expect(p.locator(".myApps .frameClip")).to_be_visible()
+            self.assertTrue(
+                p.locator(".myApps").evaluate("e=>e.scrollHeight<=e.clientHeight+1")
+            )
+        next_page = p.get_by_role("button", name="Next · My applications")
+        expect(next_page).to_be_enabled()
+        for _ in range(4):
+            if next_page.is_disabled():
+                break
+            next_page.click()
+        expect(p.locator(".myApps .sampleApps")).to_be_in_viewport(ratio=0.99)
+        self.click("Finance Planning")
+        expect(p.locator(".appTitle")).to_contain_text("Finance Planning")
+
+    def test_paged_workspace_and_data_boundary(self):
+        p = self.p
+        p.set_viewport_size({"width": 1280, "height": 720})
+        p.goto(self.url + "generate/")
+        expect(p.locator(".miniDock")).to_have_count(0)
+        self.click("Start from scratch")
+        expect(p.locator(".fixedCanvas")).to_be_visible()
+        p.goto(self.url + "apps/")
+        self.click("Executive Advisor App")
+        expect(p.locator(".appTitle")).to_contain_text("Executive Advisor App")
+        self.assertEqual(p.locator(".miniDock").count(), 0)
+        for el in (".fixedCanvas", ".inspector", ".middle"):
+            self.assertTrue(
+                p.locator(el).evaluate("e=>e.clientHeight>=e.scrollHeight-1")
+            )
+        self.click("Data")
+        self.click("Next · Application Canvas")
+        expect(p.locator(".fixedCanvas .canvasPages")).to_contain_text("2 /")
+        self.click("Preview")
+        expect(p.locator(".runtimeHeading")).to_contain_text("SQLite DEV")
+        expect(p.locator(".dealRows .record")).to_have_count(6)
+        p.route(
+            "**/api/fusion/retail?*",
+            lambda r: r.fulfill(status=503, json={"error": "Not ready"}),
+        )
+        p.reload()
+        expect(p.get_by_text("Snapshot unavailable.", exact=False)).to_be_visible(
+            timeout=12000
+        )
+        expect(p.locator(".tile")).to_have_count(0)
+
+    def test_generator_filters_fit_all_locales(self):
+        p = self.p
+        for locale in ("en-US", "vi-VN", "ja-JP", "ar-AE"):
+            p.set_viewport_size({"width": 1440, "height": 900})
+            p.goto(self.url)
+            p.locator(".langPicker select").first.select_option(locale)
+            p.locator(".startNew").click()
+            controls = p.locator(".newScope select")
+            expect(controls).to_have_count(2)
+            expect(p.locator(".newScope button")).to_have_count(0)
+            p.evaluate("document.fonts.ready")
+            for width, height in [(1440, 900), (390, 844), (320, 568), (844, 390)]:
+                p.set_viewport_size({"width": width, "height": height})
+                self.assertTrue(
+                    controls.evaluate_all("""els=>els.every(el=>{
+                    const r=el.getBoundingClientRect(),s=getComputedStyle(el)
+                    const ctx=document.createElement('canvas').getContext('2d')
+                    ctx.font=s.font
+                    return r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight &&
+                        el.clientWidth+1>=ctx.measureText(el.selectedOptions[0].textContent).width+
+                        parseFloat(s.paddingInlineStart)+parseFloat(s.paddingInlineEnd)
+                })"""),
+                    (locale, width),
+                )
+                expect(p.locator(".newChips button").last).to_be_in_viewport(ratio=0.99)
+
+    def test_ask_retail_intelligence(self):
+        p = self.p
+        p.goto(self.url + "applications/")
+        p.locator(".ask select").first.select_option("retail-insights")
+        p.locator(".ask input").first.fill("Doanh thu?")
+        self.click("Ask")
+        expect(p.locator(".response")).to_contain_text("48.600.000.000")
+        expect(p.locator(".response")).to_contain_text("Local rules")

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/studio.py": {
+      "includeFiles": "studio_api.py",
+      "maxDuration": 60
+    },
+    "api/fusion/generate.py": {
+      "includeFiles": "{generation_api.py,control/__init__.py,control/engine.py,control/language.py,studio_api.py,data/workflow.json}",
+      "maxDuration": 30
+    },
+    "api/fusion/source.py": {
+      "includeFiles": "{source_api.py,studio_api.py,data/CallAPI.json}",
+      "maxDuration": 30
+    },
+    "api/fusion/assistant.py": {
+      "includeFiles": "{assistant_api.py,data/approved-tools.json}",
+      "maxDuration": 10
+    }
+  }
+}

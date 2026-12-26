@@ -1,0 +1,4 @@
+namespace = "REPLACE_WITH_NAMESPACE"
+bucket    = "REPLACE_WITH_PRIVATE_STATE_BUCKET"
+key       = "fusion-studio/dev/terraform.tfstate"
+region    = "REPLACE_WITH_OCI_REGION"

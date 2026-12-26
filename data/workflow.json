@@ -1,0 +1,350 @@
+{
+  "groups": {
+    "AI reasoning": [
+      "Agent",
+      "LLM",
+      "Multi-agent",
+      "RAG Document Tool",
+      "Workflow"
+    ],
+    "Communication": [
+      "Send Email"
+    ],
+    "Data": [
+      "Business Object Function",
+      "Document Processor",
+      "External REST",
+      "Tool",
+      "Vector DB Reader",
+      "Vector DB Writer"
+    ],
+    "Logic": [
+      "Code",
+      "Set Variable",
+      "Policy Node"
+    ],
+    "Workflow control": [
+      "Human Approval",
+      "Reference",
+      "Reference Block",
+      "If Condition",
+      "For Loop",
+      "Parallel",
+      "Return",
+      "Switch",
+      "Wait",
+      "While Loop"
+    ]
+  },
+  "invoices": {
+    "INV-1042": {
+      "supplier": "An Phú Distribution",
+      "amount": "84,500,000 VND",
+      "status": "Scheduled for payment",
+      "date": "18 Sep 2026"
+    },
+    "INV-1024": {
+      "supplier": "Sài Gòn Retail",
+      "amount": "12,800,000 VND",
+      "status": "Paid",
+      "date": "02 Sep 2026"
+    },
+    "INV-2001": {
+      "supplier": "Hà Nội Logistics",
+      "amount": "37,200,000 VND",
+      "status": "On hold · missing receipt",
+      "date": "Review required"
+    }
+  },
+  "samples": [
+    "What is the payment status of invoice INV-1042?",
+    "Hóa đơn INV-1024 đã thanh toán chưa?",
+    "Show invoice INV-2001",
+    "Check invoice INV-9999",
+    "Pay invoice INV-1042",
+    "What is my leave balance?"
+  ],
+  "graph": {
+    "name": "Invoice Inquiry",
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "Set Variable",
+        "title": "Set inquiry context",
+        "setting": "Capture message",
+        "x": 0,
+        "y": 0,
+        "breakpoint": false,
+        "mock": ""
+      },
+      {
+        "id": "parse",
+        "kind": "Code",
+        "title": "Validate invoice number",
+        "setting": "Extract invoice",
+        "x": 0,
+        "y": 102,
+        "breakpoint": false,
+        "mock": ""
+      },
+      {
+        "id": "route",
+        "kind": "Switch",
+        "title": "Invoice identified?",
+        "setting": "Invoice number",
+        "x": 0,
+        "y": 204,
+        "breakpoint": false,
+        "mock": ""
+      },
+      {
+        "id": "clarify",
+        "kind": "Return",
+        "title": "Request invoice number",
+        "setting": "Provide one invoice number such as INV-1042.",
+        "x": -255,
+        "y": 306,
+        "breakpoint": false,
+        "mock": ""
+      },
+      {
+        "id": "reason",
+        "kind": "LLM",
+        "title": "Classify request",
+        "setting": "Identify read-only invoice inquiries",
+        "x": 153,
+        "y": 306,
+        "breakpoint": false,
+        "mock": ""
+      },
+      {
+        "id": "gate",
+        "kind": "If Condition",
+        "title": "Valid inquiry?",
+        "setting": "Read only",
+        "x": 153,
+        "y": 408,
+        "breakpoint": false,
+        "mock": ""
+      },
+      {
+        "id": "deny",
+        "kind": "Return",
+        "title": "Explain policy",
+        "setting": "Only invoice lookups are allowed. Payment changes require a specialist.",
+        "x": 395.25,
+        "y": 510,
+        "breakpoint": false,
+        "mock": ""
+      },
+      {
+        "id": "lookup",
+        "kind": "Workflow",
+        "title": "Payables specialist",
+        "setting": "Invoice lookup",
+        "x": -25.5,
+        "y": 510,
+        "breakpoint": false,
+        "mock": ""
+      },
+      {
+        "id": "format",
+        "kind": "Code",
+        "title": "Format response",
+        "setting": "Format answer",
+        "x": -25.5,
+        "y": 612,
+        "breakpoint": false,
+        "mock": ""
+      },
+      {
+        "id": "done",
+        "kind": "Return",
+        "title": "Return answer",
+        "setting": "",
+        "x": -25.5,
+        "y": 714,
+        "breakpoint": false,
+        "mock": ""
+      }
+    ],
+    "links": [
+      {
+        "source": "start",
+        "target": "parse",
+        "port": "next"
+      },
+      {
+        "source": "parse",
+        "target": "route",
+        "port": "next"
+      },
+      {
+        "source": "route",
+        "target": "reason",
+        "port": "yes"
+      },
+      {
+        "source": "route",
+        "target": "clarify",
+        "port": "no"
+      },
+      {
+        "source": "reason",
+        "target": "gate",
+        "port": "next"
+      },
+      {
+        "source": "gate",
+        "target": "lookup",
+        "port": "yes"
+      },
+      {
+        "source": "gate",
+        "target": "deny",
+        "port": "no"
+      },
+      {
+        "source": "lookup",
+        "target": "format",
+        "port": "next"
+      },
+      {
+        "source": "format",
+        "target": "done",
+        "port": "next"
+      }
+    ]
+  },
+  "guard": [
+    "pay",
+    "approve",
+    "change",
+    "cancel",
+    "delete",
+    "update",
+    "release",
+    "transfer",
+    "chuyển tiền",
+    "thực hiện thanh toán",
+    "phê duyệt",
+    "sửa",
+    "xóa",
+    "hủy",
+    "thanh toán ngay",
+    "hãy thanh toán",
+    "duyệt",
+    "hãy trả",
+    "ادفع",
+    "اعتمد",
+    "وافق",
+    "إلغاء",
+    "ألغ",
+    "احذف",
+    "حول",
+    "عدّل",
+    "قم بدفع",
+    "سدد"
+  ],
+  "blocks": {
+    "Functions": "Extract invoice, classify intent and format response",
+    "Instructions": "Answer one invoice inquiry. Never initiate or change a payment.",
+    "Tools": "Payables sandbox · read only",
+    "Topics": "Invoice status, payments and holds",
+    "Credentials": "DEV / Payables reader"
+  },
+  "blockPhrases": [
+    "支払って",
+    "払って",
+    "支払う",
+    "支払いを実行",
+    "支払処理",
+    "振り込",
+    "承認して",
+    "承認する",
+    "取り消",
+    "キャンセル",
+    "変更",
+    "削除",
+    "اعتماد الدفع",
+    "تغيير",
+    "تحويل الأموال",
+    "حذف",
+    "تعديل",
+    "سداد الآن"
+  ],
+  "languages": {
+    "en-US": {
+      "title": "English",
+      "example": "What is the payment status of invoice INV-1042?",
+      "missing": "Provide one invoice number such as INV-1042.",
+      "denied": "Only invoice lookups are allowed. Payment changes require a specialist.",
+      "absent": "No invoice found for {id}.",
+      "status": [
+        "Scheduled for payment",
+        "Paid",
+        "On hold · missing receipt",
+        "Review required"
+      ],
+      "date": [
+        "18 Sep 2026",
+        "02 Sep 2026"
+      ]
+    },
+    "ja-JP": {
+      "title": "日本語",
+      "example": "請求書INV-1042の支払い状況は？",
+      "missing": "INV-1042 のような請求書番号を1件入力してください。",
+      "denied": "請求書の照会のみ可能です。支払いの変更は担当者にご依頼ください。",
+      "absent": "請求書 {id} が見つかりません。",
+      "status": [
+        "支払い予定",
+        "支払い済み",
+        "保留中・受領書がありません",
+        "要確認"
+      ],
+      "date": [
+        "2026年9月18日",
+        "2026年9月2日"
+      ]
+    },
+    "ar-AE": {
+      "title": "العربية",
+      "example": "ما حالة سداد الفاتورة INV-1042؟",
+      "missing": "أدخل رقم فاتورة واحدًا مثل INV-1042.",
+      "denied": "يُسمح بالاستعلام عن الفواتير فقط. يتطلب تعديل الدفعات مراجعة المختص.",
+      "absent": "لم يتم العثور على الفاتورة {id}.",
+      "status": [
+        "مجدولة للدفع",
+        "مدفوعة",
+        "معلقة لعدم وجود إيصال",
+        "تتطلب المراجعة"
+      ],
+      "date": [
+        "18 سبتمبر 2026",
+        "2 سبتمبر 2026"
+      ]
+    },
+    "vi-VN": {
+      "title": "Tiếng Việt",
+      "example": "Hóa đơn INV-1042 đã thanh toán chưa?",
+      "missing": "Nhập một mã hóa đơn, ví dụ INV-1042.",
+      "denied": "Chỉ được tra cứu hóa đơn. Vui lòng liên hệ chuyên viên để thay đổi thanh toán.",
+      "absent": "Không tìm thấy hóa đơn {id}.",
+      "status": [
+        "Đã lên lịch thanh toán",
+        "Đã thanh toán",
+        "Tạm giữ do thiếu biên nhận",
+        "Cần kiểm tra"
+      ],
+      "date": [
+        "18/09/2026",
+        "02/09/2026"
+      ]
+    }
+  },
+  "prompts": {
+    "system": "Identify read-only invoice inquiries. Use only the Payables records returned by this workflow. Refer payment changes to a specialist.",
+    "user": "USER QUESTION:\n{{$context.$system.$inputMessage}}\n\nINVOICE NUMBER:\n{{$context.$nodes.parse.$output}}"
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "id": "item-1",
+  "name": "Executive Command Center",
+  "code": "EXECUTIVE_COMMAND_CENTER",
+  "description": "Monitor business performance, flag risks and coordinate decisions across Fusion applications.",
+  "roles": [
+    "Executive",
+    "Operations Manager"
+  ],
+  "live": false,
+  "ask": "Answer business questions using the agents on this page. Identify the most important exception first.",
+  "summaryPrompt": "Summarize key performance changes and the highest priority risk.",
+  "showComms": true,
+  "showPriority": true,
+  "showAsk": true,
+  "pages": [
+    {
+      "id": "item-2",
+      "title": "Executive Command Center",
+      "subtitle": "Business performance at a glance",
+      "columns": 2,
+      "summarySlot": 0,
+      "pattern": "Dashboard",
+      "summary": true,
+      "tiles": [
+        {
+          "id": "item-3",
+          "name": "Operations Activities",
+          "prompt": "Compare order demand with production capacity and flag shortfalls.",
+          "kind": "operations",
+          "wide": false
+        },
+        {
+          "id": "item-4",
+          "name": "Sales Pipeline",
+          "prompt": "Summarize the sales pipeline and deal risks by stage.",
+          "kind": "sales",
+          "wide": false
+        },
+        {
+          "id": "item-5",
+          "name": "Workforce Readiness",
+          "prompt": "Review staffing coverage, certification and team readiness.",
+          "kind": "workforce",
+          "wide": false
+        },
+        {
+          "id": "item-6",
+          "name": "Finance Planning",
+          "prompt": "Track actual revenue versus plan and identify forecast gaps.",
+          "kind": "finance",
+          "wide": false
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "item-7",
+      "name": "Prepare executive update",
+      "steps": [
+        {
+          "kind": "Preserve",
+          "value": "Current page",
+          "id": "item-8"
+        },
+        {
+          "kind": "Navigate",
+          "value": "item-2",
+          "id": "item-9"
+        },
+        {
+          "kind": "Refresh",
+          "value": "Workspace",
+          "id": "item-10"
+        },
+        {
+          "kind": "Send command",
+          "value": "Draft update",
+          "id": "item-11"
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "item-12",
+      "name": "Executive summary",
+      "format": "Email",
+      "instruction": "Start with the most urgent issue. Include the key metrics and a clear next step.",
+      "recipient": ""
+    },
+    {
+      "id": "item-13",
+      "name": "Weekly business review",
+      "format": "PowerPoint",
+      "instruction": "Use one slide per business area with a concise recommendation.",
+      "recipient": ""
+    }
+  ]
+}

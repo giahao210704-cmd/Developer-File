@@ -1,0 +1,280 @@
+{
+  "stock": {
+    "sku": "AX-410",
+    "warehouse": "Central Distribution",
+    "available": 10000,
+    "priorAvailable": 9200
+  },
+  "orders": [
+    {
+      "id": "AC-1021",
+      "days": 3,
+      "demand": 1520
+    },
+    {
+      "id": "AC-1022",
+      "days": 4,
+      "demand": 1380
+    },
+    {
+      "id": "AC-1023",
+      "days": 6,
+      "demand": 1250
+    },
+    {
+      "id": "AC-1024",
+      "days": 7,
+      "demand": 1100
+    },
+    {
+      "id": "AC-1025",
+      "days": 9,
+      "demand": 980
+    },
+    {
+      "id": "AC-1026",
+      "days": 12,
+      "demand": 1280
+    },
+    {
+      "id": "AC-1027",
+      "days": 15,
+      "demand": 1200
+    },
+    {
+      "id": "AC-1028",
+      "days": 11,
+      "demand": 1050
+    },
+    {
+      "id": "AC-1029",
+      "days": 13,
+      "demand": 920
+    },
+    {
+      "id": "AC-1030",
+      "days": 14,
+      "demand": 840
+    },
+    {
+      "id": "AC-1031",
+      "days": 17,
+      "demand": 780
+    },
+    {
+      "id": "AC-1032",
+      "days": 22,
+      "demand": 700
+    }
+  ],
+  "accounts": [
+    {
+      "id": "AC-1021",
+      "name": "Meridian Health",
+      "region": "North America",
+      "strategic": true
+    },
+    {
+      "id": "AC-1022",
+      "name": "Atlas Energy",
+      "region": "Europe",
+      "strategic": true
+    },
+    {
+      "id": "AC-1023",
+      "name": "Kinetic Systems",
+      "region": "Asia Pacific",
+      "strategic": true
+    },
+    {
+      "id": "AC-1024",
+      "name": "Summit Logistics",
+      "region": "North America",
+      "strategic": true
+    },
+    {
+      "id": "AC-1025",
+      "name": "Solara Group",
+      "region": "Latin America",
+      "strategic": true
+    },
+    {
+      "id": "AC-1026",
+      "name": "Vertex Labs",
+      "region": "Europe",
+      "strategic": true
+    },
+    {
+      "id": "AC-1027",
+      "name": "Pacific Works",
+      "region": "Asia Pacific",
+      "strategic": true
+    },
+    {
+      "id": "AC-1028",
+      "name": "Evergreen Foods",
+      "region": "North America",
+      "strategic": false
+    },
+    {
+      "id": "AC-1029",
+      "name": "Orion Motors",
+      "region": "Europe",
+      "strategic": false
+    },
+    {
+      "id": "AC-1030",
+      "name": "Nova Industries",
+      "region": "North America",
+      "strategic": false
+    },
+    {
+      "id": "AC-1031",
+      "name": "Andes Medical",
+      "region": "Latin America",
+      "strategic": false
+    },
+    {
+      "id": "AC-1032",
+      "name": "Vector Supply",
+      "region": "Asia Pacific",
+      "strategic": false
+    }
+  ],
+  "contracts": [
+    {
+      "id": "AC-1021",
+      "contract": "SLA-340",
+      "minimum": 960,
+      "sla": 95
+    },
+    {
+      "id": "AC-1022",
+      "contract": "SLA-341",
+      "minimum": 780,
+      "sla": 92
+    },
+    {
+      "id": "AC-1023",
+      "contract": "SLA-342",
+      "minimum": 710,
+      "sla": 90
+    },
+    {
+      "id": "AC-1024",
+      "contract": "SLA-343",
+      "minimum": 520,
+      "sla": 85
+    },
+    {
+      "id": "AC-1025",
+      "contract": "SLA-344",
+      "minimum": 430,
+      "sla": 82
+    },
+    {
+      "id": "AC-1026",
+      "contract": "SLA-345",
+      "minimum": 640,
+      "sla": 78
+    },
+    {
+      "id": "AC-1027",
+      "contract": "SLA-346",
+      "minimum": 510,
+      "sla": 76
+    },
+    {
+      "id": "AC-1028",
+      "contract": "SLA-347",
+      "minimum": 480,
+      "sla": 84
+    },
+    {
+      "id": "AC-1029",
+      "contract": "SLA-348",
+      "minimum": 340,
+      "sla": 79
+    },
+    {
+      "id": "AC-1030",
+      "contract": "SLA-349",
+      "minimum": 430,
+      "sla": 75
+    },
+    {
+      "id": "AC-1031",
+      "contract": "SLA-350",
+      "minimum": 360,
+      "sla": 68
+    },
+    {
+      "id": "AC-1032",
+      "contract": "SLA-351",
+      "minimum": 280,
+      "sla": 58
+    }
+  ],
+  "sales": [
+    {
+      "id": "AC-1021",
+      "probability": 96,
+      "revenue": 4800000
+    },
+    {
+      "id": "AC-1022",
+      "probability": 93,
+      "revenue": 4550000
+    },
+    {
+      "id": "AC-1023",
+      "probability": 90,
+      "revenue": 4200000
+    },
+    {
+      "id": "AC-1024",
+      "probability": 88,
+      "revenue": 3900000
+    },
+    {
+      "id": "AC-1025",
+      "probability": 85,
+      "revenue": 3550000
+    },
+    {
+      "id": "AC-1026",
+      "probability": 83,
+      "revenue": 3100000
+    },
+    {
+      "id": "AC-1027",
+      "probability": 81,
+      "revenue": 2870000
+    },
+    {
+      "id": "AC-1028",
+      "probability": 85,
+      "revenue": 4300000
+    },
+    {
+      "id": "AC-1029",
+      "probability": 80,
+      "revenue": 3890000
+    },
+    {
+      "id": "AC-1030",
+      "probability": 78,
+      "revenue": 3550000
+    },
+    {
+      "id": "AC-1031",
+      "probability": 75,
+      "revenue": 3100000
+    },
+    {
+      "id": "AC-1032",
+      "probability": 63,
+      "revenue": 2900000
+    }
+  ]
+}

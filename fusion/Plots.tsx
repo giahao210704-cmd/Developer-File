@@ -1,0 +1,225 @@
+import { tr, locale, useLanguage } from './locale'
+import { useEffect, useRef } from 'react'
+import { init, use as registerCharts, type EChartsCoreOption } from 'echarts/core'
+import { LineChart, BarChart, PieChart, HeatmapChart, SankeyChart } from 'echarts/charts'
+import { TooltipComponent, GridComponent, VisualMapComponent } from 'echarts/components'
+import { SVGRenderer } from 'echarts/renderers'
+import { useReducedMotion } from 'motion/react'
+import type { Widget } from './schema'
+import { records, metric, round, type Snapshot } from './retail'
+registerCharts([
+  LineChart,
+  BarChart,
+  PieChart,
+  HeatmapChart,
+  SankeyChart,
+  TooltipComponent,
+  GridComponent,
+  VisualMapComponent,
+  SVGRenderer,
+])
+const teal = '#27d2bf',
+  blue = '#70b3fe',
+  slate = '#3a6175',
+  gold = '#f5b84b',
+  lilac = '#b6a5f9'
+
+export function Plot({ widget: w, data: d }: { widget: Widget; data: Snapshot }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduce = useReducedMotion()
+  const language = useLanguage()
+  useEffect(() => {
+    const el = ref.current!
+    const chart = init(el, undefined, { renderer: 'svg' })
+    const observer = new ResizeObserver(() => chart.resize())
+    observer.observe(el)
+    const opt = options(w, d)
+    chart.setOption({
+      ...opt,
+      animation: !reduce,
+      animationDuration: 700,
+      animationEasing: 'cubicOut',
+      textStyle: { fontFamily: 'Inter Variable,Arial', fontSize: 11, color: '#a6bbc5' },
+      tooltip: {
+        trigger:
+          w.kind === 'Donut Chart' || w.kind === 'Heatmap' || w.kind === 'Sankey' ? 'item' : 'axis',
+        backgroundColor: '#071820',
+        textStyle: { fontSize: 12, color: '#f4f7f8' },
+        borderColor: '#305660',
+        confine: true,
+        renderMode: 'richText',
+      },
+    })
+    return () => {
+      observer.disconnect()
+      chart.dispose()
+    }
+  }, [w, d, reduce, language])
+  return <div className="chart" role="img" aria-label={w.kind + ' for ' + w.title} ref={ref} />
+}
+function options(w: Widget, d: Snapshot): EChartsCoreOption {
+  const m = metric(d, w.binding),
+    v = m.value
+  const sales = w.binding === 'Sales',
+    inventory = w.binding === 'Inventory'
+  const split = [0.42, 0.32, 0.18, 0.08]
+  if (w.kind === 'Sankey') {
+    const rows = (d.rows ?? records).filter(
+      (r) => d.source === 'Vietnam retail network' || d.source === r[1],
+    )
+    const cities = Array.from(new Set(rows.map((r) => r[1])))
+    return {
+      series: [
+        {
+          type: 'sankey',
+          left: 5,
+          right: 8,
+          top: 8,
+          bottom: 6,
+          nodeWidth: 12,
+          nodeGap: 9,
+          data: [...cities, ...rows.map((r) => r[0])].map((name, i) => ({
+            name,
+            itemStyle: { color: [teal, blue, gold, lilac][i % 4] },
+          })),
+          links: rows.map((r) => ({ source: r[1], target: r[0], value: r[2] })),
+          label: { position: 'inside', color: '#fff', fontSize: 11 },
+          lineStyle: { color: 'gradient', opacity: 0.35 },
+        },
+      ],
+    }
+  }
+  if (w.kind === 'Donut Chart') {
+    const rate = m.unit === '%' ? v : Math.min(100, Math.round(v))
+    return {
+      series: [
+        {
+          type: 'pie',
+          radius: ['72%', '93%'],
+          center: ['50%', '50%'],
+          label: { show: false },
+          itemStyle: { borderRadius: 3, borderColor: '#122F40', borderWidth: 2 },
+          data: [
+            { value: rate, name: tr('Covered'), itemStyle: { color: teal } },
+            {
+              value: Math.round((100 - rate) * 0.625),
+              name: tr('Training'),
+              itemStyle: { color: blue },
+            },
+            {
+              value: 100 - rate - Math.round((100 - rate) * 0.625),
+              name: tr('Open'),
+              itemStyle: { color: gold },
+            },
+          ],
+        },
+      ],
+    }
+  }
+  const heat = w.kind === 'Heatmap',
+    bars = w.kind === 'Bar Chart',
+    forecast = w.kind === 'Forecast Chart'
+  const xAxis = {
+    type: 'category',
+    boundaryGap: bars || heat,
+    data:
+      bars && sales
+        ? ['Lead', 'Qualified', 'Proposal', 'Closing'].map((s) => tr(s))
+        : Array.from({ length: 6 }, (_, i) =>
+            new Intl.DateTimeFormat(locale(), { month: 'short' }).format(new Date(2026, i, 1)),
+          ),
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: '#99b5bf', fontSize: 10, interval: 0 },
+  }
+  const yAxis = {
+    type: 'value',
+    splitNumber: 3,
+    axisLabel: {
+      color: '#89a6b3',
+      fontSize: 10,
+      formatter: '{value}' + (m.unit === 'B VND' ? 'B' : m.unit === '%' ? '%' : ''),
+    },
+    splitLine: { lineStyle: { type: 'dashed', color: '#295060' } },
+  }
+  const grid = { left: 3, right: 14, bottom: 2, top: 12, containLabel: true }
+  if (heat)
+    return {
+      grid,
+      xAxis,
+      yAxis: { type: 'category', data: ['HCM', 'HN', 'ĐN'] },
+      visualMap: { show: false, min: 0, max: v, inRange: { color: ['#244852', '#1c9b92', '#f5b84b'] } },
+      series: [
+        {
+          type: 'heatmap',
+          itemStyle: { borderColor: '#122f40', borderWidth: 2 },
+          data: Array.from({ length: 18 }, (_, i) => [
+            i % 6,
+            Math.floor(i / 6),
+            round((v * ((i * 17 + 34) % 100)) / 100),
+          ]),
+        },
+      ],
+    }
+  if (bars)
+    return {
+      xAxis,
+      yAxis,
+      grid,
+      series: [
+        {
+          type: 'bar',
+          name: m.unit,
+          barWidth: '55%',
+          itemStyle: { borderRadius: [4, 4, 0, 0] },
+          data: (sales ? split : [0.66, 0.8, 0.73, 0.87, 0.96, 1]).map((n, i) => ({
+            value: round(v * n),
+            itemStyle: {
+              color: (sales ? [blue, lilac, teal, gold] : [blue, teal])[i % (sales ? 4 : 2)],
+            },
+          })),
+        },
+      ],
+    }
+  const series = (values: (number | null)[], name: string, color: string, second = false) => ({
+    type: 'line',
+    name: tr(name),
+    smooth: 0.35,
+    showSymbol: false,
+    symbol: 'circle',
+    symbolSize: 7,
+    lineStyle: { width: second ? 1.8 : 2.6, type: second ? 'dashed' : 'solid' },
+    itemStyle: { color },
+    areaStyle: !second && w.kind === 'Area Chart' ? { color, opacity: 0.1 } : undefined,
+    data: values.map((n) => (n === null ? null : round(n * v))),
+  })
+  const main = inventory ? [0.46, 0.68, 0.62, 0.9, 0.74, 1] : [0.54, 0.69, 0.64, 0.82, 0.78, 1]
+  const target = inventory ? [0.4, 0.4, 0.4, 0.4, 0.4, 0.4] : [0.47, 0.53, 0.62, 0.69, 0.8, 0.93]
+  return {
+    grid,
+    xAxis,
+    yAxis,
+    series: forecast
+      ? [
+          series([...main.slice(0, 4), null, null], 'Actual', teal),
+          series([null, null, null, 0.82, 0.95, 1.12], 'Forecast', gold, true),
+        ]
+      : [
+          series(main, m.unit, inventory ? teal : blue),
+          series(target, inventory ? 'Safety limit' : 'Plan', inventory ? gold : teal, true),
+        ],
+  }
+}
+export function Ring({ value }: { value: number }) {
+  const training = Math.round((100 - value) * 0.625)
+  return (
+    <div className="ringLabel">
+      <b>{value}%</b>
+      <small>{tr('Ready')}</small>
+      <span className="sr-only">
+        {tr('Training')} {training}%
+      </span>
+    </div>
+  )
+}
+export const legends = { slate, teal, blue, gold, lilac }

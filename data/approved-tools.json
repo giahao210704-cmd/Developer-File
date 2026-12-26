@@ -1,0 +1,102 @@
+{
+  "variable": "learningCreationInput",
+  "expression": "{{$context.$triggers.REST.$input.learningCreationInput}}",
+  "categories": [
+    "Retrieve",
+    "Integrate",
+    "Communicate",
+    "Navigate",
+    "Process"
+  ],
+  "topics": [
+    "Conversation escalation",
+    "Benefits & legal",
+    "Greetings"
+  ],
+  "policies": [
+    {
+      "id": "BEN-101 §2",
+      "name": "Health coverage",
+      "keywords": [
+        "health",
+        "medical",
+        "insurance",
+        "bao hiem",
+        "suc khoe"
+      ],
+      "answer": "Eligible staff may choose a health plan within 30 days of joining. Review plan options with Benefits before you enroll.",
+      "terms": [
+        "健康保険",
+        "医療保険",
+        "医療費",
+        "التأمين الصحي",
+        "التغطية الصحية",
+        "تأمين صحي"
+      ],
+      "translation": {
+        "vi-VN": "Nhân viên đủ điều kiện có thể chọn gói bảo hiểm y tế trong vòng 30 ngày kể từ khi vào làm. Hãy xem các lựa chọn với bộ phận phúc lợi trước khi đăng ký.",
+        "ja-JP": "対象者は入社後30日以内に健康保険プランを選択できます。加入前に福利厚生担当者にご確認ください。",
+        "ar-AE": "يمكن للموظف المؤهل اختيار خطة تأمين صحي خلال 30 يومًا من الالتحاق. راجع الخيارات مع فريق المزايا قبل التسجيل."
+      }
+    },
+    {
+      "id": "BEN-205 §4",
+      "name": "Annual leave",
+      "keywords": [
+        "annual leave",
+        "vacation",
+        "paid time",
+        "nghi phep",
+        "pto"
+      ],
+      "answer": "The sample plan provides 15 paid leave days per full service year. Check the leave balance before requesting dates.",
+      "terms": [
+        "年次休暇",
+        "有給",
+        "年休",
+        "الإجازة السنوية",
+        "الإجازات السنوية",
+        "إجازة سنوية"
+      ],
+      "translation": {
+        "vi-VN": "Theo chính sách mẫu, nhân viên có 15 ngày nghỉ phép hưởng lương mỗi năm làm việc đủ. Hãy kiểm tra số ngày còn lại trước khi đăng ký.",
+        "ja-JP": "サンプル制度では勤続満1年ごとに15日の有給休暇が付与されます。申請前に残日数をご確認ください。",
+        "ar-AE": "تمنح الخطة التجريبية 15 يوم إجازة مدفوعة عن كل سنة خدمة كاملة. تحقق من رصيد الإجازة قبل الطلب."
+      }
+    },
+    {
+      "id": "BEN-318 §1",
+      "name": "Dependent enrollment",
+      "keywords": [
+        "dependent",
+        "spouse",
+        "child",
+        "nguoi phu thuoc"
+      ],
+      "answer": "Submit a dependent enrollment request within 30 days of the qualifying event. The benefits team verifies supporting documents.",
+      "terms": [
+        "扶養",
+        "配偶者",
+        "المعالين",
+        "التابعين",
+        "تابع",
+        "الزوج"
+      ],
+      "translation": {
+        "vi-VN": "Nộp yêu cầu đăng ký người phụ thuộc trong vòng 30 ngày từ sự kiện đủ điều kiện. Nhóm phúc lợi sẽ kiểm tra hồ sơ.",
+        "ja-JP": "対象事由から30日以内に扶養家族の登録を申請してください。福利厚生担当者が提出書類を確認します。",
+        "ar-AE": "أرسل طلب تسجيل المعالين خلال 30 يومًا من الحدث المؤهل. يتحقق فريق المزايا من المستندات الداعمة."
+      }
+    }
+  ],
+  "hello": {
+    "vi-VN": "Xin chào. Bạn có thể hỏi về bảo hiểm y tế, nghỉ phép hoặc người phụ thuộc.",
+    "ja-JP": "こんにちは。健康保険、有給休暇、扶養家族についてご質問ください。",
+    "ar-AE": "مرحبًا. يمكنك السؤال عن التأمين الصحي أو الإجازة السنوية أو المعالين."
+  },
+  "review": {
+    "vi-VN": "Chưa có căn cứ trong chính sách được duyệt. Vui lòng chuyển câu hỏi tới chuyên viên phúc lợi.",
+    "ja-JP": "承認済みポリシーに回答がありません。福利厚生担当者にご相談ください。",
+    "ar-AE": "لا تتوفر إجابة في السياسات المعتمدة. يرجى الرجوع إلى مختص المزايا."
+  }
+}

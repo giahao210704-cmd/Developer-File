@@ -1,0 +1,35 @@
+{
+  "name": "Smart Allocation",
+  "version": "1.0",
+  "persona": "VP of Operations",
+  "businessUnit": "Global Operations",
+  "weights": {"strategic": 30, "revenue": 25, "sla": 20, "probability": 15, "urgency": 10},
+  "policy": {
+    "id": "ALLOC-01",
+    "minimum": "Reserve contractual minimums before ranking discretionary units.",
+    "shortage": "If minimums exceed supply, prorate by largest remainder and block approval.",
+    "priority": "Award residual stock by descending score, then earliest due date, then account ID.",
+    "revenueCapUSD": 5000000,
+    "urgencyWindowDays": 30
+  },
+  "bindings": {
+    "stock": {"service":"SCM Inventory","fields":["sku","warehouse","available","priorAvailable"], "critical":true},
+    "orders": {"service":"Order Management","fields":["id","demand","days"],"critical":true},
+    "contracts": {"service":"ERP Contracts","fields":["id","contract","minimum","sla"],"critical":true},
+    "accounts": {"service":"Customer Master","fields":["id","name","region","strategic"],"critical":true},
+    "sales": {"service":"CX Opportunities","fields":["id","revenue","probability"],"critical":false}
+  },
+  "workflow": [
+    {"id":"start","name":"Scenario request","parents":[],"tool":"Manual trigger"},
+    {"id":"inventory","name":"Inventory & demand","parents":["start"],"tool":"stock + orders"},
+    {"id":"contract","name":"Contract terms","parents":["start"],"tool":"contracts"},
+    {"id":"opportunity","name":"Account priority","parents":["start"],"tool":"accounts + sales"},
+    {"id":"policy","name":"Policy lookup","parents":["start"],"tool":"ALLOC-01"},
+    {"id":"engine","name":"Allocation engine","parents":["inventory","contract","opportunity","policy"],"tool":"Python · integer allocation"},
+    {"id":"recommendation","name":"Recommendations","parents":["engine"],"tool":"Evidence & checks"},
+    {"id":"report","name":"Executive brief","parents":["recommendation"],"tool":"PDF · Excel · PowerPoint"},
+    {"id":"approval","name":"Human review","parents":["recommendation"],"tool":"Approve or reject"},
+    {"id":"record","name":"Decision log","parents":["approval"],"tool":"SQLite · DEV only"}
+  ],
+  "governance":{"fusionAccess":"read-only","writeback":false,"roles":{"viewer":["read","export"],"planner":["read","export","recalculate"],"reviewer":["read","export","approve","reject"],"admin":["read","export","recalculate","approve","reject"]}}
+}

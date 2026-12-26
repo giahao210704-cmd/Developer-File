@@ -1,0 +1,17 @@
+import '@fontsource-variable/inter/index.css'
+import '@xyflow/react/dist/style.css'
+import '../fusion/theme.css'
+import '../fusion/workspace.css'
+import '../fusion/modules.css'
+export const metadata = {
+  icons: { icon: '/oracle.svg' },
+  title: 'Oracle Fusion Applications · AI Agent Studio · Agentic Application Builder (DEV)',
+  description: 'Design, simulate and preview agentic applications with retail data from Vietnam.',
+}
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  )
+}
