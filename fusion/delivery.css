@@ -1089,13 +1089,15 @@
   .redFrame:has(.screen-generate) .phonePull {
     inset-block-start: 6px;
   }
-  .delivery nav {
+  .window .delivery > nav {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 3px;
     width: 100%;
   }
-  .delivery nav button {
+  .window .delivery > nav button {
+    min-width: 0;
+    overflow-wrap: anywhere;
     white-space: normal;
     text-align: start;
     padding: 6px 3px;

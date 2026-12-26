@@ -48,6 +48,9 @@
 .redFrame[data-immersive='true'] .bar {
   padding-inline-start: 60px;
 }
+.redFrame[data-immersive='true'] .runtimeHeading {
+  padding-inline-start: 34px;
+}
 .edgeName {
   position: absolute;
   inset-inline-start: calc(100% + 6px);

@@ -59,7 +59,8 @@ class RedwoodUI(unittest.TestCase):
     def test_module_layers_and_navigation(self):
         p = self.p
         p.goto(self.url)
-        self.click("Browse modules")
+        # Wait for hydration instead of the navigation helper's implicit sidebar toggle.
+        p.get_by_role("button", name="Browse modules", exact=True).click()
         expect(p.locator(".moduleDirectory button")).to_have_count(11)
         p.get_by_label("Search modules").fill("credentials")
         expect(p.locator(".moduleDirectory button")).to_have_count(1)
