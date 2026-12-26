@@ -1,3 +1,4 @@
+import { DeliveryButton } from './Delivery'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import {
   ChevronDown,
@@ -108,6 +109,7 @@ export function MiniDock() {
         <Logo />
       </button>
       <DockMenu />
+      {!fold && <DeliveryButton />}
       {!fold && (
         <>
           <i />

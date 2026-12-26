@@ -1,3 +1,9 @@
 *
 !server.mjs
 !Thiết kế.json
+!oracle.mjs
+!vendor/
+!vendor/aistudio.mjs
+!vendor/LICENSE.txt
+!vendor/THIRD_PARTY_LICENSES.txt
+!vendor/REVISION

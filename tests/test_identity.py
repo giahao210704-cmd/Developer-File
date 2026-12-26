@@ -129,6 +129,13 @@ class TeamIdentity(unittest.TestCase):
             ):
                 with self.assertRaises(PermissionError):
                     iam.resolve({**self.headers, key: "OTHER"}, self.request)
+            for change in [
+                {"X-Studio-Actor": "Service"},
+                {"X-Studio-Trigger": "Schedule"},
+                {"X-Studio-Roles": self.headers["X-Studio-Roles"] + ", Payables Automation"},
+            ]:
+                with self.assertRaises(PermissionError):
+                    iam.resolve(self.headers | change, self.request)
             duplicate = Message()
             for key, v in self.headers.items():
                 duplicate[key] = v

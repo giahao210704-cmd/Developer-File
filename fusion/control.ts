@@ -131,7 +131,11 @@ export type Run = {
 }
 export const finished = (r: Run) => ['Completed', 'Stopped', 'Blocked', 'Rejected'].includes(r.status)
 const path = '/api/fusion/workflows'
-export async function getHistory(): Promise<{ runs: Run[]; storage: string }> {
+export async function getHistory(): Promise<{
+  runs: Run[]
+  storage: string
+  teamMetrics?: { total: number }
+}> {
   if (location.protocol.startsWith('http')) {
     const res = await fetch(path, { cache: 'no-store' })
     if (res.ok) return res.json()

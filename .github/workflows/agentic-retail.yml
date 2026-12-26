@@ -42,6 +42,10 @@ jobs:
           export CHROMIUM="$(command -v google-chrome)"
           test -x "$CHROMIUM"
           bash deploy/runbook.sh build
+      - name: Verify the pinned Oracle compiler and validate a sample draft
+        run: |
+          bash fusion-agent-mvp/cli/install-oracle.sh
+          node --test fusion-agent-mvp/test/oracle.test.mjs
       - name: Check formatting and gateway coverage
         run: |
           npm run check:ops

@@ -207,3 +207,36 @@ test('no snapshot without opt-in, limit excessive requests', async (t) => {
   for (let n = 0; n < 30; n++) assert.equal((await post({ ...q, scope: 'retail' })).status, 200)
   assert.equal((await post(q)).status, 429)
 })
+test('Draft compiler only accepts validated input and never returns access credentials', async (t) => {
+  const { url, logs } = await setup(t, auth)
+  const endpoint = url + '/api/devops/oracle'
+  const info = await (await fetch(endpoint)).json()
+  assert.equal(info.mode, 'local-draft')
+  assert.equal(info.tokenRequired, true)
+  const post = (data, headers = {}) =>
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', authorization: 'Bearer ' + session, ...headers },
+      body: JSON.stringify(data),
+    })
+  assert.equal((await post({}, { authorization: '' })).status, 401)
+  assert.equal((await post({ code: '../../invalid' })).status, 400)
+  if (info.version) {
+    const spec = {
+      title: 'Regional review',
+      subtitle: '',
+      code: 'XX_REGIONAL_REVIEW',
+      summary: '',
+      columns: 1,
+      slots: [{ title: 'Sales', code: 'XX_SALES', prompt: 'Review pipeline', display: 'Chart' }],
+    }
+    const response = await post(spec)
+    assert.equal(response.status, 200)
+    const result = await response.json()
+    assert.equal(result.checked, true)
+    assert.equal(result.artifact.status, 'DRAFT')
+    assert.equal(result.artifact.specification.applicationMetadata.pageConfig.firstLane.length, 1)
+    assert.ok(!JSON.stringify(logs).includes('Regional review'))
+    assert.ok(!JSON.stringify(result).includes(session))
+  }
+})

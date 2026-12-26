@@ -13,6 +13,8 @@ from urllib.parse import urlencode, urlsplit
 
 from studio_api import UPSTREAM_ERRORS, upstream
 
+from . import personas
+
 PATH = "/api/fusion/team"
 RESOURCE = "/hcmRestApi/resources/11.13.18.05/workers"
 # Synthetic identities exist only on the DEV side of the boundary.
@@ -60,7 +62,10 @@ def claims(headers):
     secret = os.getenv("STUDIO_PROXY_SECRET")
     if not secret or not hmac.compare_digest(one(headers, "X-Studio-Secret"), secret):
         raise PermissionError()
+    personas.unambiguous(headers)
     subject = one(headers, "X-Studio-Subject")
+    personas.require(personas.human(headers))
+    personas.require(subject != personas.policy()["service"]["subject"])
     role = os.getenv("HCM_MANAGER_ROLE")
     privilege = os.getenv("HCM_WORKER_PRIVILEGE")
     if not role or not privilege or one(headers, "X-Fusion-Token-Subject") != subject:

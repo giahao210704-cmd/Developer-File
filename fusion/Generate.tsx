@@ -1,9 +1,11 @@
+import { PromptInput } from './PromptInput'
+import { executiveBrief, planChange } from './BusinessIntent'
 import { tr } from './locale'
 import { useRef, useState, useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useReducedMotion } from 'motion/react'
 import {
-  ArrowRight,
+  ArrowLeft,
   Bot,
   Check,
   LayoutDashboard,
@@ -26,8 +28,8 @@ import {
 import { orderBinding } from './source'
 import { newMessage } from './schema'
 import { match, priorities, readRetail, type Snapshot } from './retail'
-import { activate } from './store'
-import { Logo, Select } from './ui'
+import { activate, go } from './store'
+import { Select } from './ui'
 import { suggestions } from './suggestions'
 import { RenderWidget } from './Canvas'
 
@@ -80,24 +82,41 @@ export function prepare(input: string, domain: string, source: App['source']) {
     ]
     return app
   }
+  const executive =
+    /executive decision.support|exec command center|dieu hanh.*lanh dao/.test(label(input)) &&
+    domain === 'All modules'
   const names = match(input, domain)
   const selected: Agent['id'][] =
-    input === samplePrompt && domain === 'All modules'
-      ? ['Inventory', 'Sales', 'Workforce', 'Financial', 'Logistics']
-      : names.length
-        ? names
-        : ['Inventory', 'Sales', 'Workforce', 'Financial', 'Logistics']
+    input === executiveBrief
+      ? ['Logistics', 'Sales', 'Workforce']
+      : input === samplePrompt && domain === 'All modules'
+        ? ['Inventory', 'Sales', 'Workforce', 'Financial', 'Logistics']
+        : names.length
+          ? names
+          : ['Inventory', 'Sales', 'Workforce', 'Financial', 'Logistics']
   const q = label(input)
   const title =
     input.match(/["“]([^"”]+)["”]/)?.[1] ||
-    (domain !== 'All modules'
-      ? domain + ' Workspace'
-      : templates.find((t) => t[1] === input)?.[0] || selected[0] + ' Workspace')
+    (executive
+      ? 'Executive Decision Support Workspace'
+      : domain !== 'All modules'
+        ? domain + ' Workspace'
+        : templates.find((t) => t[1] === input)?.[0] || selected[0] + ' Workspace')
   const result = createApp(title, selected, source, input, domain)
   if (/one column|mot cot/.test(q)) result.columns = 1
   if (/no summary|an tom tat/.test(q)) result.summary = false
   if (q.includes('sms')) result.comms[0].channel = 'SMS'
   if (/ceo|coo|cfo/i.test(q)) result.comms[0].recipients = [q.match(/ceo|coo|cfo/i)![0].toUpperCase()]
+  const preferences = planChange(result, input).patch
+  if (preferences.columns) result.columns = preferences.columns
+  if (preferences.summary !== undefined) result.summary = preferences.summary
+  if (preferences.widgets?.[0]?.orchestration === 'Supervisor Team')
+    result.widgets[0].orchestration = 'Supervisor Team'
+  if (preferences.comms) result.comms = [preferences.comms.at(-1)!]
+  if (input === executiveBrief)
+    result.widgets.forEach((w) => {
+      w.span = 6
+    })
   return result
 }
 export async function* generationPlan(app: App, signal: AbortSignal) {
@@ -189,7 +208,7 @@ export function Generate() {
       if (controller.signal.aborted) throw Error('Cancelled.')
       return result
     },
-    onSuccess: (app) => activate(app),
+    onSuccess: (app) => activate(app, true),
   })
   if (create.isPending)
     return (
@@ -266,6 +285,10 @@ export function Generate() {
     )
   return (
     <section className="newWorkspace">
+      <button className="backToApps" onClick={() => go('apps')}>
+        <ArrowLeft />
+        {tr('Back to applications')}
+      </button>
       <svg className="bloom" viewBox="0 0 520 630" aria-hidden="true">
         <defs>
           <filter id="fibres">
@@ -310,29 +333,10 @@ export function Generate() {
       </svg>
       <div className="newIntro">
         <h1>
-          {tr('Let’s build')}
-          <br />
+          {tr('Let’s build')} <br />
           {tr('agentic apps together')}
         </h1>
-        <form
-          className="newPrompt"
-          onSubmit={(e) => {
-            e.preventDefault()
-            create.mutate()
-          }}
-        >
-          <Logo />
-          <input
-            aria-label={tr('Describe your application')}
-            placeholder={tr('Describe your application')}
-            value={prompt}
-            onChange={(e) => type(e.target.value)}
-            maxLength={4000}
-          />
-          <button title={tr('Generate application')} aria-label={tr('Generate application')}>
-            <ArrowRight />
-          </button>
-        </form>
+        <PromptInput prompt={prompt} change={type} submit={() => create.mutate()} />
         {create.error && <p role="alert">{tr(create.error.message)}</p>}
         <div className="newScope">
           <Select
@@ -356,21 +360,23 @@ export function Generate() {
           </button>
         </p>
         <div className="newChips">
-          {[...suggestions, ['Review PO-1001 from GitHub', 'Review PO-1001 from GitHub'] as const].map(
-            ([title, sample], i) => (
-              <button
-                key={title}
-                style={{ animationDelay: i * 45 + 'ms' }}
-                aria-pressed={prompt === sample}
-                onClick={() => {
-                  filter('All modules')
-                  type(sample)
-                }}
-              >
-                {tr(title)}
-              </button>
-            ),
-          )}
+          {[
+            ['Exec Command Center', executiveBrief] as const,
+            ...suggestions,
+            ['Review PO-1001 from GitHub', 'Review PO-1001 from GitHub'] as const,
+          ].map(([title, sample], i) => (
+            <button
+              key={title}
+              style={{ animationDelay: i * 45 + 'ms' }}
+              aria-pressed={prompt === sample}
+              onClick={() => {
+                filter('All modules')
+                type(sample)
+              }}
+            >
+              {tr(title)}
+            </button>
+          ))}
         </div>
       </div>
     </section>

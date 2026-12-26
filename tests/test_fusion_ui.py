@@ -60,6 +60,64 @@ class FusionUI(unittest.TestCase):
             p.locator(".edgeTab:visible").first.click()
         self.button(label).click()
 
+    def test_guided_review_and_restore(self):
+        p = self.p
+        p.goto(self.url + "generate/")
+        self.click("Exec Command Center")
+        self.click("Generate application")
+        p.locator(".chatLog").wait_for(timeout=16000)
+        self.click("What workflows are experts in finance?")
+        self.click("Ask")
+        self.click("Clone Financial Planning")
+        expect(p.locator(".tile")).to_have_count(3)
+        self.click("Apply changes")
+        expect(p.locator(".tile")).to_have_count(4)
+        self.click("Review changes")
+        expect(self.button("Publish v1")).to_be_disabled()
+        p.locator(".signoff input").check()
+        self.click("Publish v1")
+        expect(p.locator(".runtimeHeading")).to_be_visible()
+        self.click("Edit")
+        self.click("Close build chat")
+        p.get_by_label("Application name").fill("Modified")
+        self.click("Review changes")
+        self.click("Version history")
+        self.click("Restore draft")
+        self.click("Confirm restore")
+        expect(p.get_by_label("Application name")).to_have_value(
+            "Executive Decision Support Workspace"
+        )
+
+    def test_persona_access_grants_are_independent(self):
+        p = self.p
+        p.goto(self.url + "policy/")
+        decision = p.locator(".decision")
+        expect(decision).to_contain_text("Allowed in plan")
+        p.get_by_label("Test permission").select_option("Update")
+        expect(decision).to_contain_text("Denied in plan")
+        p.get_by_label("Business Object · Update").check()
+        expect(decision).to_contain_text("Allowed in plan")
+        self.click("Run access")
+        p.get_by_label("Persona", exact=True).select_option("Administrator")
+        expect(decision).to_contain_text("Denied in plan")
+        self.click("Service account")
+        p.get_by_role("switch", name="Service account", exact=True).click()
+        p.get_by_label("Account ID").fill("svc-payables")
+        self.click("Schedule")
+        expect(decision).to_contain_text("Denied in plan")
+        expect(self.button("Export JSON")).to_be_disabled()
+        p.get_by_role("switch", name="Scheduling privilege").click()
+        expect(decision).to_contain_text("Allowed in plan")
+        self.click("Save draft")
+        p.reload()
+        self.click("Service account")
+        expect(decision).to_contain_text("Allowed in plan")
+        with p.expect_download() as item:
+            self.click("Export JSON")
+        policy = json.loads(Path(item.value.path()).read_text())
+        self.assertFalse(policy["run"]["Administrator"])
+        self.assertEqual(policy["service"]["triggers"], ["Schedule"])
+
     def store(self):
         return self.p.evaluate("JSON.parse(localStorage.getItem('fusion.builder.v2'))")
 

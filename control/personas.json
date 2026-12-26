@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "team": "Payables",
+  "builder": {
+    "pillars": ["ERP"],
+    "resources": {
+      "Business Object": ["Read"],
+      "Document": ["Read"],
+      "Deep Link": [],
+      "Channel": []
+    },
+    "visibility": "Own runs"
+  },
+  "run": {"Employee":true, "Manager":false, "Administrator":false},
+  "service": {"subject":"", "enabled":false, "triggers":[], "schedule":false}
+}

@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import oracledb
 
+from . import personas
 from .applications import applications
 from .engine import CAT, validate
 from .retail_agent import answer
@@ -23,11 +24,15 @@ def identity(headers, *, workspace=False, sample=False):
     secret = os.getenv("STUDIO_PROXY_SECRET")
     principal = "demo"
     if secret:
+        personas.unambiguous(headers)
         if not hmac.compare_digest(headers.get("X-Studio-Secret", ""), secret):
             raise PermissionError()
         principal = headers.get("X-Studio-Subject", "").strip()
         roles = {r.strip() for r in headers.get("X-Studio-Roles", "").split(",")}
         teams = {t.strip() for t in headers.get("X-Studio-Teams", "").split(",")}
+        if workspace or sample:
+            personas.require(personas.human(headers))
+            personas.require(principal != personas.policy()["service"]["subject"])
         if sample:
             if not principal or not (
                 (
@@ -47,12 +52,9 @@ def identity(headers, *, workspace=False, sample=False):
                 raise PermissionError()
             # IAM subject is stable across browsers. DEV remains session-private.
             return hashlib.sha256(("studio:" + principal).encode()).hexdigest(), None
-        if (
-            not principal
-            or "Payables" not in teams
-            or not roles.intersection({"Payables Explorer", "Payables Designer"})
-        ):
+        if not principal or "Payables" not in teams:
             raise PermissionError()
+        personas.check_channel(headers)
     elif os.getenv("WORKFLOW_STORE") == "adb" or (sample and use_feed()):
         raise PermissionError()
     if sample:
@@ -70,18 +72,7 @@ def authorize(headers, body):
     """Only preconfigured runs are available to a runtime-only proxy identity."""
     if not os.getenv("STUDIO_PROXY_SECRET"):
         return
-    roles = {r.strip() for r in headers.get("X-Studio-Roles", "").split(",")}
-    if (
-        body.get("command") in ("approve", "reject")
-        and "Payables Approver" not in roles
-    ):
-        raise PermissionError()
-    if "Payables Designer" not in roles and (
-        body.get("command") != "run"
-        or body.get("id")
-        or body.get("graph") != CAT["graph"]
-    ):
-        raise PermissionError()
+    personas.workflow(headers, body, CAT["graph"])
 
 
 def dispatch(handler, *, connection_check=False, workspace=False, sample=False):
@@ -108,6 +99,8 @@ def dispatch(handler, *, connection_check=False, workspace=False, sample=False):
             result = store.check()
         elif handler.command == "GET":
             result = {"runs": store.latest(owner), "storage": store.backend}
+            if personas.all_metrics(handler.headers):
+                result["teamMetrics"] = store.team_metrics()
         else:
             size = int(handler.headers.get("Content-Length", 0))
             if (

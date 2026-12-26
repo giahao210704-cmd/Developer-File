@@ -18,7 +18,8 @@ import {
 import { evaluateInput, readRetail, type Snapshot } from './retail'
 
 export type Log = { time: number; title: string; detail: string; appId: string }
-type Project = { updated?: number; draft: App; released?: App; version: number }
+export type Revision = { app: App; version: number; date: number; note: string }
+type Project = { history?: Revision[]; updated?: number; draft: App; released?: App; version: number }
 type Run = {
   actionId?: string
   widgetId?: string
@@ -47,6 +48,7 @@ type State = Data & {
   screen: Screen
   past: App[]
   future: App[]
+  guided?: boolean
   selected: string
   docIntent?: { type: import('./schema').DocumentTemplate['type'] } | { id: string }
   teamSearch?: string
@@ -197,10 +199,11 @@ export function go(screen: Screen, push = true) {
     history.pushState(null, '', target)
   }
 }
-export function activate(app: App) {
+export function activate(app: App, guided = false) {
   const projects = state().projects.filter((p) => p.draft.id !== app.id)
   const project = state().projects.find((p) => p.draft.id === app.id) || { draft: app, version: 0 }
   set({
+    guided,
     active: app.id,
     projects: [project, ...projects],
     app,
@@ -213,7 +216,7 @@ export function activate(app: App) {
   save(true)
   go('builder')
 }
-export function publish() {
+export function publish(note = '') {
   const s = state()
   const errors = check(s.app)
   if (errors.length) {
@@ -222,7 +225,25 @@ export function publish() {
   }
   const projects = s.projects.map((p) =>
     p.draft.id === s.active
-      ? { draft: s.app, released: structuredClone(s.app), version: p.version + 1 }
+      ? {
+          draft: s.app,
+          released: structuredClone(s.app),
+          version: p.version + 1,
+          history: [
+            ...(
+              p.history ??
+              (p.released
+                ? [{ app: p.released, version: p.version, date: p.updated ?? 0, note: '' }]
+                : [])
+            ).slice(-5),
+            {
+              app: structuredClone(s.app),
+              version: p.version + 1,
+              date: Date.now(),
+              note: note.trim().slice(0, 160),
+            },
+          ],
+        }
       : p,
   )
   set({ projects })

@@ -27,6 +27,7 @@ pip install -r requirements-dev.txt
 RUN_TESTS=1 bash deploy/runbook.sh build
 npm run check:ops
 npm run test:gateway
+bash fusion-agent-mvp/cli/install-oracle.sh
 export STUDIO_IMAGE=fusion-studio:dev COMPOSE_PROJECT_NAME=fusion-lab
 docker build -t "$STUDIO_IMAGE" -f deploy/Containerfile .
 docker build -t fusion-node:dev fusion-agent-mvp/gateway
@@ -56,7 +57,49 @@ Tệp **gateway/Thiết kế.json** là cấu hình mặc định được tạo
 
 Các probe là công cụ chạy từ máy quản trị. Dùng `npm run studio -- probe openai`, thay openai bằng glm, supabase, gmail, paypal hoặc pubmed. Probe chỉ đọc trạng thái HTTP và bỏ nội dung. PubMed kiểm tra metadata danh mục công khai. Lệnh `npm run studio -- ask glm` đọc prompt từ stdin. Các kết nối ra ngoài có thể phát sinh phí. Không gửi dữ liệu cá nhân hay bí mật. Nội dung trả về hiển thị dưới dạng văn bản. Mô hình không tự thực thi lệnh. Dùng HTTPS, IAM và hạn mức theo danh tính trước khi mở cho nhiều người dùng. Gateway DEV giới hạn 30 yêu cầu mô hình mỗi phút trên từng tiến trình. Cờ enabled chỉ biểu thị đã cấu hình, không xác nhận tài khoản có quyền dùng model.
 
-CLI Node của dự án nằm trong cli/studio.mjs. Nếu tổ chức có bộ CLI Oracle đã xác minh, đặt FUSION_CLI_PATH trỏ tới tệp thực thi tuyệt đối và gọi `npm run studio -- oracle --help`. Gói không chứa phần mềm Oracle cần giấy phép riêng.
+## Application delivery và Oracle CLI
+
+Từ **Applications → New application**, chọn **Exec Command Center** hoặc nhập yêu cầu. Trong **Build chat**, thử “What workflows are experts in finance?”, chọn **Clone Financial Planning** và xem trước khi bấm **Apply changes**. Trình diễn DEV dùng quy tắc cục bộ và dữ liệu bán lẻ tổng hợp. Không đưa bí mật vào prompt hay file đính kèm.
+
+- **Review changes** đối chiếu với bản phát hành, xem các thay đổi và xác nhận trước khi lưu phiên bản. **Version history** giữ tối đa sáu phiên bản cục bộ để phục hồi dưới dạng bản nháp. Xuất JSON để lưu toàn bộ cấu hình. Publish ở đây chỉ cập nhật bộ nhớ trình duyệt, không tạo PR hoặc phát hành vào Fusion.
+- **Orchestration** kiểm tra các agent, công cụ, dữ liệu, quyền và workflow liên quan. **Test team** chạy thử trên dữ liệu DEV, không ghi vào hệ thống nghiệp vụ.
+- **Oracle CLI → Validate & export .app** gọi gateway Node, dùng CLI chính thức [Oracle Fusion AI Studio](https://github.com/oracle/fusion-ai-studio/tree/e60b14fa19590809bcf15c706d17e9ea1e1a9cba) bản 26D để kiểm tra và xuất ứng dụng nháp. Gateway chỉ nhận cấu hình đã kiểm tra, chạy danh sách lệnh cố định trong thư mục tạm và không chuyển biến bí mật cho tiến trình CLI. Nếu bật STUDIO_ACCESS_TOKEN, cần nhập mã riêng của gateway. Bản HTML độc lập không có gateway.
+- Phạm vi xuất gồm tên, tiêu đề phụ, tóm tắt, bố cục 1–2 cột và tối đa 16 vị trí agent với kiểu widget và prompt. Thay mã XX_ bằng agent team có thật của tenant và xác minh quyền, policy, workflow, template trước khi nhập. Tệp .app không chuyển toàn bộ quy trình và quyền của Studio DEV sang Fusion. Chạy validate-app cục bộ không xác nhận quyền và tương thích tenant.
+
+Chạy các lệnh sau tại gốc dự án, trước khi dựng image gateway. Tập lệnh lấy mã Oracle theo commit đã ghim, kiểm tra SHA-256 cho CLI và gói VS Code, giữ tài liệu và giấy phép trong fusion-agent-mvp/oracle. Cần git, tar, unzip và Node. Có thể đặt ORACLE_SOURCE trỏ tới bản clone nội bộ có commit này. VSIX có thể cài qua **Extensions → Install from VSIX** từ thư mục oracle/extensions. FUSION_CLI_PATH chỉ dùng khi quản trị viên muốn thay tệp thực thi của CLI dòng lệnh, không thay được CLI được phép của gateway.
+
+```sh
+bash fusion-agent-mvp/cli/install-oracle.sh
+node fusion-agent-mvp/cli/studio.mjs oracle version
+node --test fusion-agent-mvp/test/oracle.test.mjs
+```
+
+## Phân quyền theo vai trò
+
+Mở **Policy → Persona access** để thử một tình huống và xuất payables-access.json. **Security setup** chứa kế hoạch thiết lập Fusion. Cả hai đều là bản nháp trên thiết bị. Không có endpoint nhận chính sách từ người dùng để tự cấp quyền.
+
+| Phạm vi | Điều kiện của backend có proxy xác thực |
+| --- | --- |
+| Builder | Studio Designer và nhóm Studio cho cấu hình ứng dụng. Quyền theo phân hệ ERP, HCM, CX, SCM và từng loại tài nguyên. Payables Designer cần ERP để kiểm tra quy trình. |
+| Run access | Nhóm Payables và một role được bật riêng cho Employee, Manager hoặc Administrator tương ứng với Payables Explorer, Payables Manager, Payables Administrator. Người chỉ chạy được dùng quy trình chuẩn. Duyệt cần thêm Payables Approver. |
+| Service account | Đúng subject đã đăng ký, nhóm Payables, Payables Automation, X-Studio-Actor bằng Service và X-Studio-Trigger thuộc REST, Email, Schedule đã cho phép. Schedule cần cả cờ lập lịch và ORA_DR_BATCH_JOB_MANAGER_DUTY trong X-Fusion-Privileges. Bộ kiểm tra quyền không tự khởi chạy lịch hay hộp thư. |
+| Giám sát | Mặc định đọc lịch sử phiên riêng. All runs và Payables Monitor cho phép Payables Designer xem tổng số và thời điểm cập nhật của cả nhóm, không lộ nội dung phiên khác. |
+
+Máy chủ Python đọc tệp đã duyệt do quản trị viên gắn chỉ đọc qua STUDIO_ACCESS_POLICY, mặc định control/personas.json. Tệp lỗi hoặc thiếu khi đã cấu hình sẽ chặn truy cập. Read và Update kiểm soát tải và lưu snapshot theo tài nguyên tham chiếu. Delete độc lập, chưa có API xóa tài nguyên Fusion. Bản DEV Compose không có IAM và dùng dữ liệu giả lập. Gateway DEV bỏ các header danh tính từ trình duyệt.
+
+Khi tích hợp, đặt API Python sau proxy SSO tin cậy, khóa truy cập trực tiếp và đặt STUDIO_PROXY_SECRET ở cả hai phía. Proxy phải loại bỏ mọi X-Studio-* và X-Fusion-* từ ngoài, tự xác thực và tạo lại các header Secret, Subject, Teams, Roles, Actor và Trigger thuộc X-Studio-*. Luồng HCM Team Management còn đòi hỏi token ủy quyền của chính người dùng, đối chiếu subject, manager role, đặc quyền và phạm vi. Fusion quyết định quyền trên từng hàng. Không dùng token dịch vụ thay người dùng. Chính sách Payables không điều khiển quyền của toàn bộ tenant.
+
+## Kiểm tra trước khi triển khai trong VCN
+
+Trên chính máy OCI Compute Linux đích, cấp VCN_PRIVATE_IP, VCN_SUBNET dạng CIDR và OCI_VNIC_OCID lấy từ VNIC đã duyệt. Dùng Python 3.10+, iproute2, IMDSv2, Node 22.15+ và Docker Compose v2 cục bộ. Không suy IP riêng từ địa chỉ công cộng. Không đưa thông tin máy thật vào Git.
+
+```sh
+python3 fusion-agent-mvp/ops/vcn.py check
+# Sau khi duyệt các image và sao lưu volume
+python3 fusion-agent-mvp/ops/vcn.py deploy
+```
+
+Lệnh check đối chiếu IPv4 riêng RFC1918, subnet, OCID VNIC với IMDSv2 và địa chỉ đang hoạt động trên máy. Deploy lặp lại kiểm tra rồi dùng STUDIO_IMAGE, BLUE_IMAGE và GREEN_IMAGE dạng registry/repository@sha256:<digest> đã được cấp quyền đọc trên máy. Dịch vụ DEV chỉ nghe trên loopback. Dùng đường hầm SSH đã xác thực `ssh -N -L 3010:127.0.0.1:3010 <alias-oci>` qua Bastion hoặc đường mạng đã có. Không mở cổng công cộng, không tự thay đổi NSG, route, DNS, IAM hoặc tạo tài nguyên OCI. Kiểm tra bản sao lưu, phiên bản image và quyền riêng của môi trường trước khi đưa lên production.
 
 ## CI, review và triển khai
 

@@ -125,7 +125,7 @@ export function Home() {
         go('teams')
         return
       }
-      activate(result)
+      activate(result, !workflow)
       if (workflow) go('designer')
     } catch (e) {
       if (!controller.signal.aborted) fail(e instanceof Error ? e.message : 'Try again.')

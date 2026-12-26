@@ -1,7 +1,6 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY --chmod=444 server.mjs ./
-COPY --chmod=444 *.json ./
+COPY --chmod=755 . ./
 USER node
 ENV PORT=8080 BIND=0.0.0.0 METRICS_BIND=0.0.0.0
 EXPOSE 8080 9091

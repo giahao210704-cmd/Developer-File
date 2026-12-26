@@ -1,3 +1,4 @@
+import { examples, planChange } from './BusinessIntent'
 import { reason } from './framework'
 import { PageFrame } from './PageFrame'
 import { isWorkerRequest, workerNumber } from './worker-intent'
@@ -55,6 +56,8 @@ import {
   makeWidget,
   agentNames,
   defaultBinding,
+  check,
+  label,
   domainOf,
 } from './schema'
 import {
@@ -64,7 +67,6 @@ import {
   priorities,
   ask,
   askRetail,
-  match,
   compact,
   records,
   type Snapshot,
@@ -713,6 +715,8 @@ function Ask({
   runtime: boolean
   dock?: boolean
 }) {
+  const [proposal, propose] = useState<{ base: App; patch: Partial<App>; changes: string[] }>()
+  const [finance, recommend] = useState(false)
   const [scope, focus] = useState('')
   const [loading, wait] = useState(false)
   const [review, mark] = useState(false)
@@ -741,7 +745,7 @@ function Ask({
   const chat = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight
-  }, [messages])
+  }, [messages, proposal, finance])
   const [input, type] = useState(''),
     [reply, setReply] = useState('')
   const respond = (answer: string) => {
@@ -862,13 +866,34 @@ function Ask({
         type('')
         return
       }
-      if (!runtime && /^(add|thêm|tao|tạo|create|追加|أضف|إنشاء)/i.test(input)) {
-        const matched = match(input)
-        if (!matched.length) throw Error('Try “Add a sales bar chart” or use Add widget.')
-        const kind = kinds.find((k) => input.toLowerCase().includes(k.toLowerCase())) || 'KPI Card'
-        const added = matched.map((id) => makeWidget(id, kind))
-        edit({ widgets: [...app.widgets, ...added] })
-        respond('Added ' + added.map((w) => w.title).join(', ') + '.')
+      const plan = planChange(app, input)
+      const q = label(examples.find((x) => tr(x) === input) ?? input)
+      if (
+        !runtime &&
+        dock &&
+        /financ|tai chinh|財務|المالية/.test(q) &&
+        /expert|which|what|who|nao|chuyen gia|どの|من/.test(q)
+      ) {
+        recommend(true)
+        propose(undefined)
+        respond(tr('Choose a finance specialist to add to the canvas.'))
+      } else if (!runtime && plan.changes.length) {
+        recommend(false)
+        if (
+          dock &&
+          (plan.changes.length > 1 ||
+            plan.changes.some((x) => x.startsWith('−')) ||
+            !/^add |^them /.test(q))
+        ) {
+          propose({ ...plan, base: app })
+          respond(tr('Review the proposed changes.'))
+        } else {
+          const errors = check({ ...app, ...plan.patch })
+          if (errors.length) throw Error(errors[0])
+          edit(plan.patch)
+          propose(undefined)
+          respond(plan.changes.map((x) => x.replace(/^\+ /, tr('Added') + ' ')).join(' · '))
+        }
       } else respond(ask(input, app, role, data))
       type('')
     } catch (e) {
@@ -885,33 +910,99 @@ function Ask({
           <div className="chatBubble">
             <p>
               {app.widgets.length
-                ? 'These agents are on your canvas. Select one to edit its settings.'
-                : 'Describe a section to start your application.'}
+                ? tr('I matched your brief with these agents. Select one to adjust its settings.')
+                : tr('Describe a section to start your application.')}
             </p>
             {app.widgets.map((w) => (
-              <button key={w.id} onClick={() => set({ selected: w.id })}>
+              <button className="workerMatch" key={w.id} onClick={() => set({ selected: w.id })}>
                 <Bot />
-                {tr(w.title)}
+                <span>
+                  {tr(w.title)}
+                  <small>
+                    {tr(w.agent)} · {tr(w.kind)}
+                  </small>
+                </span>
               </button>
             ))}
-            <p>Try adding a widget or asking about the current data.</p>
+            <button className="reviewTeam" onClick={() => modal('delivery:map')}>
+              <ArrowUpRight />
+              {tr('Review dependencies')}
+            </button>
           </div>
           {!messages.length && (
             <div className="chips">
               <button onClick={() => modal('team-management')}>{tr('Team Management Agent')}</button>
-              {['Add a budget bar chart', 'Review inventory risks'].map((t) => (
-                <button key={t} onClick={() => type(t)}>
-                  {t}
+              {[examples[3], examples[0], 'Add a budget bar chart'].map((t) => (
+                <button key={t} onClick={() => type(tr(t))}>
+                  {tr(t)}
                 </button>
               ))}
             </div>
           )}
           {messages.map(([q, a], i) => (
             <div className="stack" key={i}>
-              <div className="userBubble">{q}</div>
+              {q && <div className="userBubble">{q}</div>}
               <div className="chatBubble">{a}</div>
             </div>
           ))}
+          {finance && (
+            <div className="financeChoices">
+              {(['Financial', 'Budget', 'Cash Flow'] as const).map((id) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    const w = makeWidget(
+                      id,
+                      id === 'Financial' ? 'Bar Chart' : 'Line Chart',
+                      tr(id === 'Financial' ? 'Financial Planning' : id),
+                    )
+                    propose({
+                      base: app,
+                      patch: { widgets: [...app.widgets, w] },
+                      changes: ['+ ' + w.title],
+                    })
+                    recommend(false)
+                  }}
+                >
+                  <ArrowUpRight />
+                  {tr('Clone')} {tr(id === 'Financial' ? 'Financial Planning' : id)}
+                </button>
+              ))}
+            </div>
+          )}
+          {proposal && (
+            <div className="pendingChanges">
+              {proposal.changes.map((c, i) => (
+                <p key={i}>{c}</p>
+              ))}
+              {proposal.base !== app && (
+                <small>{tr('The draft changed. Submit the request again.')}</small>
+              )}
+              <div>
+                <button
+                  className="btn primary"
+                  disabled={proposal.base !== app}
+                  onClick={() => {
+                    const issues = check({ ...app, ...proposal.patch })
+                    if (issues.length) {
+                      notify(issues[0])
+                      return
+                    }
+                    edit(proposal.patch)
+                    audit(tr('Applied changes'), proposal.changes.join(' · '))
+                    propose(undefined)
+                    saveChat((old) => [
+                      ...old,
+                      ['', tr('Applied changes') + ' · ' + proposal.changes.length],
+                    ])
+                  }}
+                >
+                  {tr('Apply changes')}
+                </button>
+                <button onClick={() => propose(undefined)}>{tr('Discard')}</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       <form
@@ -1077,7 +1168,11 @@ export function Canvas({
 }) {
   const [layout, design] = useState(!runtime)
   const selected = useStudio((s) => s.selected)
-  const [dock, chat] = useState(false)
+  const guided = useStudio((s) => s.guided)
+  const [dock, chat] = useState(() => !!guided && !runtime && window.innerWidth >= 1181)
+  useEffect(() => {
+    if (selected && !runtime) chat(false)
+  }, [selected, runtime])
   const [floating, float] = useState(false)
   const risk = app.widgets.some((w) => !w.table && w.binding === 'Inventory') && data.risk > 0
   const sensors = useSensors(
@@ -1095,7 +1190,7 @@ export function Canvas({
         >
           <div className="panelTitle">
             <Sparkles />
-            <h3>Ask Oracle</h3>
+            <h3>{tr('Build chat')}</h3>
             <Icon i={PanelLeft} name="Toggle floating chat" on={() => float(!floating)} />
             <Icon i={X} name="Close build chat" on={() => chat(false)} />
           </div>
@@ -1104,8 +1199,17 @@ export function Canvas({
       )}
       {!runtime && (
         <div className="panelTitle">
-          <Icon i={PanelLeft} name="Build chat" on={() => chat(!dock)} active={dock} />
+          <Icon
+            i={PanelLeft}
+            name="Build chat"
+            on={() => {
+              set({ selected: '' })
+              chat(!dock)
+            }}
+            active={dock}
+          />
           <h3>{tr('Application Canvas')}</h3>
+          {dock && <Icon i={Settings2} name="App Settings" on={() => chat(false)} />}
           <div className="viewSwitch">
             <button aria-pressed={layout} onClick={() => design(true)}>
               {tr('Layout')}
@@ -1142,6 +1246,13 @@ export function Canvas({
             <h1>{tr(app.name)}</h1>
             {app.subtitle && <p>{app.subtitle}</p>}
           </div>
+        )}
+        {dock && app.askEnabled !== false && (
+          <button className="canvasAsk" onClick={() => chat(false)}>
+            <span className="oracleRing" />
+            {tr('Ask Oracle')}
+            <ArrowUpRight />
+          </button>
         )}
         {!dock && (!runtime || app.askEnabled !== false) && (
           <Ask app={app} data={data} runtime={runtime} />

@@ -172,6 +172,17 @@ export function Navigation({
         ))}
         <div className="railLayers">
           <button
+            aria-label={tr('Application delivery')}
+            title={tr('Application delivery')}
+            onClick={() => {
+              drawer(false)
+              modal('delivery')
+            }}
+          >
+            <GitBranch />
+            <span>{tr('Application delivery')}</span>
+          </button>
+          <button
             aria-label={tr('Browse templates and models')}
             title={tr('Templates & models')}
             onClick={() => {

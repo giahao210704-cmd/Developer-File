@@ -121,6 +121,7 @@ class RedwoodUI(unittest.TestCase):
     def test_policy_filter_and_credential_scope(self):
         p = self.p
         p.goto(self.url + "policy/")
+        self.click("Security setup")
         p.get_by_label("Search policies").fill("Role design")
         expect(p.locator(".policyGrid article")).to_have_count(1)
         expect(p.locator(".policyGrid h2")).to_have_text("Role design")
@@ -247,6 +248,7 @@ class RedwoodUI(unittest.TestCase):
     def test_security_plan_and_evaluation(self):
         p = self.p
         p.goto(self.url + "policy/")
+        self.click("Security setup")
         expect(p.get_by_role("button", name="Simulate").nth(1)).to_be_disabled()
         for i in range(5):
             self.click("Simulate")

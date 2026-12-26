@@ -1,3 +1,4 @@
+import { oracleVersion, compile, validLayout } from './oracle.mjs'
 import http from 'node:http'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -231,6 +232,9 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
       .writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' })
       .end(lines.join('\n') + '\n')
   })
+  const cli = oracleVersion().catch(() => null)
+  let building = false
+  let lastBuild = -Infinity
   const publicServer = http.createServer(async (req, res) => {
     const start = performance.now(),
       requestId = randomUUID()
@@ -290,10 +294,15 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
         errors: counters.errors,
         meanMs: Math.round((1000 * counters.seconds) / Math.max(counters.requests, 1)),
       })
-    if (path !== '/api/devops/ask') return send(res, 404, {})
+    const draft = path === '/api/devops/oracle'
+    if (draft && req.method === 'GET') {
+      return send(res, 200, { version: await cli, tokenRequired: !!config.token, mode: 'local-draft' })
+    }
+    if (!draft && path !== '/api/devops/ask') return send(res, 404, {})
     if (req.method !== 'POST') return send(res, 405, {})
-    if (!config.token) return send(res, 503, { error: 'Gateway authentication is not configured' })
-    if (!authorized(req, config.token)) return send(res, 401, { error: 'Access denied' })
+    if (!config.token && !draft)
+      return send(res, 503, { error: 'Gateway authentication is not configured' })
+    if (config.token && !authorized(req, config.token)) return send(res, 401, { error: 'Access denied' })
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(res, 415, {})
     let input
     try {
@@ -307,6 +316,25 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
       input = JSON.parse(Buffer.concat(chunks).toString())
     } catch {
       return send(res, 400, {})
+    }
+    if (draft) {
+      if (
+        req.headers['sec-fetch-site'] &&
+        !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])
+      )
+        return send(res, 403, {})
+      if (!validLayout(input)) return send(res, 400, {})
+      if (!(await cli)) return send(res, 503, {})
+      if (building || performance.now() - lastBuild < 3000) return send(res, 429, {})
+      building = true
+      lastBuild = performance.now()
+      try {
+        return send(res, 200, await compile(input))
+      } catch {
+        return send(res, 422, { error: 'Draft did not pass Oracle CLI checks' })
+      } finally {
+        building = false
+      }
     }
     if (!valid(input)) return send(res, 400, { error: 'Invalid request' })
     const id = input.provider

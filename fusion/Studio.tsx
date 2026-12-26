@@ -27,6 +27,7 @@ import {
   RefreshCw,
   Send,
   Settings2,
+  ShieldCheck,
   Undo2,
   Upload,
   Workflow,
@@ -54,6 +55,7 @@ import { readRetail, metric, type Snapshot } from './retail'
 import { Busy, Icon, Pop, Window } from './ui'
 import { Canvas, Library } from './Canvas'
 import { Middle, Inspector, Communication, Review, RunPanel, HistoryPanel } from './Panels'
+import { Delivery, DeliveryButton } from './Delivery'
 import { Framework } from './FrameworkPanel'
 import { Agents } from './Agents'
 import { Patterns } from './Patterns'
@@ -320,6 +322,9 @@ function Shell() {
                 }
                 choices={[
                   ['App framework', () => modal('framework'), Layers],
+                  ['Review changes', () => modal('delivery'), FileCheck2],
+                  ['Persona access', () => go('policy'), ShieldCheck],
+                  ['Oracle CLI', () => modal('delivery:cli'), Download],
                   ['My applications', () => go('apps'), FolderOpen],
                   ['Application versions', () => modal('versions'), Database],
                   ['Templates & models', () => modal('patterns'), Grid2X2],
@@ -342,7 +347,8 @@ function Shell() {
                 <Layers />
                 <span>{tr('Framework')}</span>
               </button>
-              {runtime && <DockMenu />}
+              <DockMenu />
+              {!runtime && <DeliveryButton />}
               <Icon name="Studio home" i={HomeIcon} on={() => go('home')} />
               <div className="vline" />
               <Icon name="Team Management Agent" i={Users} on={() => modal('team-management')} />
@@ -489,7 +495,15 @@ function Shell() {
           )}
         </motion.div>
         {hasDock && <MiniDock />}
-        {dialog === 'versions' ? (
+        {dialog.startsWith('delivery') ? (
+          q.data ? (
+            <Delivery data={q.data} initial={dialog.split(':')[1]} />
+          ) : (
+            <Window title="Application delivery">
+              {q.isError ? <button onClick={() => void q.refetch()}>{tr('Retry')}</button> : <Busy />}
+            </Window>
+          )
+        ) : dialog === 'versions' ? (
           <Versions />
         ) : dialog === 'patterns' || dialog === 'workflow-patterns' ? (
           <Window wide title={dialog === 'patterns' ? 'Templates & models' : 'Workflow templates'}>
@@ -800,7 +814,11 @@ function Overlays({
           )}
         </p>
         <small>Roles · {app.roles.join(', ')}</small>
-        <button className="btn primary" onClick={publish}>
+        <button className="btn" onClick={() => modal('delivery')}>
+          <FileCheck2 />
+          {tr('Review changes')}
+        </button>
+        <button className="btn primary" onClick={() => publish()}>
           {tr('Confirm publish')}
         </button>
       </Window>

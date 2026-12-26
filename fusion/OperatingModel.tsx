@@ -1,3 +1,4 @@
+import { PersonaAccess } from './PersonaAccess'
 import { tr } from './locale'
 import { ModuleLayer, NoMatches, matches } from './ModuleLayer'
 import { credentials, templates } from './teams'
@@ -19,6 +20,7 @@ import {
   Trash2,
   Cloud,
   UserRoundCog,
+  UsersRound,
 } from 'lucide-react'
 import { z } from 'zod'
 import { go, modal, audit, notify, useStudio, set } from './store'
@@ -485,6 +487,8 @@ function RunDetails({ run }: { run: Run }) {
 }
 export function OperatingModel({ screen, app }: { screen: Screen; app: App }) {
   const [query, search] = useState('')
+  const [personas, configure] = useState(true)
+  const [total, setTotal] = useState<number>()
   const [revision, refresh] = useState(0)
   const [loading, load] = useState(screen !== 'policy')
   const [runs, list] = useState<Run[]>([]),
@@ -501,6 +505,7 @@ export function OperatingModel({ screen, app }: { screen: Screen; app: App }) {
     getHistory()
       .then((result) => {
         if (live) {
+          setTotal(result.teamMetrics?.total)
           list(result.runs)
           backend(result.storage)
         }
@@ -508,6 +513,7 @@ export function OperatingModel({ screen, app }: { screen: Screen; app: App }) {
       .catch((e) => {
         if (live) {
           fail(e.message)
+          setTotal(undefined)
           list([])
           backend('')
         }
@@ -586,6 +592,26 @@ export function OperatingModel({ screen, app }: { screen: Screen; app: App }) {
   const actions =
     screen === 'policy' ? (
       <>
+        <button
+          aria-pressed={personas}
+          onClick={() => {
+            reset()
+            configure(true)
+          }}
+        >
+          <UsersRound />
+          {tr('Persona access')}
+        </button>
+        <button
+          aria-pressed={!personas}
+          onClick={() => {
+            reset()
+            configure(false)
+          }}
+        >
+          <LockKeyhole />
+          {tr('Security setup')}
+        </button>
         <button onClick={() => go('policies')}>
           <ShieldCheck />
           {tr('Policy Models')}
@@ -654,9 +680,11 @@ export function OperatingModel({ screen, app }: { screen: Screen; app: App }) {
         </>
       }
     >
-      <p className="moduleNotice">
-        {tr('DEV simulation · Sample data only. This workspace does not update Oracle Fusion.')}
-      </p>
+      {!(screen === 'policy' && personas) && (
+        <p className="moduleNotice">
+          {tr('DEV simulation · Sample data only. This workspace does not update Oracle Fusion.')}
+        </p>
+      )}
       {error && (
         <div role="alert">
           {error}{' '}
@@ -666,13 +694,22 @@ export function OperatingModel({ screen, app }: { screen: Screen; app: App }) {
         </div>
       )}
       {screen === 'policy' ? (
-        <Policy query={query} reset={reset} />
+        personas ? (
+          <PersonaAccess query={query} reset={reset} />
+        ) : (
+          <Policy query={query} reset={reset} />
+        )
       ) : loading ? (
         <div className="skeleton" role="status" />
       ) : screen === 'credentials' ? (
         <Credentials app={app} query={query} store={store} reset={reset} />
       ) : (
         <>
+          {monitoring && total !== undefined && (
+            <p>
+              {tr('All runs')} · Payables · {total}
+            </p>
+          )}
           {monitoring && !query && (
             <div className="evaluation">
               <h2>

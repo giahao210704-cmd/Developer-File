@@ -1,15 +1,21 @@
 #!/usr/bin/env node
 // DEV client for this repository. Vendor binaries are never fetched from unofficial sources.
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { probe } from '../gateway/server.mjs'
 const [command, arg, ...args] = process.argv.slice(2)
 async function run() {
   if (command === 'oracle') {
-    const path = process.env.FUSION_CLI_PATH
+    const vendor = fileURLToPath(new URL('../gateway/vendor/aistudio.mjs', import.meta.url))
+    const path = process.env.FUSION_CLI_PATH || process.execPath
     if (!path?.startsWith('/'))
       throw Error('Set FUSION_CLI_PATH to the absolute path of the verified Oracle executable.')
-    const result = spawnSync(path, arg ? [arg, ...args] : ['--help'], { stdio: 'inherit', shell: false })
+    const result = spawnSync(
+      path,
+      [...(process.env.FUSION_CLI_PATH ? [] : [vendor]), ...(arg ? [arg, ...args] : ['--help'])],
+      { stdio: 'inherit', shell: false },
+    )
     process.exitCode = result.status ?? 1
     return
   }

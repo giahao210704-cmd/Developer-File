@@ -18,6 +18,8 @@ verify:
     - . .venv/bin/activate
     - pip install -r requirements-dev.txt
     - bash deploy/runbook.sh build
+    - bash fusion-agent-mvp/cli/install-oracle.sh
+    - node --test fusion-agent-mvp/test/oracle.test.mjs
     - npm run check:ops
     - npm run test:gateway
     - terraform -chdir=fusion-agent-mvp/infra fmt -check
@@ -25,7 +27,7 @@ verify:
     - terraform -chdir=fusion-agent-mvp/infra validate
   artifacts:
     expire_in: 7 days
-    paths: [fusion-studio.tar.gz, coverage/gateway.json]
+    paths: [fusion-studio.tar.gz, coverage/gateway.json, fusion-agent-mvp/gateway/vendor/]
 review:
   stage: review
   needs: [verify]

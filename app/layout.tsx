@@ -5,6 +5,7 @@ import '../fusion/workspace.css'
 import '../fusion/modules.css'
 import '../fusion/framework.css'
 import '../fusion/operations.css'
+import '../fusion/delivery.css'
 export const metadata = {
   icons: { icon: '/oracle.svg' },
   title: 'Oracle Fusion Applications · AI Agent Studio · Agentic Application Builder',

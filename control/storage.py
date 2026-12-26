@@ -196,6 +196,13 @@ class RunStore:
     def view(self, run):
         return dict(run, storage=self.backend)
 
+    def team_metrics(self):
+        # This store contains only Payables simulations. Never expose user inputs or row data.
+        with self.transaction() as cur:
+            cur.execute("SELECT COUNT(*), MAX(updated_at) FROM studio_workflow_run")
+            count, updated = cur.fetchone()
+            return {"total": int(count), "updated": str(updated) if updated else None}
+
     def latest(self, owner):
         with self.transaction() as cur:
             suffix = (
