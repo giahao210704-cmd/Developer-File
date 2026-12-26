@@ -1,9 +1,12 @@
-import { DeliveryButton } from './Delivery'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import {
   ChevronDown,
   ChevronUp,
+  ChevronsDown,
+  ChevronsUp,
   Database,
+  Ellipsis,
+  FileDiff,
   FileText,
   FolderOpen,
   GalleryVerticalEnd,
@@ -15,7 +18,7 @@ import {
   Redo2,
   Undo2,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { tr } from './locale'
 import { check, definition, uid, type DocumentTemplate, type App } from './schema'
@@ -24,114 +27,212 @@ import { Icon, Logo, Window } from './ui'
 
 export function DockMenu() {
   const app = useStudio((s) => s.app)
-  const [formats, show] = useState(false)
-  function document(intent: { type: DocumentTemplate['type'] } | { id: string }) {
+  const [expanded, expand] = useState<'formats' | 'more'>()
+  const formats = expanded === 'formats'
+  const templateButton = useRef<HTMLDivElement>(null)
+  const moreButton = useRef<HTMLDivElement>(null)
+  const docs = app.documents ?? []
+  const starter = !docs.length && app.comms[0]
+  function document(intent: { type: DocumentTemplate['type'] } | { id: string } | { message: string }) {
     go('documents')
     set({ docIntent: intent })
   }
   return (
-    <Menu.Root modal={false} onOpenChange={() => show(false)}>
+    <Menu.Root modal={false} onOpenChange={() => expand(undefined)}>
       <Menu.Trigger className="dockTrigger" aria-label={tr('App menu')} title={tr('App menu')}>
         <GalleryVerticalEnd />
         <ChevronUp />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content side="top" align="start" sideOffset={12} collisionPadding={10} className="appTray">
-          <Menu.Label>{tr('App')}</Menu.Label>
-          <Menu.Item onSelect={() => go('workspace')}>
+        <Menu.Content
+          side="top"
+          align="start"
+          alignOffset={-44}
+          sideOffset={13}
+          collisionPadding={8}
+          className="appTray"
+          onEscapeKeyDown={(e) => {
+            if (!expanded) return
+            e.preventDefault()
+            expand(undefined)
+            ;(formats ? templateButton : moreButton).current?.focus()
+          }}
+        >
+          <div className="trayHeading">
+            <Menu.Label>{tr('App')}</Menu.Label>
+            <Menu.Item
+              ref={moreButton}
+              aria-label={tr('Application menu')}
+              title={tr('Application menu')}
+              aria-expanded={expanded === 'more'}
+              onSelect={(e) => {
+                e.preventDefault()
+                expand(expanded === 'more' ? undefined : 'more')
+              }}
+            >
+              <Ellipsis />
+            </Menu.Item>
+          </div>
+          <Menu.Item className="trayWorkspace" onSelect={() => go('workspace')}>
             <Monitor />
             {tr('My Workspace')}
           </Menu.Item>
-          <Menu.Item onSelect={() => modal('patterns')}>
-            <LayoutTemplate />
-            {tr('Templates & models')}
-          </Menu.Item>
-          <Menu.Item onSelect={() => modal('versions')}>
-            <Database />
-            {tr('Application versions')}
-          </Menu.Item>
-          <Menu.Label>{tr('Actions')}</Menu.Label>
-          <Menu.Item onSelect={() => go('actions')}>
-            <GitBranch />
-            {tr('Action Editor')}
-          </Menu.Item>
-          {app.actions?.map((a) => (
-            <Menu.Item
-              key={a.id}
-              onSelect={() => {
-                edit({ nodes: structuredClone(a.nodes), edges: structuredClone(a.edges) })
-                set({ selected: '' })
-                go('actions')
-              }}
-            >
-              <GitBranch />
-              {a.name}
-            </Menu.Item>
-          ))}
-          <Menu.Label>{tr('Templates')}</Menu.Label>
-          <Menu.Item
-            aria-expanded={formats}
-            onSelect={(e) => {
-              e.preventDefault()
-              show(!formats)
-            }}
-          >
-            <Plus />
-            {tr('New Template')}
-            <ChevronDown />
-          </Menu.Item>
-          {formats && (
-            <Menu.Group className="formatPicker">
-              {(['PowerPoint', 'PDF', 'Email', 'Text'] as const).map((type) => (
-                <Menu.Item key={type} onSelect={() => document({ type })}>
-                  {tr(type)}
-                </Menu.Item>
-              ))}
+          {expanded === 'more' && (
+            <Menu.Group>
+              <Menu.Item onSelect={() => modal('delivery')}>
+                <FileDiff />
+                {tr('Review changes')}
+              </Menu.Item>
+              <Menu.Item onSelect={() => modal('patterns')}>
+                <LayoutTemplate />
+                {tr('Templates & models')}
+              </Menu.Item>
+              <Menu.Item onSelect={() => modal('versions')}>
+                <Database />
+                {tr('Application versions')}
+              </Menu.Item>
             </Menu.Group>
           )}
-          {app.documents?.map((doc) => (
+          <div className="trayHeading">
+            <Menu.Label>{tr('Actions')}</Menu.Label>
+            <Menu.Item
+              aria-label={tr('Action Editor')}
+              title={tr('Action Editor')}
+              onSelect={() => go('actions')}
+            >
+              <Plus />
+            </Menu.Item>
+          </div>
+          {app.actions?.length ? (
+            app.actions.map((a) => (
+              <Menu.Item
+                key={a.id}
+                onSelect={() => {
+                  edit({ nodes: structuredClone(a.nodes), edges: structuredClone(a.edges) })
+                  set({ selected: '' })
+                  go('actions')
+                }}
+              >
+                <GitBranch />
+                {a.name}
+              </Menu.Item>
+            ))
+          ) : (
+            <Menu.Item className="trayEmpty" onSelect={() => go('actions')}>
+              {tr('Create custom actions for your agents')}
+            </Menu.Item>
+          )}
+          <div className="trayHeading">
+            <Menu.Label>{tr('Templates')}</Menu.Label>
+            <Menu.Item
+              ref={templateButton}
+              aria-expanded={formats}
+              onSelect={(e) => {
+                e.preventDefault()
+                expand(formats ? undefined : 'formats')
+              }}
+            >
+              <Plus />
+              {tr('New Template')}
+              <ChevronDown />
+            </Menu.Item>
+            {formats && (
+              <Menu.Group className="formatPicker" aria-label={tr('New Template')}>
+                {(['PowerPoint', 'PDF', 'Email', 'Text'] as const).map((type) => (
+                  <Menu.Item key={type} onSelect={() => document({ type })}>
+                    {tr(type)}
+                  </Menu.Item>
+                ))}
+              </Menu.Group>
+            )}
+          </div>
+          {docs.map((doc) => (
             <Menu.Item key={doc.id} onSelect={() => document({ id: doc.id })}>
               <FileText />
               {doc.name}
             </Menu.Item>
           ))}
+          {starter && (
+            <Menu.Item
+              title={tr('Use an existing communication to start a template.')}
+              onSelect={() => document({ message: starter.id })}
+            >
+              <FileText />
+              {tr(starter.title)}
+            </Menu.Item>
+          )}
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
   )
 }
-export function MiniDock() {
+
+export function PublishDock({
+  builder = false,
+  runtime,
+  released = false,
+}: {
+  builder?: boolean
+  runtime?: ReactNode
+  released?: boolean
+}) {
   const { past, future, app } = useStudio()
   const [fold, toggle] = useState(false)
+  const invalid = builder && check(app).length > 0
+  const label = tr(builder ? 'App framework' : 'Studio home')
+  const Tag = builder ? 'div' : 'footer'
   return (
-    <footer className="miniDock" aria-label={tr('Workspace controls')}>
-      <button title={tr('AI Agent Studio')} aria-label={tr('Studio home')} onClick={() => go('home')}>
+    <Tag
+      className={builder ? 'tools publishStrip' : 'miniDock publishStrip'}
+      aria-label={tr('Workspace controls')}
+    >
+      <button
+        className={builder ? 'dockBrand frameworkOpen' : 'dockBrand'}
+        title={label}
+        aria-label={label}
+        onClick={() => (builder ? modal('framework') : go('home'))}
+      >
         <Logo />
       </button>
       <DockMenu />
-      {!fold && <DeliveryButton />}
       {!fold && (
         <>
           <i />
-          <Icon i={Undo2} name="Undo" on={() => undo()} disabled={!past.length} />
-          <Icon i={Redo2} name="Redo" on={() => undo(true)} disabled={!future.length} />
-          <i />
-          <Icon i={Play} name="Preview" on={() => go('preview')} />
-          <button
-            className="releaseFlow"
-            onClick={() => modal(check(app).length ? 'validate' : 'publish')}
-          >
-            {tr('Publish')}
-          </button>
+          {runtime ?? (
+            <>
+              <Icon i={Undo2} name="Undo" on={() => undo()} disabled={!past.length} />
+              <Icon i={Redo2} name="Redo" on={() => undo(true)} disabled={!future.length} />
+              <i />
+              <button
+                className="dockPreview"
+                aria-label={tr('Preview')}
+                title={tr('Preview')}
+                onClick={() => go('preview')}
+              >
+                <Play />
+              </button>
+            </>
+          )}
+          {!released && (
+            <button
+              className="releaseFlow"
+              disabled={invalid}
+              onClick={() => modal(check(app).length ? 'validate' : 'publish')}
+            >
+              {tr('Publish')}
+            </button>
+          )}
         </>
       )}
       <button
         aria-label={tr(fold ? 'Expand toolbar' : 'Collapse toolbar')}
+        title={tr(fold ? 'Expand toolbar' : 'Collapse toolbar')}
+        aria-expanded={!fold}
         onClick={() => toggle(!fold)}
       >
-        {fold ? <ChevronUp /> : <ChevronDown />}
+        {fold ? <ChevronsUp /> : <ChevronsDown />}
       </button>
-    </footer>
+    </Tag>
   )
 }
 

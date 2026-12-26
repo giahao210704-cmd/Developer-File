@@ -13,7 +13,6 @@ import {
   ChevronDown,
   CloudCheck,
   Download,
-  Eye,
   FileCheck2,
   FolderOpen,
   Grid2X2,
@@ -23,13 +22,10 @@ import {
   PenLine,
   Play,
   Plus,
-  Redo2,
   RefreshCw,
   Send,
   Settings2,
   ShieldCheck,
-  Undo2,
-  Upload,
   Workflow,
   X,
 } from 'lucide-react'
@@ -55,11 +51,11 @@ import { readRetail, metric, type Snapshot } from './retail'
 import { Busy, Icon, Pop, Window } from './ui'
 import { Canvas, Library } from './Canvas'
 import { Middle, Inspector, Communication, Review, RunPanel, HistoryPanel } from './Panels'
-import { Delivery, DeliveryButton } from './Delivery'
+import { Delivery } from './Delivery'
 import { Framework } from './FrameworkPanel'
 import { Agents } from './Agents'
 import { Patterns } from './Patterns'
-import { DockMenu, MiniDock, Versions } from './Dock'
+import { PublishDock, Versions } from './Dock'
 import { Operations } from './Operations'
 import { Navigation } from './Navigation'
 import { Home } from './Home'
@@ -84,8 +80,6 @@ function Shell() {
     unread,
     role,
     app: draft,
-    past,
-    future,
     storageError,
     projects,
     active,
@@ -109,7 +103,6 @@ function Shell() {
   }, [refreshed, client])
   const release = live && project.released
   const offline = typeof location !== 'undefined' && !location.protocol.startsWith('http')
-  const valid = check(draft)
   useEffect(() => {
     function route() {
       const path = (location.hash.slice(1) ||
@@ -192,9 +185,6 @@ function Shell() {
     return () => clearInterval(timer)
   }, [ready])
   if (!ready) return <Busy />
-  function openPublish() {
-    modal(valid.length ? 'validate' : 'publish')
-  }
   function exportJson() {
     saveFile(app.code + '.json', JSON.stringify(exportDefinition(app), null, 2))
   }
@@ -321,7 +311,12 @@ function Shell() {
                   </>
                 }
                 choices={[
+                  [storageError ? 'Save failed' : 'Save draft', () => save(), CloudCheck],
+                  ['Validate', () => modal('validate'), FileCheck2],
+                  ['Test', () => runWorkflow(), Play],
                   ['App framework', () => modal('framework'), Layers],
+                  ['Studio home', () => go('home'), HomeIcon],
+                  ['Team Management Agent', () => modal('team-management'), Users],
                   ['Review changes', () => modal('delivery'), FileCheck2],
                   ['Persona access', () => go('policy'), ShieldCheck],
                   ['Oracle CLI', () => modal('delivery:cli'), Download],
@@ -337,87 +332,35 @@ function Shell() {
                 {release ? tr('Published') + ' v' + project.version : tr(runtime ? 'Preview' : 'Draft')}
               </span>
             </div>
-            <div className="tools" aria-label="Builder controls">
-              <button
-                className="btn frameworkOpen"
-                onClick={() => modal('framework')}
-                aria-label={tr('App framework')}
-                title={tr('App framework')}
-              >
-                <Layers />
-                <span>{tr('Framework')}</span>
-              </button>
-              <DockMenu />
-              {!runtime && <DeliveryButton />}
-              <Icon name="Studio home" i={HomeIcon} on={() => go('home')} />
-              <div className="vline" />
-              <Icon name="Team Management Agent" i={Users} on={() => modal('team-management')} />
-              {runtime ? (
-                <>
-                  <span className="stamp">
-                    Linh Trần · {role} · {stamp(q.dataUpdatedAt)} ICT
-                  </span>
-                  <Icon
-                    name="Refresh"
-                    i={RefreshCw}
-                    on={() =>
-                      void q
-                        .refetch()
-                        .then((result) =>
-                          notify(result.isError ? 'Snapshot unavailable.' : 'Snapshot refreshed'),
-                        )
-                    }
-                  />
-                  <button className="btn" onClick={() => go('builder')}>
-                    <PenLine />
-                    {tr('Edit')}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Icon name="Undo" i={Undo2} on={() => undo()} disabled={!past.length} />
-                  <Icon name="Redo" i={Redo2} on={() => undo(true)} disabled={!future.length} />
-                  <div className="vline" />
-                  <button
-                    className="tool"
-                    aria-label={tr(storageError ? 'Save failed' : 'Save draft')}
-                    title={tr('Save draft')}
-                    onClick={() => save()}
-                  >
-                    <CloudCheck />
-                    <span>{tr(storageError ? 'Save failed' : 'Save draft')}</span>
-                  </button>
-                  <button
-                    className="tool"
-                    aria-label={tr('Validate')}
-                    title={tr('Validate')}
-                    onClick={() => modal('validate')}
-                  >
-                    <FileCheck2 />
-                    <span>{tr('Validate')}</span>
-                  </button>
-                  <button
-                    className="tool"
-                    aria-label={tr('Test')}
-                    title={tr('Test')}
-                    onClick={() => runWorkflow()}
-                  >
-                    <Play />
-                    <span>{tr('Test')}</span>
-                  </button>
-                  <button className="btn" onClick={() => go('preview')}>
-                    <Eye />
-                    {tr('Preview')}
-                  </button>
-                </>
-              )}
-              {!release && (
-                <button className="btn primary" disabled={!!valid.length} onClick={openPublish}>
-                  <Upload />
-                  {tr('Publish')}
-                </button>
-              )}
-            </div>
+            <PublishDock
+              key={screen}
+              builder
+              released={!!release}
+              runtime={
+                runtime ? (
+                  <>
+                    <span className="stamp">
+                      Linh Trần · {role} · {stamp(q.dataUpdatedAt)} ICT
+                    </span>
+                    <Icon
+                      name="Refresh"
+                      i={RefreshCw}
+                      on={() =>
+                        void q
+                          .refetch()
+                          .then((result) =>
+                            notify(result.isError ? 'Snapshot unavailable.' : 'Snapshot refreshed'),
+                          )
+                      }
+                    />
+                    <button className="btn" onClick={() => go('builder')}>
+                      <PenLine />
+                      {tr('Edit')}
+                    </button>
+                  </>
+                ) : undefined
+              }
+            />
           </div>
         )}
         {paper && (
@@ -494,7 +437,7 @@ function Shell() {
             <Boards app={app} runtime={runtime} data={q.data} />
           )}
         </motion.div>
-        {hasDock && <MiniDock />}
+        {hasDock && <PublishDock />}
         {dialog.startsWith('delivery') ? (
           q.data ? (
             <Delivery data={q.data} initial={dialog.split(':')[1]} />

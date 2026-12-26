@@ -214,29 +214,6 @@
 .redFrame .moduleLayer .flowRow:hover {
   background: #193848;
 }
-.redFrame :is(.miniDock, .bar .tools) {
-  background: #071c26;
-  border: 1px solid #254453;
-  border-radius: 9px;
-}
-.redFrame :is(.bar .tools, .miniDock) .deliveryLink {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 6px 9px;
-  color: #f2d2a1;
-  font-size: 12px;
-  border-radius: 5px;
-}
-.deliveryLink:hover {
-  background: #254252;
-}
-.bar .tools .deliveryLink span {
-  display: none;
-}
 .fusionStudio.screen-builder,
 .fusionStudio.screen-builder .bar,
 .redFrame .fusionStudio .blueprint,
@@ -350,18 +327,6 @@
   }
   .screen-builder .canvasHost:has(.assistantDock:not(.floatingChat)) .fixedCanvas .tile {
     padding: 18px;
-  }
-}
-@media (max-width: 760px) {
-  .miniDock .deliveryLink span {
-    display: none;
-  }
-  .redFrame .miniDock {
-    max-width: calc(100% - 24px);
-  }
-  .redFrame .miniDock button {
-    min-width: 24px;
-    padding: 3px;
   }
 }
 /* Change review and Oracle compiler */

@@ -30,100 +30,209 @@
   inset-block-end: 9px;
   left: 50%;
   transform: translateX(-50%);
-  background: #031c25;
-  border-radius: 9px;
-  padding: 5px 8px;
   z-index: 7;
-  box-shadow: 0 5px 16px #00151940;
-  border: 1px solid #2c4b56;
-  gap: 4px;
   white-space: nowrap;
 }
-.miniDock button,
-.dockTrigger {
+/* One control strip for the builder, preview and module pages. */
+.redFrame .fusionStudio .publishStrip {
   display: flex;
   align-items: center;
+  gap: 6px;
+  border: 1px solid #254653;
+  border-radius: 9px;
+  background: #001922;
+  padding: 7px 9px;
+  box-shadow: 0 4px 12px #00151938;
+  overflow: visible;
+}
+.redFrame .publishStrip > button,
+.dockTrigger {
+  display: inline-flex;
   justify-content: center;
-  color: #f3fafc;
-  border-radius: 5px;
-  height: 32px;
-  min-width: 32px;
-  padding-inline: 7px;
+  align-items: center;
+  flex: none;
   gap: 5px;
-  transition: background var(--fast);
+  min-width: 35px;
+  height: 34px;
+  border-radius: 5px;
+  padding-inline: 7px;
+  color: #eff8fa;
+  transition: background-color 150ms;
 }
-.miniDock button:is(:hover, :focus-visible),
-.dockTrigger:is(:hover, [data-state='open']) {
-  background: #174553;
+.redFrame .publishStrip > button svg,
+.appTray svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
-.miniDock button:first-child {
-  background: #644e2c;
-  border: 1px solid var(--sand);
+.redFrame .publishStrip .dockTrigger svg:last-child,
+.appTray .lucide-chevron-down {
+  width: 13px;
 }
-.miniDock .logo {
+.redFrame .publishStrip > .dockBrand {
+  border: 1px solid #e1c278;
+  background: #624d2a;
+}
+.redFrame .publishStrip .dockBrand .logo {
   width: 20px;
   color: white;
 }
-.miniDock i {
-  width: 1px;
-  height: 19px;
-  background: #2a4650;
-  margin-inline: 4px;
+.redFrame .publishStrip > button:is(:hover, :focus-visible):not(:disabled),
+.dockTrigger:is(:hover, [data-state='open']) {
+  background-color: #204450;
 }
-.miniDock .releaseFlow,
-.miniDock .releaseFlow:hover:not(:disabled) {
-  font-size: 13px;
-  background: #fff;
-  color: #151a1f;
-  font-weight: 600;
+.redFrame .publishStrip > .dockTrigger[data-state='open'] {
+  background: #294853;
+}
+.redFrame .publishStrip > button:focus-visible {
+  outline: 2px solid #e4c794;
+  outline-offset: 2px;
+}
+.redFrame .publishStrip > .dockPreview {
+  width: 50px;
+  background: #073948;
+}
+.redFrame .publishStrip > .releaseFlow {
+  color: #101820;
+  background: #fafafa;
+  font-weight: 550;
+  font-size: 14px;
   padding-inline: 16px;
 }
-.miniDock .releaseFlow:hover:not(:disabled) {
-  background: #d5ebef;
+.redFrame .publishStrip > .releaseFlow:is(:hover, :focus-visible):not(:disabled) {
+  background: #e1f4f6;
 }
-.dockTrigger svg:last-child {
-  width: 12px;
+.redFrame .publishStrip > button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.publishStrip > i {
+  width: 1px;
+  height: 22px;
+  background: #25414c;
+  margin-inline: 5px;
 }
 .appTray {
-  background: #05242e;
-  color: white;
-  border: 1px solid #315360;
-  border-radius: 10px;
-  box-shadow: 0 16px 40px #00121855;
-  padding: 12px 16px;
-  width: min(355px, 94vw);
+  width: min(420px, calc(100vw - 16px));
   max-height: var(--radix-dropdown-menu-content-available-height);
+  background: #05242e;
+  color: #f7fbfc;
+  border: 1px solid #284b57;
+  border-radius: 9px;
+  box-shadow: 0 10px 30px #0012184d;
+  padding: 12px 16px 16px;
   overflow: auto;
   z-index: 120;
-  animation: riseIn var(--normal) var(--ease);
+  animation: riseIn 170ms ease-out;
+}
+.appTray .trayHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  border-bottom: 1px solid #31505a;
+  margin-bottom: 7px;
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.appTray .trayHeading:not(:first-child) {
+  margin-top: 9px;
 }
 .appTray [role='menuitem'] {
   border-radius: 4px;
-  padding: 9px 11px;
-  font-size: 13px;
+  padding: 9px 10px;
+  gap: 14px;
+  font-size: 14px;
   cursor: pointer;
   overflow-wrap: anywhere;
   outline: none;
 }
-.appTray [role='menuitem'][data-highlighted] {
-  background: #224854;
+.appTray .trayHeading > [role='menuitem'] {
+  gap: 7px;
+  padding: 7px 6px;
+  font-size: 13px;
 }
-.appTray [role='menuitem'] svg {
-  flex: none;
+.appTray [role='menuitem']:is([data-highlighted], [aria-expanded='true']) {
+  background: #1a3b46;
 }
-.appTray [role='group'] {
-  margin-inline-start: 30px;
-  background: #031923;
+.appTray .trayWorkspace {
+  border-inline-start: 2px solid #d9b06e;
+  border-radius: 0;
+  font-weight: 600;
+}
+.appTray .trayEmpty {
+  color: #c2d1d5;
+  font-style: italic;
+  padding-inline-start: 16px;
+  font-size: 13px;
+}
+.appTray .formatPicker {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% - 2px);
+  min-width: 134px;
   padding: 4px;
+  background: #031b25;
+  border: 1px solid #294851;
+  box-shadow: 0 5px 16px #00121844;
+  border-radius: 6px;
+  animation: riseIn 150ms ease-out;
 }
-.appTray > div:not([role]) {
-  font-weight: 650;
-  padding: 10px 2px;
-  border-bottom: 1px solid #31505a;
-  margin-bottom: 4px;
+.appTray .formatPicker [role='menuitem'] {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 10px;
 }
-.appTray [role='menuitem']:first-of-type {
-  border-inline-start: 2px solid var(--sand);
+@media (max-width: 520px) {
+  .redFrame .fusionStudio .publishStrip {
+    gap: 3px;
+    padding: 5px;
+    max-width: calc(100vw - 10px);
+  }
+  .redFrame .publishStrip > button {
+    min-width: 30px;
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  .redFrame .publishStrip > .dockPreview {
+    width: 34px;
+  }
+  .redFrame .publishStrip > .releaseFlow {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .publishStrip > i {
+    margin-inline: 1px;
+  }
+  .appTray {
+    padding-inline: 12px;
+  }
+  .appTray .formatPicker {
+    min-width: 112px;
+  }
+  .appTray:has(.formatPicker) .trayEmpty {
+    display: block;
+    max-width: calc(100% - 112px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .redFrame .fusionStudio .publishStrip:has([aria-label][aria-expanded='false']:last-child) {
+    width: max-content;
+  }
+}
+@media (max-width: 360px) {
+  .publishStrip > i {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .appTray .formatPicker,
+  .publishStrip > button {
+    animation: none;
+    transition: none;
+  }
 }
 @keyframes riseIn {
   from {
@@ -997,17 +1106,6 @@
     padding: 7px;
     min-height: 32px;
     font-size: 11px;
-  }
-  .miniDock {
-    padding-inline: 4px;
-    gap: 1px;
-  }
-  .miniDock button {
-    padding-inline: 5px;
-    min-width: 28px;
-  }
-  .miniDock i {
-    margin-inline: 1px;
   }
 }
 @media (max-height: 710px), (max-width: 680px) {

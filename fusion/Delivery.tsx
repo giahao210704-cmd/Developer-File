@@ -47,19 +47,6 @@ const tabs = [
   ['Version history', History],
   ['Oracle CLI', Terminal],
 ] as const
-export function DeliveryButton() {
-  return (
-    <button
-      className="deliveryLink"
-      title={tr('Review changes')}
-      aria-label={tr('Review changes')}
-      onClick={() => modal('delivery')}
-    >
-      <GitBranch />
-      <span>{tr('Review changes')}</span>
-    </button>
-  )
-}
 export function Delivery({ data, initial }: { data: Snapshot; initial: string }) {
   const { app, projects, active } = useStudio()
   const project = projects.find((p) => p.draft.id === active)!

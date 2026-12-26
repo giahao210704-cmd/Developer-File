@@ -260,6 +260,15 @@ const makeDoc = (): DocumentTemplate => ({
   subject: true,
   sections: [section()],
 })
+function fromCommunication(c: App['comms'][number]): DocumentTemplate {
+  return {
+    ...makeDoc(),
+    name: tr(c.title),
+    type:
+      c.channel === 'Email' || c.channel === 'PDF' || c.channel === 'PowerPoint' ? c.channel : 'Text',
+    sections: [section(c.content || c.instructions)],
+  }
+}
 export function documentText(
   doc: DocumentTemplate,
   app: App,
@@ -287,13 +296,17 @@ export function Documents({ app, data }: { app: App; data: Snapshot }) {
   const intent = useStudio((s) => s.docIntent)
   useEffect(() => {
     if (!intent) return
-    start(
-      'id' in intent
-        ? app.documents?.find((d) => d.id === intent.id)
-        : { ...makeDoc(), type: intent.type },
-    )
+    if ('message' in intent) {
+      const message = app.comms.find((item) => item.id === intent.message)
+      if (message) start(fromCommunication(message))
+    } else
+      start(
+        'id' in intent
+          ? app.documents?.find((d) => d.id === intent.id)
+          : { ...makeDoc(), type: intent.type },
+      )
     set({ docIntent: undefined })
-  }, [intent, app.documents])
+  }, [intent, app.documents, app.comms])
   function start(d?: DocumentTemplate) {
     select(d)
     back([])
@@ -538,20 +551,7 @@ export function Documents({ app, data }: { app: App; data: Snapshot }) {
       {!docs.length && !search && <p>{tr('Use an existing communication to start a template.')}</p>}
       <div className="sampleApps">
         {messages.map((c) => (
-          <button
-            key={c.id}
-            onClick={() =>
-              start({
-                ...makeDoc(),
-                name: tr(c.title),
-                type:
-                  c.channel === 'Email' || c.channel === 'PDF' || c.channel === 'PowerPoint'
-                    ? c.channel
-                    : 'Text',
-                sections: [section(c.content || c.instructions)],
-              })
-            }
-          >
+          <button key={c.id} onClick={() => start(fromCommunication(c))}>
             <Copy />
             {tr(c.title)}
           </button>

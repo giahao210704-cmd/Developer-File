@@ -60,6 +60,36 @@ class FusionUI(unittest.TestCase):
             p.locator(".edgeTab:visible").first.click()
         self.button(label).click()
 
+    def app_command(self, name):
+        self.click("Application menu")
+        self.p.get_by_role("menuitem", name=name, exact=True).click()
+
+    def test_publish_strip(self):
+        p = self.p
+        strip = p.locator(".publishStrip")
+        for width in (1440, 390, 320):
+            p.set_viewport_size({"width": width, "height": 790})
+            expect(strip.get_by_role("button", name="Publish", exact=True)).to_be_in_viewport()
+            self.assertTrue(strip.evaluate("e => e.scrollWidth <= e.clientWidth + 1"))
+        self.click("Collapse toolbar")
+        expect(strip.get_by_role("button", name="Publish")).to_have_count(0)
+        self.click("Expand toolbar")
+        self.click("App menu")
+        create = p.get_by_role("menuitem", name="New Template")
+        create.click()
+        choices = p.locator(".formatPicker")
+        expect(choices.get_by_role("menuitem")).to_have_text(["PowerPoint", "PDF", "Email", "Text"])
+        expect(choices).to_be_in_viewport(ratio=1)
+        self.assertLess(choices.bounding_box()["y"], create.bounding_box()["y"])
+        p.keyboard.press("Escape")
+        expect(choices).to_have_count(0)
+        expect(create).to_be_visible()
+        p.keyboard.press("Escape")
+        self.click("Preview")
+        self.click("Publish")
+        self.click("Confirm publish")
+        expect(p.locator(".appTitle")).to_contain_text("Published v1")
+
     def test_guided_review_and_restore(self):
         p = self.p
         p.goto(self.url + "generate/")
@@ -72,7 +102,7 @@ class FusionUI(unittest.TestCase):
         expect(p.locator(".tile")).to_have_count(3)
         self.click("Apply changes")
         expect(p.locator(".tile")).to_have_count(4)
-        self.click("Review changes")
+        self.app_command("Review changes")
         expect(self.button("Publish v1")).to_be_disabled()
         p.set_viewport_size({"width": 390, "height": 844})
         tabs = p.locator(".delivery nav")
@@ -85,7 +115,7 @@ class FusionUI(unittest.TestCase):
         self.click("Edit")
         self.click("Close build chat")
         p.get_by_label("Application name").fill("Modified")
-        self.click("Review changes")
+        self.app_command("Review changes")
         self.click("Version history")
         self.click("Restore draft")
         self.click("Confirm restore")
@@ -145,8 +175,8 @@ class FusionUI(unittest.TestCase):
             "Retail Executive Workspace"
         )
         self.click("Redo")
-        self.click("Save draft")
-        self.click("Validate")
+        self.app_command("Save draft")
+        self.app_command("Validate")
         expect(p.get_by_role("dialog")).to_contain_text("Schema valid")
         self.click("Close")
         self.click("Preview")
@@ -285,7 +315,7 @@ class FusionUI(unittest.TestCase):
         self.assertEqual(self.store()["projects"][0]["draft"]["widgets"][0]["span"], 7)
         p.get_by_role("tab", name="Application").click()
         p.get_by_label("Application code").fill("INVALID!")
-        self.click("Validate")
+        self.app_command("Validate")
         expect(p.get_by_role("dialog")).to_contain_text("code")
 
     def test_source_to_canvas(self):
@@ -382,7 +412,7 @@ class FusionUI(unittest.TestCase):
         expect(p.locator("pre")).to_contain_text('"value": 12500')
         expect(p.locator("pre")).to_contain_text('"unit": "USD"')
         self.click("Builder")
-        self.click("Test")
+        self.app_command("Test")
         expect(p.locator(".logs")).to_contain_text("12500 ≥ 10000")
         self.click("Approve & continue")
         expect(p.locator(".window .badge")).to_have_text("Completed")
@@ -492,7 +522,7 @@ class FusionUI(unittest.TestCase):
         self.assertEqual(
             manifest["widgets"][0]["actionId"], manifest["actions"][0]["id"]
         )
-        self.click("Validate")
+        self.app_command("Validate")
         expect(p.get_by_role("dialog")).to_contain_text("Schema valid")
 
     def test_drag_agent_to_slot(self):

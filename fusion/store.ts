@@ -50,7 +50,10 @@ type State = Data & {
   future: App[]
   guided?: boolean
   selected: string
-  docIntent?: { type: import('./schema').DocumentTemplate['type'] } | { id: string }
+  docIntent?:
+    | { type: import('./schema').DocumentTemplate['type'] }
+    | { id: string }
+    | { message: string }
   teamSearch?: string
   moduleBrowser?: boolean
   agent: string
