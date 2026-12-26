@@ -433,7 +433,15 @@ class RedwoodUI(unittest.TestCase):
         nodes = p.locator(".designCanvas .stepCard")
         expect(nodes).to_have_count(10)
         expect(p.locator(".designCanvas .react-flow__edge-path")).to_have_count(9)
-        expect(p.locator(".chatBottom small")).to_contain_text("SQLite")
+        expect(p.locator(".chatBottom")).not_to_contain_text(
+            re.compile("Sample data|Dữ liệu mẫu|SQLite|DEV")
+        )
+        self.assertEqual(
+            p.request.get(self.url + "api/fusion/workflows/connection").json()[
+                "storage"
+            ],
+            "sqlite",
+        )
         # Allow the initial fit to settle before checking the geometry at each frame.
         p.wait_for_timeout(250)
         p.evaluate("""() => {
@@ -634,7 +642,10 @@ class RedwoodUI(unittest.TestCase):
         self.click("Next · Application Canvas")
         expect(p.locator(".fixedCanvas .canvasPages")).to_contain_text("2 /")
         self.click("Preview")
-        expect(p.locator(".runtimeHeading")).to_contain_text("SQLite DEV")
+        expect(p.locator(".runtimeHeading")).to_contain_text("VND")
+        expect(p.locator(".runtimeHeading")).not_to_contain_text(
+            re.compile("Sample data|Dữ liệu mẫu|SQLite DEV")
+        )
         expect(p.locator(".dealRows .record")).to_have_count(6)
         p.route(
             "**/api/fusion/retail?*",
@@ -680,3 +691,154 @@ class RedwoodUI(unittest.TestCase):
         self.click("Ask")
         expect(p.locator(".response")).to_contain_text("48.600.000.000")
         expect(p.locator(".response")).to_contain_text("Local rules")
+
+    def framework_tab(self, name):
+        self.p.locator(".frameworkTabs").get_by_role(
+            "button", name=name, exact=True
+        ).click()
+
+    def test_framework_widgets_and_drafts(self):
+        p = self.p
+        p.goto(self.url + "applications/")
+        p.locator(".frameworkOpen").click()
+        framework = p.locator(".framework")
+        expect(framework.locator(".frameworkTabs button")).to_have_count(4)
+        expect(framework.locator(".frameworkNumber")).to_contain_text("24")
+        framework.get_by_label("Orchestration").select_option("Supervisor Team")
+        expect(framework.locator(".frameworkRoster div")).to_have_count(4)
+        self.framework_tab("Visualization")
+        options = framework.locator(".frameworkTypes button")
+        expect(options).to_have_count(9)
+        for button in options.all():
+            button.click()
+            expect(button).to_have_attribute("aria-pressed", "true")
+            expect(framework.locator(".frameworkWidget")).to_be_visible()
+        self.framework_tab("Outreach")
+        framework.get_by_role("button", name="App-defined").click()
+        expect(framework.locator(".frameworkPreview")).to_contain_text(
+            "Daily executive brief"
+        )
+        framework.get_by_role("button", name="Agent-generated").click()
+        for channel in ("PowerPoint", "PDF", "Text"):
+            framework.get_by_role("button", name=channel, exact=True).click()
+            expect(framework.locator(".frameworkTabs")).to_contain_text(channel)
+        self.click("Review draft")
+        with p.expect_download() as event:
+            self.click("Export .txt")
+        self.assertIn("24", event.value.path().read_text())
+
+    def create_review_action(self):
+        self.p.goto(self.url + "applications/")
+        self.p.locator(".frameworkOpen").click()
+        self.framework_tab("Execution")
+        self.click("Create governed action")
+        expect(self.p.locator(".frameworkChain strong")).to_have_text(
+            ["Trigger", "Preserve", "Navigate", "Approval", "Command", "Refresh"]
+        )
+        self.p.locator(".frameworkFooter button").click()
+        expect(self.p.locator(".window .badge")).to_have_text("Approval")
+
+    def test_framework_approval_and_refresh(self):
+        p = self.p
+        requests = []
+        p.on(
+            "request",
+            lambda r: (
+                requests.append(r.url) if "/api/fusion/retail?" in r.url else None
+            ),
+        )
+        self.create_review_action()
+        p.locator(".window select").select_option("CFO")
+        expect(p.get_by_role("button", name="Approve & continue")).to_be_disabled()
+        p.locator(".window select").select_option("COO")
+        self.click("Reject")
+        expect(p.locator(".window .badge")).to_have_text("Rejected")
+        expect(p.get_by_role("button", name="Review draft")).to_have_count(0)
+        self.click("Close")
+        p.locator(".frameworkOpen").click()
+        self.framework_tab("Execution")
+        p.locator(".frameworkFooter button").click()
+        expect(p.locator(".window .badge")).to_have_text("Approval")
+        expect(p.locator(".window .frameworkNext")).to_contain_text("Email")
+        before = len(requests)
+        self.click("Approve & continue")
+        expect(p.locator(".window .badge")).to_have_text("Completed")
+        self.assertGreaterEqual(len(requests), before + 2)
+        self.click("Review draft")
+        with p.expect_download() as event:
+            self.click("Export .eml")
+        from email import policy
+        from email.parser import BytesParser
+
+        message = BytesParser(policy=policy.default).parsebytes(
+            event.value.path().read_bytes()
+        )
+        self.assertEqual(message["X-Unsent"], "1")
+        self.assertIn("24", message.get_content())
+
+    def test_framework_changed_revision_blocks_command(self):
+        p = self.p
+        revision = "a" * 64
+
+        def data(route):
+            route.fulfill(
+                json={
+                    "storage": "sqlite",
+                    "revision": revision,
+                    "rows": [["Quận 1", "Hồ Chí Minh City", 12.4, 6, 94, 87]],
+                }
+            )
+
+        p.route("**/api/fusion/retail?*", data)
+        self.create_review_action()
+        revision = "b" * 64
+        self.click("Approve & continue")
+        expect(p.locator(".window .badge")).to_have_text("Failed")
+        expect(p.locator(".logs")).to_contain_text("Retail data changed")
+        expect(p.get_by_role("button", name="Review draft")).to_have_count(0)
+        self.assertNotIn(revision, p.evaluate("JSON.stringify(localStorage)"))
+
+    def test_framework_compact_layout(self):
+        p = self.p
+        p.goto(self.url + "applications/")
+        p.locator(".frameworkOpen").click()
+        for width in (390, 320):
+            p.set_viewport_size({"width": width, "height": 640})
+            for name in ("Intelligence", "Visualization", "Outreach", "Execution"):
+                self.framework_tab(name)
+                expect(p.locator(".frameworkPreview")).to_be_visible()
+                self.assertTrue(
+                    p.locator(".window").evaluate("e=>e.scrollWidth<=e.clientWidth+1"),
+                    (width, name),
+                )
+
+    def test_framework_scope_and_reusable_action(self):
+        p = self.p
+        p.goto(self.url + "applications/")
+        p.locator(".frameworkOpen").click()
+        p.get_by_label("Orchestration", exact=True).select_option("Supervisor Team")
+        self.framework_tab("Execution")
+        self.click("Create governed action")
+        slot = p.get_by_label("Agent slot", exact=True)
+        slot.select_option(index=1)
+        p.locator(".frameworkConfig select").first.select_option(index=1)
+        self.click("Close")
+        p.evaluate("""() => {
+            const key='fusion.builder.v2'
+            const state=JSON.parse(localStorage.getItem(key))
+            const app=state.projects.find(p=>p.draft.id===state.active).draft
+            app.agents.find(a=>a.id==='Sales').roles=['CFO']
+            localStorage.setItem(key,JSON.stringify(state))
+        }""")
+        p.reload()
+        p.locator(".frameworkOpen").click()
+        expect(p.locator(".frameworkRoster div")).to_have_count(3)
+        expect(p.locator(".frameworkRoster")).not_to_contain_text("Sales")
+        self.framework_tab("Execution")
+        workflow = p.locator(".frameworkConfig select").first
+        action = workflow.input_value()
+        self.assertTrue(action)
+        slot.select_option(index=1)
+        expect(workflow).to_have_value(action)
+        expect(p.locator(".frameworkFooter button")).to_be_disabled()
+        expect(p.locator(".frameworkPreview")).to_contain_text("no access")

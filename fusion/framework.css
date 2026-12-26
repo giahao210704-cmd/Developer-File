@@ -1,0 +1,384 @@
+/* Shared inspector for a single application slot. */
+.bar .tools .frameworkOpen.btn {
+  gap: 7px;
+  border: 1px solid #486772;
+  color: #f6e8c7;
+  white-space: nowrap;
+}
+.window.wide:has(.framework) {
+  width: min(950px, 95vw);
+  padding: 22px 26px;
+  background: #062732;
+  color: #fbfcfc;
+  overflow-x: hidden;
+  border-color: #385d69;
+}
+.framework {
+  --fw-line: #2c5361;
+  --fw-accent: #e5be87;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+  line-height: 1.42;
+}
+.framework
+  :is(
+    .frameworkBar,
+    .frameworkFooter,
+    .frameworkSource,
+    .frameworkRoster div,
+    .frameworkChain div,
+    .frameworkBar label,
+    .frameworkFooter small
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.framework :is(.frameworkBar, .frameworkSource, .frameworkFooter) {
+  justify-content: space-between;
+}
+.frameworkBar {
+  color: #b4ced3;
+  font-size: 13px;
+}
+.frameworkBar span,
+.frameworkTabs small,
+.frameworkRoster strong {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.frameworkBar label {
+  flex-shrink: 0;
+  max-width: 65%;
+}
+.frameworkBar label > svg,
+.frameworkSource > svg,
+.frameworkNext strong,
+.frameworkRoster svg {
+  color: var(--fw-accent);
+}
+.frameworkBar select {
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
+}
+.frameworkTabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--fw-line);
+  background: #041e28;
+  border-radius: 9px 9px 0 0;
+  overflow: hidden;
+}
+.frameworkTabs button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 10px;
+  padding: 16px;
+  color: #d6e6e9;
+  transition: background-color 150ms;
+}
+.frameworkTabs button span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.frameworkTabs button svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.frameworkTabs small,
+.framework small {
+  font-size: 12px;
+  color: #b1cbd3;
+}
+.frameworkTabs button[aria-pressed='true'] {
+  color: white;
+  background: #0d4c60;
+  box-shadow: inset 0 -3px var(--fw-accent);
+}
+.frameworkTabs button[aria-pressed='true'] svg {
+  color: var(--fw-accent);
+}
+.frameworkContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+  gap: 24px;
+  min-height: 330px;
+}
+.frameworkConfig,
+.frameworkConfig fieldset,
+.frameworkPreview {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.frameworkConfig fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.frameworkConfig .field {
+  min-width: 0;
+  gap: 6px;
+}
+.framework :is(input, select, textarea) {
+  background: #06202a;
+  border: 1px solid #41636e;
+  color: white;
+  padding: 9px 11px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.framework :is(input, select, textarea):disabled {
+  opacity: 1;
+  color: #c7dfe4;
+}
+.frameworkPreview {
+  background: #0a3948;
+  border: 1px solid #295769;
+  border-radius: 10px;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.frameworkConfig .link {
+  align-self: flex-start;
+}
+.frameworkConfig h3 {
+  font-size: 16px;
+}
+.framework .frameworkSource {
+  justify-content: flex-start;
+  font-weight: 600;
+}
+.frameworkSource small,
+.frameworkChain small,
+.frameworkRoster strong {
+  margin-inline-start: auto;
+  text-align: end;
+  font-weight: 400;
+}
+.frameworkSource svg,
+.frameworkChain svg {
+  flex: none;
+}
+.frameworkNumber {
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 600;
+}
+.frameworkNumber small {
+  font-size: 15px;
+  font-weight: 400;
+}
+.frameworkPreview p {
+  line-height: 1.6;
+  color: #e5f0f1;
+  margin: 0;
+}
+.frameworkNext {
+  border-inline-start: 3px solid var(--fw-accent, #e5be87);
+  padding: 10px 14px;
+  background: #062b39;
+}
+.frameworkPreview summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #cfe4e9;
+}
+.frameworkPreview pre {
+  font-size: 12px;
+  white-space: pre-wrap;
+  text-align: start;
+  padding: 14px;
+  background: #031d25;
+  margin-top: 8px;
+  border-radius: 6px;
+}
+.frameworkBody {
+  white-space: pre-wrap;
+}
+.frameworkWidget.tile {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 240px;
+  height: 282px;
+  background: #042c3a;
+  border: 0;
+  overflow: auto;
+  padding: 12px;
+}
+.frameworkWidget .chart {
+  min-height: 150px;
+}
+.frameworkTypes,
+.frameworkChoice {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.frameworkChoice {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.frameworkTypes button,
+.frameworkChoice button {
+  min-height: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--fw-line);
+  background: #082f3d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 9px 4px;
+  font-size: 13px;
+  line-height: 1.25;
+  color: #d9e8eb;
+  transition:
+    background 150ms,
+    border-color 150ms;
+}
+.frameworkTypes button {
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.frameworkChoice.four button {
+  gap: 9px;
+  min-height: 56px;
+}
+.framework button:hover:not(:disabled) {
+  background-color: #144657;
+}
+.framework :is(.frameworkTypes, .frameworkChoice) button[aria-pressed='true'] {
+  color: #fff;
+  border-color: #88d3d7;
+  background: #11536a;
+  opacity: 1;
+}
+.framework button:focus-visible {
+  outline: 2px solid var(--fw-accent);
+  outline-offset: -2px;
+}
+.frameworkFooter {
+  border-top: 1px solid var(--fw-line);
+  padding-top: 16px;
+}
+.frameworkFooter .primary {
+  background: white;
+  color: #061e29;
+}
+.framework .frameworkFooter .primary:hover {
+  background: #e8f2f4;
+}
+.frameworkChain,
+.frameworkRoster {
+  display: grid;
+  gap: 10px;
+}
+.frameworkChain div,
+.frameworkRoster div {
+  position: relative;
+  padding: 9px 12px;
+  background: #052c39;
+  border-radius: 6px;
+}
+.frameworkChain div + div:before {
+  content: '';
+  height: 10px;
+  width: 1px;
+  background: #7aabb7;
+  position: absolute;
+  inset-inline-start: 20px;
+  bottom: 100%;
+}
+.frameworkChain svg {
+  color: #e1bd89;
+}
+.frameworkRoster div {
+  font-size: 13px;
+  background: #0d3949;
+}
+@media (max-width: 1150px) {
+  .bar .tools .frameworkOpen.btn span {
+    display: none;
+  }
+  .bar .tools .frameworkOpen.btn svg {
+    display: block;
+    width: 16px;
+  }
+}
+@media (max-width: 765px) {
+  .window.wide:has(.framework) {
+    padding: 15px;
+    max-height: 94dvh;
+  }
+  .frameworkContent {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    min-height: auto;
+  }
+  .frameworkBar span,
+  .frameworkTabs button small {
+    display: none;
+  }
+  .frameworkBar label {
+    max-width: 100%;
+  }
+  .frameworkTabs button {
+    flex-direction: column;
+    text-align: center;
+    padding: 10px 3px;
+    font-size: 12px;
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+  .frameworkTabs button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .frameworkFooter {
+    position: sticky;
+    bottom: -15px;
+    background: #062732;
+    padding: 10px 0;
+    z-index: 1;
+  }
+  .frameworkPreview {
+    padding: 15px;
+  }
+  .framework {
+    gap: 13px;
+  }
+}
+@media (max-width: 480px) {
+  .frameworkFooter .primary {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .frameworkFooter small {
+    font-size: 11px;
+  }
+  .frameworkTabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .frameworkTabs button {
+    flex-direction: row;
+    text-align: start;
+    justify-content: flex-start;
+    padding: 11px 7px;
+  }
+}

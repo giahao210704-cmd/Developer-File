@@ -44,6 +44,83 @@ FIELDS = {
 }
 
 
+def validate_graph(flow):
+    """Check the chain by traversing edges, independent of canvas order."""
+    nodes = {node["id"]: node for node in flow["nodes"]}
+    if not nodes or len(nodes) != len(flow["nodes"]):
+        raise ValueError("Duplicate or missing step")
+    edges = {edge["source"]: edge["target"] for edge in flow["edges"]}
+    if len(edges) != len(flow["edges"]) or len(edges) != len(nodes) - 1:
+        raise ValueError("Expected a single chain")
+    (key,) = [key for key, node in nodes.items() if node["type"] == "Trigger"]
+    preserved = approved = False
+    while key is not None:
+        step = nodes.pop(key, None)
+        if not step:
+            raise ValueError("Invalid action connection")
+        kind = step["type"]
+        if kind == "Preserve":
+            preserved = True
+            approved = False
+        elif kind == "Navigate":
+            if not preserved or step.get("destination", "Widget") not in (
+                "Widget",
+                "Priority Actions",
+                "Communications",
+            ):
+                raise ValueError("Invalid navigation")
+        elif kind == "Approval":
+            if step["role"] not in ("CEO", "COO", "CFO", "Store Manager"):
+                raise ValueError("Unknown reviewer")
+            approved = True
+        elif kind in ("Command", "API action"):
+            if not approved or (kind == "Command" and not preserved):
+                raise ValueError("Missing context or approval")
+            if step["command"] not in (
+                "Draft transfer",
+                "Request staffing",
+                "Prepare brief",
+            ):
+                raise ValueError("Unsupported command")
+            approved = False
+        elif kind not in ("Trigger", "Agent", "Condition", "LLM", "Refresh"):
+            raise ValueError("Unsupported step")
+        key = edges.get(key)
+    if nodes:
+        raise ValueError("Unreachable step")
+
+
+def validate_framework(app):
+    formats = ("Email", "Text", "PowerPoint", "PDF")
+    messages = {message["id"]: message for message in app["comms"]}
+    actions = app.get("actions", [])
+    if not isinstance(actions, list) or len({a["id"] for a in actions}) != len(actions):
+        raise ValueError("Invalid actions")
+    for action in [app, *actions]:
+        validate_graph(action)
+    for slot in app["widgets"]:
+        if slot.get("orchestration", "Workflow") not in ("Workflow", "Supervisor Team"):
+            raise ValueError("Invalid orchestration")
+        if "actionId" in slot and not any(a["id"] == slot["actionId"] for a in actions):
+            raise ValueError("Unknown action")
+        if "outreach" not in slot:
+            continue
+        route = slot["outreach"]
+        if route["mode"] == "Agent-generated":
+            if route["channel"] not in formats:
+                raise ValueError("Invalid format")
+        elif route["mode"] == "App-defined":
+            m = messages.get(route["messageId"])
+            if (
+                not m
+                or m["channel"] not in formats
+                or (m.get("applicable") and slot["agent"] not in m["applicable"])
+            ):
+                raise ValueError("Invalid message binding")
+        else:
+            raise ValueError("Unknown outreach mode")
+
+
 def validate(app):
     if not isinstance(app, dict) or app.keys() - FIELDS:
         raise ValueError()
@@ -74,9 +151,7 @@ def validate(app):
         w["agent"] not in agents or not 3 <= w["span"] <= 12 for w in app["widgets"]
     ):
         raise ValueError()
-    nodes = {n["id"] for n in app["nodes"]}
-    if any(e["source"] not in nodes or e["target"] not in nodes for e in app["edges"]):
-        raise ValueError()
+    validate_framework(app)
 
 
 def applications(handler, owner, store):

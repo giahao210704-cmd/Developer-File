@@ -1,7 +1,10 @@
+import { type Insight, reason, prepareOutreach, outreachFor, layers } from './framework'
 import { convertClassic, fusionBindings } from './fusion'
 import { create } from 'zustand'
 import {
   type App,
+  type Message,
+  displayType,
   type Step,
   type Screen,
   type Role,
@@ -17,6 +20,13 @@ import { evaluateInput, readRetail, type Snapshot } from './retail'
 export type Log = { time: number; title: string; detail: string; appId: string }
 type Project = { updated?: number; draft: App; released?: App; version: number }
 type Run = {
+  actionId?: string
+  widgetId?: string
+  preserved?: Insight
+  pending?: Pick<Message, 'channel' | 'recipients' | 'title'>
+  draft?: Message
+  approved?: boolean
+
   revision?: string
   id: string
   appId: string
@@ -51,6 +61,9 @@ type State = Data & {
   ready: boolean
   storageError: boolean
   refreshTime: number
+  refreshed?: Snapshot
+  destination?: { appId: string; widgetId: string; section: NonNullable<Step['destination']> }
+  review?: { message: Message; generated: boolean }
 }
 export const storageKey = 'fusion.builder.v2'
 const initial = createApp()
@@ -83,7 +96,7 @@ export function notify(message: string) {
   toastHandle = window.setTimeout(() => set({ message: '' }), 3600)
 }
 export function modal(name = '') {
-  set({ modal: name, replyDraft: undefined })
+  set({ modal: name, replyDraft: undefined, review: undefined })
 }
 export function save(silent = false) {
   const { active, app, projects, logs, approvals, lastRun } = state()
@@ -163,6 +176,8 @@ export function go(screen: Screen, push = true) {
     moduleBrowser: false,
     live,
     replyDraft: undefined,
+    review: undefined,
+    destination: undefined,
     modal: '',
     role: app.roles.includes(state().role)
       ? state().role
@@ -227,6 +242,17 @@ export function currentApp(s: State) {
 export function exportDefinition(app: App) {
   return {
     schemaVersion: 1,
+    framework: {
+      layers,
+      slots: app.widgets.map((w) => ({
+        id: w.id,
+        agent: w.agent,
+        orchestration: w.orchestration ?? 'Workflow',
+        display: displayType(w.kind),
+        outreach: outreachFor(app, w),
+        actionId: w.actionId,
+      })),
+    },
     timezone: zone,
     currency: 'VND',
     lifecycle: [
@@ -248,7 +274,12 @@ export function importApp(raw: string) {
   if (issues.length) throw Error(issues[0])
   activate({ ...obj, id: uid() })
 }
-export function runWorkflow(failure = false, app = currentApp(state()), actionId?: string) {
+export function runWorkflow(
+  failure = false,
+  app = currentApp(state()),
+  actionId?: string,
+  widgetId?: string,
+) {
   if (actionId) {
     const action = app.actions?.find((a) => a.id === actionId)
     if (!action) {
@@ -268,6 +299,12 @@ export function runWorkflow(failure = false, app = currentApp(state()), actionId
   }
   const s = state()
   const run: Run = {
+    actionId,
+    widgetId:
+      widgetId ??
+      app.widgets.find((w) => actionId && w.actionId === actionId)?.id ??
+      app.widgets.find((w) => w.id === s.selected)?.id ??
+      app.widgets[0]?.id,
     id: uid(),
     appId: app.id,
     flow: ordered(app),
@@ -340,11 +377,62 @@ async function advance(start: Run) {
           message = 'Threshold not reached · ' + run.value + ' < ' + node.threshold
         }
       }
+      if (node.type === 'Preserve') {
+        const widget = run.app.widgets.find((w) => w.id === run.widgetId)
+        if (!widget) throw Error('Select an agent slot.')
+        run.preserved = reason(run.app, widget, data, run.role)
+        run.value = run.preserved.primary.value
+        run.approved = false
+        message = node.title + ' · ' + widget.title + ' · ' + run.preserved.primary.insight
+      }
+      if (node.type === 'Navigate') {
+        if (!run.preserved || state().active !== run.appId) throw Error('Workspace unavailable.')
+        const section = node.destination ?? 'Widget'
+        if (!['preview', 'workspace'].includes(state().screen)) {
+          const review = state().modal === 'run'
+          go('preview')
+          if (review) modal('run')
+        }
+        set({ destination: { appId: run.appId, widgetId: run.preserved.widget, section } })
+        message = node.title + ' · ' + section
+      }
+      if (node.type === 'Command') {
+        if (!run.preserved || !run.approved) throw Error('Human approval required.')
+        const widget = run.app.widgets.find((w) => w.id === run.preserved?.widget)
+        if (!widget || state().active !== run.appId || !sameDefinition(run))
+          throw Error('Configuration changed. Restart the workflow.')
+        if (run.failure) throw Error('Command failed. No draft created.')
+        run.draft = prepareOutreach(run.app, widget, run.preserved, node.command)
+        run.approved = false
+        message = node.command + ' · ' + run.draft.channel + ' · ' + run.draft.title
+      }
+      if (node.type === 'Refresh') {
+        data = await readRetail(run.source)
+        if (state().lastRun?.id !== run.id) return
+        set({ refreshed: data })
+        message = node.title + ' · ' + data.source
+      }
       if (node.type === 'Approval') {
+        const command = run.flow
+          .slice(run.index + 1)
+          .find((n) => ['Approval', 'Command', 'API action'].includes(n.type))
+        if (command?.type === 'Command' && run.preserved) {
+          const slot = run.app.widgets.find((w) => w.id === run.widgetId)
+          if (!slot) throw Error('Select an agent slot.')
+          const { channel, recipients, title } = prepareOutreach(
+            run.app,
+            slot,
+            run.preserved,
+            command.command,
+          )
+          run.pending = { channel, recipients, title }
+        }
         run.status = 'Approval'
         message = 'Awaiting ' + node.role + ' review'
       }
       if (node.type === 'API action') {
+        if (!run.approved) throw Error('Human approval required.')
+        run.approved = false
         if (run.failure) {
           for (let i = 1; i <= node.retry; i++)
             run.logs.push('Retry ' + i + ' failed · simulated connector')
@@ -368,6 +456,14 @@ async function advance(start: Run) {
     run.appId,
   )
 }
+// A reusable action replaces the active graph for the duration of a run.
+function sameDefinition(run: Run) {
+  const app = currentApp(state())
+  const action = app.actions?.find((a) => a.id === run.actionId)
+  if (run.actionId && !action) return false
+  const current = action ? { ...app, nodes: action.nodes, edges: action.edges } : app
+  return JSON.stringify(current) === JSON.stringify(run.app)
+}
 export function decide(approved: boolean) {
   const { lastRun: run, role } = state()
   if (!run || run.status !== 'Approval' || run.appId !== state().active) return
@@ -376,8 +472,17 @@ export function decide(approved: boolean) {
     notify('Select the ' + node.role + ' simulation role to review.')
     return
   }
+  if (approved && run.preserved && !sameDefinition(run)) {
+    commitRun({
+      ...run,
+      status: 'Failed',
+      logs: [...run.logs, 'Configuration changed. Restart the workflow.'],
+    })
+    audit('Workflow · Failed', 'Configuration changed', run.appId)
+    return
+  }
   const logs = run.logs.concat((approved ? 'Approved' : 'Rejected') + ' by ' + role + ' · simulation')
-  const next = { ...run, logs, index: run.index + 1 }
+  const next = { ...run, logs, approved, pending: undefined, index: run.index + 1 }
   audit('Approval decision', logs.at(-1)!)
   if (approved) void advance(next)
   else commitRun({ ...next, status: 'Rejected' })

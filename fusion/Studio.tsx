@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState, useRef, type PointerEvent } from 'react'
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQueryClient, useQuery } from '@tanstack/react-query'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import {
   Database,
@@ -54,6 +54,7 @@ import { readRetail, metric, type Snapshot } from './retail'
 import { Busy, Icon, Pop, Window } from './ui'
 import { Canvas, Library } from './Canvas'
 import { Middle, Inspector, Communication, Review, RunPanel, HistoryPanel } from './Panels'
+import { Framework } from './FrameworkPanel'
 import { Agents } from './Agents'
 import { Patterns } from './Patterns'
 import { DockMenu, MiniDock, Versions } from './Dock'
@@ -96,6 +97,13 @@ function Shell() {
     refetchInterval: app.refresh ? app.refresh * 60000 : false,
     enabled: ready,
   })
+  const client = useQueryClient()
+  const refreshed = useStudio((s) => s.refreshed)
+  useEffect(() => {
+    if (!refreshed) return
+    client.setQueryData(['retail', refreshed.source], refreshed)
+    set({ refreshed: undefined })
+  }, [refreshed, client])
   const release = live && project.released
   const offline = typeof location !== 'undefined' && !location.protocol.startsWith('http')
   const valid = check(draft)
@@ -298,9 +306,6 @@ function Shell() {
         {view && (
           <div className="bar">
             <div className="appTitle">
-              <span className="appIcon">
-                <Layers />
-              </span>
               <Pop
                 label="Application menu"
                 trigger={
@@ -313,6 +318,7 @@ function Shell() {
                   </>
                 }
                 choices={[
+                  ['App framework', () => modal('framework'), Layers],
                   ['My applications', () => go('apps'), FolderOpen],
                   ['Application versions', () => modal('versions'), Database],
                   ['Templates & models', () => modal('patterns'), Grid2X2],
@@ -326,6 +332,15 @@ function Shell() {
               </span>
             </div>
             <div className="tools" aria-label="Builder controls">
+              <button
+                className="btn frameworkOpen"
+                onClick={() => modal('framework')}
+                aria-label={tr('App framework')}
+                title={tr('App framework')}
+              >
+                <Layers />
+                <span>{tr('Framework')}</span>
+              </button>
               {runtime && <DockMenu />}
               <Icon name="Studio home" i={HomeIcon} on={() => go('home')} />
               <div className="vline" />
@@ -527,7 +542,33 @@ function Boards({ app, data, runtime }: { app: App; data: Snapshot; runtime: boo
   const [hide, collapse] = useState([false, false])
   const [mobile, drawer] = useState('')
   const selected = useStudio((s) => s.selected)
+  const destination = useStudio((s) => s.destination)
+  const dialog = useStudio((s) => s.modal)
   const grid = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!destination || !runtime || phase < 3 || dialog || destination.appId !== app.id) return
+    const widget = destination.section === 'Widget'
+    drawer(widget ? '' : 'actions')
+    if (!widget) collapse((h) => [false, h[1]])
+    const frame = requestAnimationFrame(() => {
+      const target = widget
+        ? Array.from(grid.current?.querySelectorAll<HTMLElement>('[data-slot]') ?? []).find(
+            (el) => el.dataset.slot === destination.widgetId,
+          )
+        : grid.current?.querySelector<HTMLElement>(
+            destination.section === 'Communications' ? '.communicationHeading' : '.priorityHeading',
+          )
+      target?.scrollIntoView({ block: 'nearest' })
+      if (target) {
+        target.tabIndex = -1
+        target.focus({ preventScroll: true })
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+          target.animate([{ boxShadow: '0 0 0 2px #e3c08c' }, { boxShadow: 'none' }], { duration: 1000 })
+      }
+      set({ destination: undefined })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [destination, runtime, phase, dialog, app.id])
   const drag = useRef({ x: 0, from: [0, 0], side: 0 })
   const [dragging, resize] = useState(false)
   useEffect(() => {
@@ -686,9 +727,11 @@ function Overlays({
         <Management embedded initialNumber={id} />
       </Window>
     )
+  if (mode === 'framework') return <Framework app={app} data={data} runtime={runtime} initial={id} />
   if (mode === 'sources' && !runtime) return <Sources app={app} offline={offline} />
   if (mode === 'section' || mode === 'widget') return <Library app={app} section={mode === 'section'} />
-  if (mode === 'message') return <Communication id={id} app={app} data={data} runtime={runtime} />
+  if (mode === 'message')
+    return <Communication key={id} id={id} app={app} data={data} runtime={runtime || id === 'review'} />
   if (mode === 'priority') return <Review app={app} data={data} binding={id} />
   if (mode === 'history' || mode === 'notifications')
     return <HistoryPanel app={app} notifications={mode === 'notifications'} />
@@ -707,6 +750,10 @@ function Overlays({
           {app.source} · {w.agent} {tr('Agent')}
         </small>
         <p>{metric(data, w.binding).insight}</p>
+        <button className="btn" onClick={() => modal('framework:' + w.id)}>
+          <Layers />
+          {tr('App framework')}
+        </button>
         <button className="btn" onClick={() => modal('priority:' + w.binding)}>
           Review action
         </button>

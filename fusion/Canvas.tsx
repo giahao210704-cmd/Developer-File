@@ -1,3 +1,4 @@
+import { reason } from './framework'
 import { PageFrame } from './PageFrame'
 import { isWorkerRequest, workerNumber } from './worker-intent'
 import { tr, phrase } from './locale'
@@ -156,7 +157,7 @@ function Key({ color, text }: { color: string; text: string }) {
   )
 }
 export function RenderWidget({ w, data: d, app }: { w: Widget; data: Snapshot; app: App }) {
-  const m = metric(d, w.binding)
+  const metricDisplay = metric(d, w.binding)
   const agent = app.agents.find((a) => a.id === w.agent)!
   const role = useStudio((s) => s.role)
   const selected = useStudio((s) => s.selected)
@@ -166,6 +167,19 @@ export function RenderWidget({ w, data: d, app }: { w: Widget; data: Snapshot; a
     (r) => d.source === 'Vietnam retail network' || r[1] === d.source,
   )
   const item = rows[record] || rows[0]
+  if (
+    !app.roles.includes(role) ||
+    !agent?.roles.includes(role) ||
+    !agent.tools.includes(w.table ? 'Read bound table' : 'Read retail snapshot') ||
+    (agent.permissions && !agent.permissions.includes(w.kind))
+  )
+    return <Empty>Access restricted for {tr(agent.name)}. Check Security and Tools.</Empty>
+  const { primary, contributors, recommendation } = reason(app, w, d, role)
+  const m = {
+    ...metricDisplay,
+    ...primary,
+    insight: contributors.length ? [primary.insight, recommendation].join(' · ') : primary.insight,
+  }
   const number = (
     <div className="metric">
       <b>
@@ -182,18 +196,7 @@ export function RenderWidget({ w, data: d, app }: { w: Widget; data: Snapshot; a
       </span>
     </div>
   )
-  const run = () => runWorkflow(false, app, w.actionId)
-  if (agent.permissions && !agent.permissions.includes(w.kind))
-    return (
-      <Empty>
-        {w.kind} disabled in widget permissions for {tr(agent.name)}.
-      </Empty>
-    )
-  if (
-    !agent.roles.includes(role) ||
-    !agent.tools.includes(w.table ? 'Read bound table' : 'Read retail snapshot')
-  )
-    return <Empty>Access restricted for {tr(agent.name)}. Check Security and Tools.</Empty>
+  const run = () => runWorkflow(false, app, w.actionId, w.id)
   if (w.table) return <BoundTable binding={w.table} />
   const text = /short|brief/i.test(w.prompt) ? m.insight.split('.')[0] + '.' : m.insight
   switch (w.kind) {
@@ -626,6 +629,7 @@ function Tile({
                 trigger={<Ellipsis />}
                 choices={[
                   ['Widget settings', open, Settings2],
+                  ['App framework', () => modal('framework:' + w.id), Boxes],
                   ['Move up', () => move(-1), ArrowUp],
                   ['Move down', () => move(1), ArrowDown],
                   [
@@ -1040,7 +1044,9 @@ function Ask({
           {!team && scope !== 'payables-flow' && scope !== 'retail-insights' && (
             <div className="chips">
               {slot && <button onClick={() => modal('details:' + slot.id)}>Open display</button>}
-              <button onClick={() => runWorkflow(false, app, slot?.actionId)}>Run action</button>
+              <button onClick={() => runWorkflow(false, app, slot?.actionId, slot?.id)}>
+                Run action
+              </button>
               {app.comms.length > 0 && (
                 <button onClick={() => modal('message:' + app.comms[0].id)}>
                   {tr('Draft communication')}
@@ -1122,15 +1128,11 @@ export function Canvas({
                 ? 'Read-only · ' +
                   Array.from(new Set(app.widgets.map((w) => w.table!.snapshot.provider))).join(' + ')
                 : tr(app.source) +
-                  ' · VND · ' +
+                  ' · VND' +
                   (data.revision
-                    ? 'Jupyter · ' + data.revision.slice(0, 8) + ' · ' + tr('Includes estimates')
-                    : tr('Sample data')) +
-                  (data.storage === 'adb'
-                    ? ' · Autonomous Database'
-                    : data.storage === 'sqlite'
-                      ? ' · SQLite DEV'
-                      : '')}
+                    ? ' · Jupyter · ' + data.revision.slice(0, 8) + ' · ' + tr('Includes estimates')
+                    : '') +
+                  (data.storage === 'adb' ? ' · Autonomous Database' : '')}
             </div>
             <h1>{tr(app.name)}</h1>
             {app.subtitle && <p>{app.subtitle}</p>}

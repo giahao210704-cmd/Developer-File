@@ -607,10 +607,7 @@ function DesignerCanvas({ app }: { app: App }) {
               <div ref={end} />
             </div>
             <div className="chatBottom">
-              <small>
-                {tr('Sample data')} ·{' '}
-                {storage === 'adb' ? 'ADB' : storage === 'sqlite' ? 'SQLite' : 'DEV'}
-              </small>
+              {storage === 'adb' && <small>Autonomous Database</small>}
               <form
                 onSubmit={(e) => {
                   e.preventDefault()

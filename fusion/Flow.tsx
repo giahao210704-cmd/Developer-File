@@ -13,10 +13,21 @@ import {
   type NodeProps,
 } from '@xyflow/react'
 import { Play, Plus, History, Copy, Trash2, Unplug, ArrowLeft } from 'lucide-react'
-import { type App, type Step, steps, roles, agentNames, uid, makeNode, ordered } from './schema'
+import {
+  type App,
+  type Step,
+  steps,
+  destinations,
+  roles,
+  agentNames,
+  uid,
+  makeNode,
+  ordered,
+} from './schema'
 import { go, modal, edit, useStudio, runWorkflow, notify, set } from './store'
 import { Field, Icon, Select, Toggle, Window } from './ui'
 import { evaluateInput, readRetail } from './retail'
+import { governedAction, reason } from './framework'
 import { glyph } from './NodeGlyph'
 const actionSize = { width: 198, height: 60 }
 type CardNode = Node<Step & { active: boolean; done: boolean }, 'card'>
@@ -100,6 +111,25 @@ function Graph({ app }: { app: App }) {
       const data = await readRetail(app.source)
       if (n.type === 'Agent' || n.type === 'LLM') {
         notify(evaluateInput(app, n, data, role).insight)
+        return
+      }
+      if (n.type === 'Preserve') {
+        if (!app.widgets.length) throw Error('Select an agent slot.')
+        notify(reason(app, app.widgets[0], data, role).primary.insight)
+        return
+      }
+      if (n.type === 'Navigate') {
+        notify(tr('Navigate') + ' · ' + tr(n.destination ?? 'Widget'))
+        return
+      }
+      if (n.type === 'Refresh') {
+        set({ refreshed: data })
+        notify(tr('Snapshot refreshed'))
+        return
+      }
+      if (n.type === 'Command') {
+        ordered(app)
+        notify(tr('Approval') + ' · ' + tr(n.command))
         return
       }
       if (n.type === 'Condition') {
@@ -291,24 +321,36 @@ function Graph({ app }: { app: App }) {
                     change={(role) => patch(n.id, { role })}
                   />
                 )}
-                {n.type === 'API action' && (
+                {n.type === 'Navigate' && (
+                  <Select
+                    title="Destination"
+                    options={destinations}
+                    value={n.destination ?? 'Widget'}
+                    change={(destination) =>
+                      patch(n.id, { destination, title: tr('Navigate') + ' · ' + tr(destination) })
+                    }
+                  />
+                )}
+                {(n.type === 'API action' || n.type === 'Command') && (
                   <>
                     <Select
                       title="Command"
                       value={n.command}
                       options={['Draft transfer', 'Request staffing', 'Prepare brief']}
-                      change={(command) => patch(n.id, { command })}
+                      change={(command) => patch(n.id, { command, title: command })}
                     />
-                    <label>
-                      {tr('Retries')}
-                      <input
-                        type="number"
-                        min="0"
-                        max="3"
-                        value={n.retry}
-                        onChange={(e) => patch(n.id, { retry: Number(e.target.value) })}
-                      />
-                    </label>
+                    {n.type === 'API action' && (
+                      <label>
+                        {tr('Retries')}
+                        <input
+                          type="number"
+                          min="0"
+                          max="3"
+                          value={n.retry}
+                          onChange={(e) => patch(n.id, { retry: Number(e.target.value) })}
+                        />
+                      </label>
+                    )}
                   </>
                 )}
                 <button className="btn" onClick={() => test(n)}>
@@ -343,6 +385,16 @@ function Graph({ app }: { app: App }) {
             ) : (
               <>
                 <h3>{tr('Workflow steps')}</h3>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    const { nodes, edges } = governedAction('Review', role)
+                    edit({ nodes, edges })
+                  }}
+                >
+                  <Plus />
+                  {tr('Use governed workflow')}
+                </button>
                 {app.nodes.map((n) => (
                   <button key={n.id} className="record" onClick={() => set({ selected: n.id })}>
                     {tr(n.title)}

@@ -267,9 +267,7 @@ export function Navigation({
         aria-expanded={profile}
       >
         <b>LT</b>
-        <span>
-          Linh Trần<small>{tr('DEV workspace')}</small>
-        </span>
+        <span>Linh Trần</span>
         <ChevronDown />
       </button>
     </aside>

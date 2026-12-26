@@ -1,3 +1,4 @@
+import { deliveryFile, outreachFor } from './framework'
 import { PageFrame } from './PageFrame'
 import { glyph } from './NodeGlyph'
 import { documentText } from './Layers'
@@ -33,6 +34,9 @@ import {
 import { motion } from 'motion/react'
 import {
   channels,
+  displayType,
+  displays,
+  saveFile,
   type Channel,
   type Message,
   type App,
@@ -53,14 +57,6 @@ import { BindingEditor } from './Sources'
 import { describeTable } from './source'
 import { setWidget, agentMime, bindAgent } from './Canvas'
 import { exportDocument } from '../src/studio/runtime'
-
-function displayType(kind: Widget['kind']) {
-  if (kind.endsWith(' Chart') || kind === 'Heatmap') return 'Chart'
-  if (kind.endsWith(' Card')) return 'Card'
-  if (kind === 'Record Detail') return 'Record'
-  if (kind === 'Data Table' || kind === 'Record List') return 'Multi Record'
-  return kind
-}
 
 export function Inspector({ app }: { app: App }) {
   const selected = useStudio((s) => s.selected)
@@ -131,7 +127,7 @@ export function Inspector({ app }: { app: App }) {
                   <Select
                     title="Display type"
                     value={displayType(widget.kind)}
-                    options={[...new Set(allowed.map(displayType))]}
+                    options={displays.filter((f) => allowed.some((kind) => displayType(kind) === f))}
                     change={(v) => update({ kind: allowed.find((k) => displayType(k) === v)! })}
                   />
                   <Select
@@ -399,7 +395,7 @@ export function Middle({
       <PanelContents runtime={runtime}>
         {runtime && (
           <>
-            <div className="panelTitle">
+            <div className="panelTitle priorityHeading">
               <Zap />
               <h3>{tr('Priority Actions')}</h3>
               <span className="counter">{tasks.filter((t) => !done(t.binding)).length}</span>
@@ -443,7 +439,7 @@ export function Middle({
         )}
         {outreach && (
           <>
-            <div className="panelTitle">
+            <div className="panelTitle communicationHeading">
               <Send />
               <h3>{tr('Communications')}</h3>
               {!runtime && <Icon name="New communication" i={Plus} on={() => modal('message:new')} />}
@@ -575,37 +571,40 @@ export function Communication({
   id: string
   runtime: boolean
 }) {
+  const review = useStudio((s) => (id === 'review' ? s.review : undefined))
   const reply = useStudio((s) => (id === 'answer' ? s.replyDraft : undefined))
   const original = app.comms.find((c) => c.id === id)
   const suggested = priorities(app, data).find((t) => id === 'suggest-' + t.binding)
   const channel = channels.find((k) => id === 'new-' + k) ?? 'Email'
   const [c, draft] = useState<Message>(
-    (reply
-      ? {
-          ...newMessage('Email', 'Ask Oracle · Follow-up', ''),
-          instructions: 'Share this response with the designated reviewer.',
-          content: reply,
-        }
-      : original) ||
-      (suggested
+    review?.message ??
+      ((reply
         ? {
-            ...newMessage('Email', suggested.title + ' · follow-up'),
-            instructions: 'Send a brief summary of the exception and request a review.',
-            content: suggested.detail + ' Please review and confirm next steps.',
+            ...newMessage('Email', 'Ask Oracle · Follow-up', ''),
+            instructions: 'Share this response with the designated reviewer.',
+            content: reply,
           }
-        : newMessage(channel as Channel, tr('New communication'))),
+        : original) ||
+        (suggested
+          ? {
+              ...newMessage('Email', suggested.title + ' · follow-up'),
+              instructions: 'Send a brief summary of the exception and request a review.',
+              content: suggested.detail + ' Please review and confirm next steps.',
+            }
+          : newMessage(channel as Channel, tr('New communication')))),
   )
   const [body, write] = useState(c.content)
   const [error, fail] = useState(''),
     [busy, wait] = useState(false)
   const update = (p: Partial<Message>) => {
     draft({ ...c, ...p })
-    write('')
+    if (!review) write('')
     fail('')
   }
   const templates = app.documents?.filter((doc) => doc.published && doc.type === c.channel) ?? []
   const template = templates.find((d) => d.id === c.template)
   const generate = () => {
+    if (review) return review.message.content
     if (template) {
       const text = documentText(template, app, data, c.applicable)
       return [
@@ -701,18 +700,25 @@ export function Communication({
     <Window title={runtime ? c.title : 'Communication'} wide>
       {!runtime && <div className="commInspector" />}
       <small>
-        {suggested || reply
+        {review?.generated || suggested || reply
           ? tr('Agent-generated suggestion · Review before delivery')
           : tr('App-defined communication')}
       </small>
       <div className="grid2">
         <Field title="Name" value={c.title} change={(title) => update({ title })} />
-        <Select
-          title="Channel"
-          value={c.channel}
-          options={channels}
-          change={(channel) => update({ channel, template: undefined })}
-        />
+        {review ? (
+          <label className="field">
+            {tr('Channel')}
+            <input readOnly value={c.channel} />
+          </label>
+        ) : (
+          <Select
+            title="Channel"
+            value={c.channel}
+            options={channels}
+            change={(channel) => update({ channel, template: undefined })}
+          />
+        )}
       </div>
       {!runtime && (
         <>
@@ -755,20 +761,24 @@ export function Communication({
         value={c.recipients.join(',')}
         change={(s) => update({ recipients: s.split(',') })}
       />
-      <Field
-        title="Generation instructions"
-        value={c.instructions}
-        rows={2}
-        change={(instructions) => update({ instructions })}
-      />
-      <button
-        className="btn"
-        onClick={() => {
-          if (valid()) write(generate())
-        }}
-      >
-        {tr('Generate draft · simulated')}
-      </button>
+      {!review && (
+        <>
+          <Field
+            title="Generation instructions"
+            value={c.instructions}
+            rows={2}
+            change={(instructions) => update({ instructions })}
+          />
+          <button
+            className="btn"
+            onClick={() => {
+              if (valid()) write(generate())
+            }}
+          >
+            {tr('Generate draft · simulated')}
+          </button>
+        </>
+      )}
       {body &&
         (template?.sections.some((s) => !s.editable) ? (
           <pre>{body}</pre>
@@ -786,10 +796,31 @@ export function Communication({
             name="Delete communication"
             i={Trash2}
             on={() => {
-              edit({ comms: app.comms.filter((m) => m.id !== id) })
+              edit({
+                comms: app.comms.filter((m) => m.id !== id),
+                widgets: app.widgets.map((w) =>
+                  w.outreach?.mode === 'App-defined' && w.outreach.messageId === id
+                    ? { ...w, outreach: undefined }
+                    : w,
+                ),
+              })
               modal()
             }}
           />
+        )}
+        {body && (c.channel === 'Email' || c.channel === 'Text') && (
+          <button
+            className="btn"
+            onClick={() => {
+              if (!valid()) return
+              const file = deliveryFile(c, body)
+              saveFile(file.name, file.payload, file.mime)
+              audit(c.channel + ' · ' + tr('Export'), c.title)
+            }}
+          >
+            <Download />
+            {tr('Export')} {c.channel === 'Email' ? '.eml' : '.txt'}
+          </button>
         )}
         {body && (
           <button disabled={busy} className="btn" onClick={deliver}>
@@ -943,6 +974,17 @@ export function RunPanel() {
       </div>
       {run.status === 'Approval' && run.appId === active && (
         <>
+          {run.pending && (
+            <div className="frameworkNext">
+              <strong>
+                {tr(run.pending.title)} · {tr(run.pending.channel)}
+              </strong>
+              <p>
+                {tr('Recipients')} · {run.pending.recipients.join(', ')}
+              </p>
+              <p>{run.preserved?.recommendation}</p>
+            </div>
+          )}
           <Select
             title="Reviewer role · simulation"
             options={roles}
@@ -958,7 +1000,7 @@ export function RunPanel() {
               disabled={role !== current.role}
               onClick={() => decide(true)}
             >
-              Approve & continue
+              {tr('Approve & continue')}
             </button>
           </div>
         </>
@@ -968,7 +1010,26 @@ export function RunPanel() {
           {tr('Open')} {run.app.name} to finish this review.
         </p>
       )}
-      <small>Local simulation · No external actions are authorized.</small>
+      {run.status === 'Completed' && run.appId === active && run.draft && (
+        <button
+          className="btn primary"
+          onClick={() => {
+            const slot = run.app.widgets.find((w) => w.id === run.widgetId)
+            if (slot && run.draft)
+              set({
+                review: {
+                  message: run.draft,
+                  generated: outreachFor(run.app, slot)?.mode === 'Agent-generated',
+                },
+                modal: 'message:review',
+              })
+          }}
+        >
+          <FileText />
+          {tr('Review draft')}
+        </button>
+      )}
+      <small>{tr('Local simulation · No external actions are authorized.')}</small>
     </Window>
   )
 }

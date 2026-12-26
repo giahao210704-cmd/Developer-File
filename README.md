@@ -46,6 +46,21 @@ Trong **Benefit Policy Advisor**, thử “Tôi được nghỉ phép bao nhiêu
 
 Đường dẫn **Define Tools → Define Topics → Add Credentials → Build Agents → Create Team → Test and Deploy** cho phép thay đổi cấu hình. Kéo worker vào **Create Team** hoặc bấm tên agent. Khi bật Integrate, từng worker bổ sung có phạm vi riêng trong Ask Oracle sau khi phát hành. Navigate mở thẻ thích hợp. Communicate hỗ trợ soạn nháp từ câu trả lời. Việc mô phỏng sử dụng quy tắc có sẵn, chưa tự chạy mọi chỉ thị tự do trong prompt.
 
+## Từ nhận định đến hành động trong một ứng dụng
+
+Vào **Applications → Retail Executive Workspace → Framework** hoặc mở **App framework** từ menu một widget. Chọn **Inventory Intelligence** để thử với dữ liệu có sẵn. Bốn thẻ cùng sử dụng một vị trí Agent. Thay đổi trong Builder tự lưu trên thiết bị. Preview và Workspace chỉ cho xem cấu hình và chạy thử.
+
+| Lớp | Cách kiểm tra |
+| --- | --- |
+| Intelligence | Chọn **Workflow** để xem nhận định của Agent đã gắn. **Supervisor Team** tổng hợp thêm các Agent có quyền đọc trong ứng dụng, mỗi Agent một lần. Mở **Structured output** để đối chiếu nguồn, chỉ số, rủi ro và đề xuất. Bản DEV áp dụng quy tắc cục bộ. |
+| Visualization | Chọn một trong chín nhóm hiển thị, sau đó chọn kiểu cụ thể và xem trước. Widget gắn bảng dữ liệu giữ kiểu bảng. |
+| Outreach | **App-defined** dùng nội dung đã cấu hình và mẫu tài liệu đã phát hành nếu có. **Agent-generated** tạo nội dung từ nhận định và đề xuất. Chọn **Review draft** để xem, sửa và tải tệp EML, TXT, PPTX hoặc PDF. Tên vai trò như COO cần được thay bằng địa chỉ thực trong trường người nhận nếu muốn có địa chỉ trên tệp EML. |
+| Execution | Chọn người duyệt, chọn **Create governed action → Run action**. Có thể chọn lại cùng hành động từ **Action workflow** ở thẻ khác. Mỗi lần chạy lấy ngữ cảnh của vị trí đang gọi. |
+
+**Preserve** lưu nhận định và phiên bản dữ liệu. **Navigate** chuyển đến widget, danh sách ưu tiên hoặc liên lạc trong ứng dụng. **Approval** yêu cầu vai trò mô phỏng đã chọn. **Command** chỉ tạo bản nháp sau khi được duyệt. **Refresh** đọc lại nguồn và cập nhật Workspace. Khi người duyệt từ chối, cấu hình thay đổi hoặc phiên bản Jupyter đã đổi, quy trình dừng trước khi chạy lệnh. Mỗi lệnh cần phê duyệt riêng.
+
+Tệp JSON xuất ra có mục `framework.slots` cho từng vị trí. API lưu phiên bản kiểm tra chuỗi bước, liên kết hành động và kênh liên lạc. Bản DEV không gửi thư, tin nhắn hay ghi vào Fusion. Để thực thi bên ngoài cần có xác thực và kiểm tra quyền tại máy chủ.
+
 ## Sáu thành phần của ứng dụng
 
 | Thành phần | Cách dùng |

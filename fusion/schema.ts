@@ -37,6 +37,51 @@ export const kinds = [
   'Artifacts Review',
   'Multicard',
 ] as const
+export const displays = [
+  'Chart',
+  'Card',
+  'Message List',
+  'Change List',
+  'Record',
+  'Multi Record',
+  'Sankey',
+  'Artifacts Review',
+  'Multicard',
+] as const
+export type Display = (typeof displays)[number]
+export function displayType(kind: (typeof kinds)[number]): Display {
+  switch (kind) {
+    case 'KPI Card':
+    case 'Insight Card':
+    case 'Summary Card':
+    case 'Alert Card':
+    case 'Progress Tracker':
+    case 'Approval Card':
+    case 'Action Panel':
+    case 'Recommendation Card':
+      return 'Card'
+    case 'Line Chart':
+    case 'Area Chart':
+    case 'Donut Chart':
+    case 'Bar Chart':
+    case 'Heatmap':
+    case 'Forecast Chart':
+    case 'Workflow Flow':
+      return 'Chart'
+    case 'Record Detail':
+      return 'Record'
+    case 'Priority List':
+    case 'Record List':
+    case 'Data Table':
+      return 'Multi Record'
+    case 'Timeline':
+      return 'Change List'
+    default:
+      return kind
+  }
+}
+export const outreachFormats = ['Email', 'Text', 'PowerPoint', 'PDF'] as const
+export const destinations = ['Widget', 'Priority Actions', 'Communications'] as const
 export const channels = [
   'Email',
   'SMS',
@@ -51,7 +96,8 @@ export const channels = [
   'Agent-to-Agent',
 ] as const
 const baseSteps = ['Trigger', 'Agent', 'Condition', 'Approval', 'API action'] as const
-export const steps = [...baseSteps, 'LLM'] as const
+export const actionSteps = ['Preserve', 'Navigate', 'Command', 'Refresh'] as const
+export const steps = [...baseSteps, 'LLM', ...actionSteps] as const
 export const roles = ['CEO', 'COO', 'CFO', 'Store Manager'] as const
 export const models = ['GPT-OSS-120B', 'Gemini', 'OCI Generative AI'] as const
 export const sources = ['Vietnam retail network', 'Hồ Chí Minh City', 'Hà Nội', 'Đà Nẵng'] as const
@@ -124,6 +170,13 @@ export const widgetSchema = z.object({
   kind: z.enum(kinds),
   table: bindingSchema.optional(),
   actionId: text.optional(),
+  orchestration: z.enum(['Workflow', 'Supervisor Team']).optional(),
+  outreach: z
+    .discriminatedUnion('mode', [
+      z.object({ mode: z.literal('Agent-generated'), channel: z.enum(outreachFormats) }),
+      z.object({ mode: z.literal('App-defined'), messageId: text }),
+    ])
+    .optional(),
   title: text,
   agent: choice,
   binding: z.enum(bindings),
@@ -150,6 +203,7 @@ export const nodeSchema = z.object({
   y: z.number(),
   agent: choice,
   inputWidget: text.optional(),
+  destination: z.enum(destinations).optional(),
   threshold: z.number().min(0),
   command: z.enum(['Draft transfer', 'Request staffing', 'Prepare brief']),
   retry: z.number().min(0).max(3).int(),
@@ -316,6 +370,10 @@ export function makeNode(type: Step['type'], index: number): Step {
     x: 50 + index * 232,
     y: 170,
     title: {
+      Preserve: 'Preserve insight',
+      Navigate: 'Navigate to widget',
+      Command: 'Prepare brief',
+      Refresh: 'Refresh data',
       Trigger: 'Inventory alert',
       Agent: 'Check inventory',
       LLM: 'Summarize insights',
@@ -325,7 +383,7 @@ export function makeNode(type: Step['type'], index: number): Step {
     }[type],
     agent: 'Inventory',
     threshold: 10,
-    command: 'Draft transfer',
+    command: type === 'Command' ? 'Prepare brief' : 'Draft transfer',
     retry: 1,
     trigger: 'Manual',
     role: 'COO',
@@ -426,12 +484,27 @@ export function ordered(app: App) {
   const list: Step[] = []
   let cursor: Step | undefined = start[0]
   let cleared = false
+  let preserved = false
+  if (
+    new Set(app.nodes.map((n) => n.id)).size !== app.nodes.length ||
+    app.edges.length !== app.nodes.length - 1 ||
+    app.edges.some((e) => e.target === start[0].id)
+  )
+    throw Error('Connect every node to the trigger.')
   while (cursor) {
     const node: Step = cursor
     if (list.some((n) => n.id === node.id)) throw new Error('Remove the loop in the workflow.')
+    if (node.type === 'Preserve') {
+      preserved = true
+      cleared = false
+    }
+    if ((node.type === 'Navigate' || node.type === 'Command') && !preserved)
+      throw Error('Preserve the insight before navigating or issuing a command.')
     if (node.type === 'Approval') cleared = true
+    if (node.type === 'Command' && !cleared) throw Error('Place a human approval before each command.')
     if (node.type === 'API action' && !cleared)
       throw new Error('Place an approval before every API action.')
+    if (node.type === 'Command' || node.type === 'API action') cleared = false
     list.push(node)
     const next = app.edges.filter((e) => e.source === node.id)
     if (next.length > 1)
@@ -467,6 +540,17 @@ export function check(app: App) {
     const agent = app.agents.find((a) => a.id === w.agent)
     if (agent?.permissions && !agent.permissions.includes(w.kind))
       issues.push(w.title + ' · ' + w.kind + ' is disabled in widget permissions.')
+    const route = w.outreach
+    if (
+      route?.mode === 'App-defined' &&
+      !app.comms.some(
+        (m) =>
+          m.id === route.messageId &&
+          outreachFormats.some((f) => f === m.channel) &&
+          (!m.applicable?.length || m.applicable.includes(w.agent)),
+      )
+    )
+      issues.push(w.title + ' · Choose an applicable communication.')
     if (w.actionId && !app.actions?.some((a) => a.id === w.actionId))
       issues.push(w.title + ' · Choose an existing action.')
   }
@@ -487,7 +571,7 @@ export function check(app: App) {
       issues.push(action.name + ' · ' + String(e))
     }
   }
-  for (const node of app.nodes) {
+  for (const node of [...app.nodes, ...(app.actions ?? []).flatMap((a) => a.nodes)]) {
     if (
       (node.type === 'Agent' || node.type === 'LLM') &&
       node.inputWidget &&
@@ -515,8 +599,8 @@ export function check(app: App) {
   }
   return issues
 }
-export function saveFile(name: string, data: string) {
-  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
+export function saveFile(name: string, data: string, mime = 'application/json') {
+  const url = URL.createObjectURL(new Blob([data], { type: mime }))
   const el = document.createElement('a')
   el.href = url
   el.download = name
