@@ -25,7 +25,7 @@ import {
   Store,
   History,
   ChevronDown,
-  Menu,
+  ServerCog,
   X,
 } from 'lucide-react'
 import { activate, go, modal, useStudio } from './store'
@@ -87,15 +87,24 @@ export function Navigation({
   children: ReactNode
   screen: Screen
 }) {
-  const [fold, toggle] = useState(false),
+  const [toggledScreen, toggle] = useState<Screen>(),
     [mobile, drawer] = useState(false)
+  const fold = toggledScreen === screen
   const [recent, remember] = useState<Recent[]>(readRecents)
   const { app, projects, modal: dialog } = useStudio()
   const [profile, open] = useState(false)
   const home = screen === 'home'
   const directory =
     modules.some(([id]) => id === screen) || ['models', 'systems', 'management'].includes(screen)
-  const compact = directory ? fold : !fold
+  const immersive = ['home', 'builder', 'generate', 'preview', 'workspace'].includes(screen)
+  const compact = immersive || !directory ? !fold : fold
+  const entry =
+    [...layers, ...modules].find(([id]) => id === screen) ??
+    modules.find(([id]) => id === parents[screen])
+  const Emblem = entry?.[2] ?? ServerCog
+  const title = ['builder', 'preview', 'workspace'].includes(screen)
+    ? app.name
+    : (entry?.[1] ?? 'AI Agent Studio')
   const active =
     dialog === 'sources'
       ? 'connectors'
@@ -133,21 +142,11 @@ export function Navigation({
   useEffect(() => {
     drawer(false)
     open(false)
-    toggle(false)
+    toggle(undefined)
   }, [screen])
   const nav = (
-    <aside aria-label={tr('Global navigation')} className="redNav">
+    <aside id="global-nav" aria-label={tr('Global navigation')} className="redNav">
       <div className="railHead">
-        <button
-          title={tr(compact ? 'Expand sidebar' : 'Collapse sidebar')}
-          aria-label={tr(compact ? 'Expand sidebar' : 'Collapse sidebar')}
-          onClick={() => {
-            if (mobile) drawer(false)
-            else toggle(!fold)
-          }}
-        >
-          {mobile ? <X /> : compact ? <ChevronsRight /> : <ChevronsLeft />}
-        </button>
         <button className="railLogo" aria-label="Oracle home" onClick={() => go('home')}>
           <OracleWord />
         </button>
@@ -162,6 +161,7 @@ export function Navigation({
             aria-current={active === id ? 'page' : undefined}
             onClick={() => {
               drawer(false)
+              toggle(undefined)
               go(id)
             }}
           >
@@ -190,6 +190,7 @@ export function Navigation({
               aria-current={screen === id ? 'page' : undefined}
               onClick={() => {
                 drawer(false)
+                toggle(undefined)
                 go(id)
               }}
             >
@@ -274,6 +275,7 @@ export function Navigation({
   )
   return (
     <div
+      data-immersive={immersive}
       className={
         'redFrame ' +
         (compact ? 'miniRail ' : '') +
@@ -281,15 +283,38 @@ export function Navigation({
         (home ? 'startFrame' : '')
       }
     >
-      <button className="mobileRail" aria-label={tr('Open navigation')} onClick={() => drawer(true)}>
-        <Menu />
+      <button
+        className="edgeTab desktopPull"
+        aria-controls="global-nav"
+        aria-expanded={!compact}
+        aria-label={tr(compact ? 'Expand sidebar' : 'Collapse sidebar')}
+        onClick={() => toggle(fold ? undefined : screen)}
+      >
+        <span className="appEmblem">
+          <Emblem />
+        </span>
+        <span className="edgeName">{tr(title)}</span>
+        {compact ? <ChevronsRight /> : <ChevronsLeft />}
+      </button>
+      <button
+        className="edgeTab phonePull"
+        aria-controls="global-nav"
+        aria-expanded={mobile}
+        aria-label={tr(mobile ? 'Close navigation' : 'Open navigation')}
+        onClick={() => drawer(!mobile)}
+      >
+        <span className="appEmblem">{mobile ? <X /> : <Emblem />}</span>
+      </button>
+      <button
+        className="opsLaunch"
+        aria-label={tr('Operations console')}
+        title={tr('Operations console')}
+        onClick={() => modal('operations')}
+      >
+        <Logo />
       </button>
       {mobile && (
-        <button
-          className="railScrim"
-          aria-label={tr('Close navigation')}
-          onClick={() => drawer(false)}
-        />
+        <button className="railScrim" aria-label={tr('Dismiss')} onClick={() => drawer(false)} />
       )}
       {nav}
       <div className="redContent">{children}</div>

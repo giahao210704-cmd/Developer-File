@@ -941,6 +941,10 @@ function Ask({
             value={scope}
             disabled={loading}
             onChange={(e) => {
+              if (e.target.value === 'models') {
+                modal('operations:agent')
+                return
+              }
               if (e.target.value === 'team-management') {
                 modal('team-management')
                 return
@@ -992,6 +996,7 @@ function Ask({
                   <option key={r[0]}>{r[0]}</option>
                 ))}
             </optgroup>
+            <option value="models">OpenAI · GLM</option>
             <option value="team-management">HCM · {tr('Team Management Agent')}</option>
             {data.storage && <option value="retail-insights">{tr('Retail intelligence')}</option>}
           </select>

@@ -1,9 +1,9 @@
 name: Agentic Apps CI and retail sync
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main, master, 'feat/**', 'feature/**']
   pull_request:
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
     inputs:
       apply:
@@ -25,14 +25,14 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
       RUN_TESTS: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: pip
@@ -42,15 +42,32 @@ jobs:
           export CHROMIUM="$(command -v google-chrome)"
           test -x "$CHROMIUM"
           bash deploy/runbook.sh build
-      - name: Build a clean container and check the embedded store
+      - name: Check formatting and gateway coverage
         run: |
-          docker build -f deploy/Containerfile --tag studio:ci .
-          docker run --network none --rm studio:ci python -c "from control.storage import RunStore; assert RunStore().check()['readable']"
+          npm run check:ops
+          npm run test:gateway
+          cat coverage/gateway.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.2
+      - name: Validate OCI and Kubernetes definitions with no cloud credentials
+        run: |
+          terraform -chdir=fusion-agent-mvp/infra fmt -check
+          terraform -chdir=fusion-agent-mvp/infra init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=fusion-agent-mvp/infra validate
+      - name: Create temporary stack, migrate, test both releases and clean up
+        run: bash fusion-agent-mvp/ops/ephemeral.sh
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
         with:
           name: studio-runtime
-          path: fusion-studio.tar.gz
+          path: |
+            fusion-studio.tar.gz
+            coverage/gateway.json
+            fusion-agent-mvp/gateway/
+            fusion-agent-mvp/cli/
+            fusion-agent-mvp/ops/
+            fusion-agent-mvp/compose.yaml
+            fusion-agent-mvp/observability/
           if-no-files-found: error
           retention-days: 7
 
@@ -71,7 +88,7 @@ jobs:
       group: studio-retail-vcn
       labels: retail-sync
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
           sparse-checkout: |

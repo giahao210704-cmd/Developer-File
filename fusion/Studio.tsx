@@ -58,6 +58,7 @@ import { Framework } from './FrameworkPanel'
 import { Agents } from './Agents'
 import { Patterns } from './Patterns'
 import { DockMenu, MiniDock, Versions } from './Dock'
+import { Operations } from './Operations'
 import { Navigation } from './Navigation'
 import { Home } from './Home'
 import { Designer } from './Designer'
@@ -727,6 +728,8 @@ function Overlays({
         <Management embedded initialNumber={id} />
       </Window>
     )
+  if (mode === 'operations')
+    return <Operations app={app} data={data} scope={id === 'agent' ? 'agent' : 'operations'} />
   if (mode === 'framework') return <Framework app={app} data={data} runtime={runtime} initial={id} />
   if (mode === 'sources' && !runtime) return <Sources app={app} offline={offline} />
   if (mode === 'section' || mode === 'widget') return <Library app={app} section={mode === 'section'} />

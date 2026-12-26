@@ -6,6 +6,8 @@ Xem [Đồng bộ Jupyter, Autonomous Database và Retail intelligence](docs/Jup
 
 Xem [Workspace, thư viện mẫu và lưu phiên bản lên cơ sở dữ liệu](docs/Application-Workspace.md) để dùng thử giao diện, kiểm tra phân quyền và nâng cấp schema.
 
+Xem [Gateway Node.js, OpenAI, GLM và DevOps](fusion-agent-mvp/README.md) để chạy stack mới, kiểm tra mô hình, Prometheus và triển khai canary.
+
 ## Team Management và ngôn ngữ
 
 Mở **Team Management Agent** tại `/management/` hoặc chọn **Oracle Fusion Business Systems → HCM**. Với Linh Trần ở DEV, mã 1001 được phép xem, mã 2001 bị từ chối. Đổi sang Hà Lê để kiểm tra phạm vi ngược lại. Chọn US, Japan, UAE hoặc VN từ menu ngôn ngữ. Xem [kiến trúc, ma trận quyền và hợp đồng SSO](docs/Identity-Propagation.md) trước khi kết nối Fusion. Bản DEV dùng dữ liệu tổng hợp.

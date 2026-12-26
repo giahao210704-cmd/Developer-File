@@ -1,0 +1,23 @@
+groups:
+  - name: studio
+    rules:
+      - record: studio:throughput
+        expr: sum(rate(studio_http_requests_total[2m]))
+      - record: studio:p95_seconds
+        expr: histogram_quantile(0.95, sum by (le) (rate(studio_http_duration_seconds_bucket[2m])))
+      - alert: GatewayDown
+        expr: up{job="fusion-gateway"} == 0
+        for: 30s
+        labels: {severity: critical}
+      - alert: HighErrorRate
+        expr: sum(rate(studio_http_errors_total[5m])) / clamp_min(sum(rate(studio_http_requests_total[5m])),0.001) > 0.02
+        for: 2m
+        labels: {severity: critical}
+      - alert: ModelErrors
+        expr: sum by (provider) (increase(studio_model_requests_total{result="error"}[5m])) >= 3
+        for: 30s
+        labels: {severity: warning}
+      - alert: SlowGateway
+        expr: studio:p95_seconds > 3
+        for: 2m
+        labels: {severity: warning}

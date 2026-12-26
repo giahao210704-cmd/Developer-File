@@ -45,6 +45,15 @@ class RedwoodUI(unittest.TestCase):
         self.assertFalse(self.errors)
 
     def click(self, text):
+        p = self.p
+        if (
+            not p.get_by_role("button", name=text, exact=True).count()
+            and p.locator(
+                ".redFrame[data-immersive=true].miniRail:not(.openRail)"
+            ).count()
+            and p.locator(".redNav").is_hidden()
+        ):
+            p.locator(".edgeTab:visible").first.click()
         self.p.get_by_role("button", name=text, exact=True).first.click()
 
     def test_module_layers_and_navigation(self):
@@ -54,7 +63,8 @@ class RedwoodUI(unittest.TestCase):
         expect(p.locator(".moduleDirectory button")).to_have_count(11)
         p.get_by_label("Search modules").fill("credentials")
         expect(p.locator(".moduleDirectory button")).to_have_count(1)
-        self.click("AI Agent Studio")
+        p.get_by_label("Search modules").fill("")
+        p.locator(".moduleDirectory button").filter(has_text="AI Agent Studio").click()
         expect(p.locator(".composer")).to_be_visible()
         names = [
             "AI Agent Studio",
@@ -69,6 +79,7 @@ class RedwoodUI(unittest.TestCase):
             "Monitoring and Evaluation",
             "Marketplace",
         ]
+        self.click("Expand sidebar")
         expect(p.locator(".railItem span")).to_have_text(names)
         for title in names[1:]:
             p.locator(".railItem").get_by_text(title, exact=True).click()
@@ -149,9 +160,10 @@ class RedwoodUI(unittest.TestCase):
         p = self.p
         p.goto(self.url)
         expect(p.locator(".railItem")).to_have_count(11)
+        expect(p.locator(".redNav")).to_be_hidden()
+        self.click("Expand sidebar")
         self.click("Collapse sidebar")
         expect(p.locator(".redFrame")).to_have_class("redFrame miniRail startFrame")
-        self.click("Expand sidebar")
         self.click("Inventory balance analyst")
         with p.expect_response("**/api/fusion/generate") as generation:
             self.click("Submit prompt")
@@ -842,3 +854,54 @@ class RedwoodUI(unittest.TestCase):
         expect(workflow).to_have_value(action)
         expect(p.locator(".frameworkFooter button")).to_be_disabled()
         expect(p.locator(".frameworkPreview")).to_contain_text("no access")
+
+    def test_pulltab_and_provider_console(self):
+        p = self.p
+        p.goto(self.url + "applications/")
+        expect(p.locator(".frameworkOpen")).to_be_visible()
+        expect(p.locator(".redNav")).to_be_hidden()
+        self.click("Expand sidebar")
+        nav = p.locator(".redNav")
+        expect(nav).to_be_visible()
+        self.assertTrue(
+            p.locator(".desktopPull").evaluate(
+                "e=>e.parentElement.querySelector('.redNav').getBoundingClientRect().right<=e.getBoundingClientRect().left+1"
+            )
+        )
+        self.click("Collapse sidebar")
+        model = {"enabled": True, "model": "test", "ok": 0, "error": 0}
+        p.route(
+            "**/api/devops/status",
+            lambda r: r.fulfill(
+                json={
+                    "requests": 41,
+                    "errors": 1,
+                    "meanMs": 24,
+                    "share": False,
+                    "providers": {"openai": model, "glm": model},
+                }
+            ),
+        )
+        p.route(
+            "**/api/devops/ask",
+            lambda r: r.fulfill(
+                json={"model": "glm-test", "text": "Checked, no action taken"}
+            ),
+        )
+        self.click("Operations console")
+        expect(p.locator(".opsMetric")).to_have_count(3)
+        self.click("Check gateway health")
+        self.click("Ask")
+        expect(p.locator(".opsReport")).to_contain_text("41")
+        self.click("GLM")
+        p.locator(".opsConsole input").fill("session-test-only")
+        p.locator(".opsCompose textarea").fill("Check release")
+        with p.expect_request("**/api/devops/ask") as req:
+            self.click("Ask")
+        self.assertEqual(req.value.post_data_json["provider"], "glm")
+        self.assertNotIn("session-test-only", req.value.post_data)
+        expect(p.locator(".opsReport")).to_contain_text("Checked, no action taken")
+        self.click("Close")
+        self.assertNotIn(
+            "session-test-only", p.evaluate("JSON.stringify(localStorage)")
+        )

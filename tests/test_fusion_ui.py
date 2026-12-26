@@ -49,6 +49,15 @@ class FusionUI(unittest.TestCase):
         return self.p.get_by_role("button", name=label, exact=True).first
 
     def click(self, label):
+        p = self.p
+        if (
+            not p.get_by_role("button", name=label, exact=True).count()
+            and p.locator(
+                ".redFrame[data-immersive=true].miniRail:not(.openRail)"
+            ).count()
+            and p.locator(".redNav").is_hidden()
+        ):
+            p.locator(".edgeTab:visible").first.click()
         self.button(label).click()
 
     def store(self):
@@ -144,10 +153,11 @@ class FusionUI(unittest.TestCase):
         expect(p.locator(".flowCard").first).to_be_visible()
         expect(p.locator(".react-flow__edge")).to_have_count(4)
         card = p.locator(".flowCard").first
+        card.hover()
         box = card.bounding_box()
-        p.mouse.move(box["x"] + 40, box["y"] + 48)
+        p.mouse.move(box["x"] + 40, box["y"] + box["height"] / 2)
         p.mouse.down()
-        p.mouse.move(box["x"] + 40, box["y"] + 128, steps=8)
+        p.mouse.move(box["x"] + 40, box["y"] + box["height"] / 2 + 80, steps=8)
         p.mouse.up()
         expect(card).to_be_visible()
         self.assertGreater(self.store()["projects"][0]["draft"]["nodes"][0]["y"], 180)

@@ -1,0 +1,6 @@
+route:
+  group_by: [alertname, instance]
+  receiver: dev-inbox
+  group_wait: 10s
+receivers:
+  - name: dev-inbox

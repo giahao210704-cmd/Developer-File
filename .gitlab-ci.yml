@@ -1,0 +1,37 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+stages: [verify, review]
+default:
+  tags: [studio-disposable-linux]
+  timeout: 20m
+variables:
+  RUN_TESTS: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+verify:
+  stage: verify
+  script:
+    - python3 -m venv .venv
+    - . .venv/bin/activate
+    - pip install -r requirements-dev.txt
+    - bash deploy/runbook.sh build
+    - npm run check:ops
+    - npm run test:gateway
+    - terraform -chdir=fusion-agent-mvp/infra fmt -check
+    - terraform -chdir=fusion-agent-mvp/infra init -backend=false -input=false -lockfile=readonly
+    - terraform -chdir=fusion-agent-mvp/infra validate
+  artifacts:
+    expire_in: 7 days
+    paths: [fusion-studio.tar.gz, coverage/gateway.json]
+review:
+  stage: review
+  needs: [verify]
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    action: verify
+  script:
+    - tar -xzf fusion-studio.tar.gz dist
+    - bash fusion-agent-mvp/ops/ephemeral.sh

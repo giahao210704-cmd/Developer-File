@@ -1,0 +1,7 @@
+{
+  "openai": {"endpoint":"https://api.openai.com/v1/responses","models":"https://api.openai.com/v1/models","model":"gpt-4.1-mini"},
+  "glm": {"endpoint":"https://api.z.ai/api/paas/v4/chat/completions","models":"https://api.z.ai/api/paas/v4/models","model":"glm-4.5-flash"},
+  "gmail": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+  "paypal": "https://api-m.sandbox.paypal.com/v1/oauth2/token",
+  "pubmed": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/einfo.fcgi?db=pubmed&retmode=json"
+}

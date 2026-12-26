@@ -254,3 +254,11 @@ ojdbc.properties
 *.p12
 *.key
 *.jks
+
+# Ephemeral CI results, deployments and local credentials
+coverage/
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+.kube/

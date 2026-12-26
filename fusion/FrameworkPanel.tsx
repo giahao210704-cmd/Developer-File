@@ -442,6 +442,9 @@ export function Framework({
                       <p>{insight.recommendation}</p>
                       {insight.evidence && <small>{insight.evidence}</small>}
                     </div>
+                    <button className="link" onClick={() => modal('operations:agent')}>
+                      <Bot /> OpenAI · GLM
+                    </button>
                     <details>
                       <summary>{tr('Structured output')}</summary>
                       <pre dir="ltr">{JSON.stringify(insight, null, 2)}</pre>

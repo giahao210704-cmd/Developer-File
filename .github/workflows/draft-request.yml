@@ -1,0 +1,33 @@
+name: Draft a reviewed feature
+on:
+  workflow_run:
+    workflows: [Agentic Apps CI and retail sync]
+    types: [completed]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  draft:
+    if: >-
+      vars.STUDIO_AUTO_DRAFT == 'true' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPOSITORY: ${{ github.repository }}
+      FEATURE: ${{ github.event.workflow_run.head_branch }}
+      REVISION: ${{ github.event.workflow_run.head_sha }}
+      BASE: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Open at most one draft for the exact verified commit
+        run: |
+          set -euo pipefail
+          [[ "$FEATURE" =~ ^(feat|feature)/[a-zA-Z0-9._/-]+$ ]] || exit 0
+          current=$(gh api "repos/$REPOSITORY/git/ref/heads/$FEATURE" --jq .object.sha)
+          [[ "$current" == "$REVISION" ]] || exit 0
+          count=$(gh pr list -R "$REPOSITORY" --base "$BASE" --head "$FEATURE" --json number --jq length)
+          if [[ "$count" == 0 ]]; then
+            gh pr create -R "$REPOSITORY" --draft --base "$BASE" --head "$FEATURE" --title "Review $FEATURE" --body "Verified commit $REVISION. Review deployment impact and rollback before approval."
+          fi

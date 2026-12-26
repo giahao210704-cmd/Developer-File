@@ -1,0 +1,374 @@
+.redFrame[data-immersive='true'].miniRail:not(.openRail) .redNav {
+  display: none;
+}
+.redFrame .railHead .railLogo {
+  width: auto;
+  height: auto;
+}
+.redFrame .railHead {
+  justify-content: center;
+}
+.edgeTab,
+.opsLaunch {
+  position: fixed;
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  transition:
+    inset-inline-start 250ms ease,
+    background-color 150ms;
+}
+.edgeTab {
+  inset-inline-start: var(--rail);
+  top: 48%;
+  border: 1px solid #52637a;
+  background: #111f34;
+  box-shadow: 0 3px 12px #07142933;
+  border-radius: 0 9px 9px 0;
+  padding: 4px;
+  gap: 2px;
+  flex-direction: column;
+}
+.edgeTab:focus-visible,
+.opsLaunch:focus-visible {
+  outline: 2px solid #e7c38a;
+}
+.edgeTab > .lucide {
+  height: 14px;
+}
+.redFrame[data-immersive='true'].miniRail .edgeTab {
+  inset-inline-start: 0;
+}
+.edgeName {
+  position: absolute;
+  inset-inline-start: calc(100% + 6px);
+  pointer-events: none;
+  max-width: 230px;
+  width: max-content;
+  background: #0d192a;
+  border-radius: 5px;
+  padding: 9px 13px;
+  font-size: 13px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 150ms,
+    transform 150ms;
+}
+.edgeTab:is(:hover, :focus-visible) .edgeName {
+  opacity: 1;
+  transform: none;
+}
+.appEmblem {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: #345470;
+  color: #fff;
+}
+.appEmblem svg {
+  width: 16px;
+  height: 16px;
+}
+.appEmblem .logo {
+  color: white;
+}
+.opsLaunch {
+  background: #b03938;
+  inset-inline-end: 0;
+  bottom: 14px;
+  width: 42px;
+  height: 42px;
+  box-shadow: 0 4px 12px #0002;
+  border-radius: 6px 0 0 6px;
+}
+.opsLaunch:hover {
+  background: #c74634;
+}
+.opsLaunch .logo {
+  width: 25px;
+  color: #fff;
+}
+[dir='rtl'] .edgeTab > .lucide {
+  transform: scaleX(-1);
+}
+[dir='rtl'] .edgeTab {
+  border-radius: 9px 0 0 9px;
+}
+[dir='rtl'] .opsLaunch {
+  border-radius: 0 6px 6px 0;
+}
+.edgeTab.phonePull {
+  display: none;
+}
+.redFrame .screen-home .startPage,
+.redFrame .screen-generate .startPage {
+  background-color: #1c2944;
+}
+.redFrame .screen-home .composer,
+.redFrame .screen-generate .composer {
+  background: #0b1725e8;
+  border-color: #567386;
+}
+.redFrame .screen-home .composer:focus-within,
+.redFrame .screen-generate .composer:focus-within {
+  border-color: #81d2ca;
+  box-shadow: 0 0 0 2px #7ecbc730;
+}
+.redFrame :is(.screen-preview, .screen-workspace) .runtimeHeading h1 {
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+.redFrame :is(.screen-preview, .screen-workspace) .boardsWrap {
+  background: linear-gradient(160deg, #263956, #162236);
+}
+.window.wide:has(.opsConsole) {
+  background: #17263e;
+  color: #faf9f7;
+  border-color: #475873;
+  padding: 22px;
+  width: min(96vw, 960px);
+}
+.opsConsole {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 285px;
+  gap: 20px;
+  min-width: 0;
+  font-size: 14px;
+}
+.opsConsole :is(aside, .opsConversation) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.opsConsole aside {
+  padding: 22px;
+  background: #101c30;
+  border: 1px solid #39495f;
+  border-radius: 10px;
+}
+.opsTitle,
+.opsMetric,
+.opsCompose > div,
+.opsConsole h3,
+.opsReport strong,
+.opsSuggestion,
+.opsConsole small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.opsMetric,
+.opsCompose > div,
+.opsSuggestion {
+  justify-content: space-between;
+}
+.opsTitle {
+  font-weight: 650;
+}
+.opsTitle small {
+  margin-inline-start: auto;
+}
+.opsConsole small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #bfd1e7;
+}
+.opsConsole svg {
+  width: 17px;
+  flex: none;
+}
+.opsThread {
+  min-height: 250px;
+  max-height: 48dvh;
+  flex: 1;
+  overflow: auto;
+  padding: 12px 3px;
+}
+.opsConsole .opsThread h2 {
+  font:
+    normal 32px/1.14 Georgia,
+    serif;
+  margin-bottom: 22px;
+}
+.opsSuggestion {
+  width: 100%;
+  text-align: start;
+  border-block-start: 1px solid #42516b;
+  padding: 14px 4px;
+  color: #dae8f5;
+}
+.opsSuggestion:hover {
+  color: #93e1dc;
+}
+.opsCompose {
+  padding: 14px;
+  background: #0b1622;
+  border: 1px solid #47617a;
+  border-radius: 10px;
+}
+.opsCompose:focus-within {
+  border-color: #86ddd2;
+}
+.opsCompose textarea {
+  font-size: 15px;
+  background: none;
+  color: white;
+  width: 100%;
+  padding: 2px;
+  resize: none;
+  border: 0;
+  outline: none;
+}
+.opsCompose button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #fff;
+  color: #102133;
+}
+.opsConsole :is(input, select) {
+  border: 1px solid #465874;
+  font-size: 13px;
+  padding: 8px;
+  background: #172840;
+  color: #fff;
+  border-radius: 5px;
+}
+.opsConsole input {
+  width: 100%;
+  margin-top: 7px;
+}
+.opsModels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.opsModels button {
+  padding: 8px 10px;
+  font-size: 13px;
+  background: #21334c;
+  border-radius: 6px;
+}
+.opsModels [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px #8fd6d4;
+  color: #a9ede8;
+}
+.opsConsole aside h3 {
+  font-size: 16px;
+}
+.opsMetric {
+  padding: 9px 0;
+  border-bottom: 1px solid #324661;
+}
+.opsReport {
+  background: #faf4eb;
+  color: #332e2a;
+  border-radius: 10px;
+  padding: 20px;
+  border-top: 5px solid #ba4439;
+  overflow-wrap: anywhere;
+}
+.opsReport p {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  margin-top: 14px;
+}
+.opsQuestion {
+  background: #304865;
+  max-width: 86%;
+  width: fit-content;
+  margin: 0 0 15px auto;
+  padding: 10px 14px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.opsWorking {
+  animation: opsSpin 1s linear infinite;
+}
+@keyframes opsSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 950px) {
+  .edgeTab.desktopPull {
+    display: none;
+  }
+  .edgeTab.phonePull {
+    display: flex;
+    inset-inline-start: 0;
+  }
+  .redFrame.openRail .edgeTab.phonePull {
+    inset-inline-start: 260px;
+    z-index: 58;
+  }
+  .opsLaunch {
+    bottom: 62px;
+    width: 32px;
+    height: 32px;
+  }
+  .opsLaunch .logo {
+    width: 20px;
+  }
+}
+@media (max-width: 740px) {
+  .opsConsole {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .opsConsole aside {
+    padding: 14px;
+    gap: 10px;
+  }
+  .opsThread {
+    min-height: 210px;
+  }
+  .opsConsole .opsThread h2 {
+    font-size: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opsWorking {
+    animation: none;
+  }
+  .edgeTab,
+  .edgeName {
+    transition: none;
+  }
+}
+.window .opsConsole .opsReport p {
+  color: #332e2a;
+}
+body:has(.window) .redFrame :is(.opsLaunch, .edgeTab) {
+  visibility: hidden;
+}
+.redFrame .viewer .runtime .canvas {
+  background: radial-gradient(ellipse at 82% 0%, #354764, transparent 49%), #1b2942;
+}
+.redFrame .viewer .runtime .tile {
+  background: #17263aa8;
+  border-color: #44566d;
+}
+.redFrame .viewer .runtime .ask {
+  background: #0b1525;
+}
+.redFrame .viewer .runtime .execInsight {
+  background: #243753;
+  border-inline-start-color: #8fc7da;
+}
+.redFrame .viewer .middle {
+  background: #111d31;
+}
+.redFrame .viewer .middle :is(.task, .lineItem) {
+  background: #1a2a41;
+}
+.redFrame .viewer .middle .task:hover {
+  border-color: #9baebf;
+}
