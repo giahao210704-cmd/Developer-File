@@ -858,6 +858,28 @@ class RedwoodUI(unittest.TestCase):
         expect(p.locator(".frameworkFooter button")).to_be_disabled()
         expect(p.locator(".frameworkPreview")).to_contain_text("no access")
 
+    def test_rainbow_traffic_and_pinned_session(self):
+        p = self.p
+        p.goto(self.url + "applications/")
+        p.route(
+            "**/api/devops/deployment",
+            lambda route: route.fulfill(json={
+                "session": "green",
+                "tracks": {
+                    color: {"revision": str(i) * 12, "weight": weight, "pinned": True}
+                    for i, (color, weight) in enumerate(
+                        [("blue", 5), ("green", 0), ("violet", 95)]
+                    )
+                },
+            }),
+        )
+        self.click("Operations console")
+        expect(p.locator(".trackRow b")).to_have_text(["5%", "0%", "95%"])
+        current = p.locator('.trackRow[data-current="true"]')
+        expect(current).to_contain_text("green")
+        expect(p.locator(".releaseStatus")).to_contain_text("This session · green")
+        expect(p.locator(".releaseStatus button")).to_have_count(0)
+
     def test_pulltab_and_provider_console(self):
         p = self.p
         p.goto(self.url + "applications/")

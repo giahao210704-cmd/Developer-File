@@ -1,0 +1,17 @@
+# Overlay for the DEV edge. Keep its private data volume and API unchanged.
+services:
+  violet:
+    extends:
+      file: compose.yaml
+      service: green
+    image: ${VIOLET_IMAGE:?Set VIOLET_IMAGE}
+  edge:
+    volumes:
+      - ${RAINBOW_DIR:?Set absolute RAINBOW_DIR}:/srv/rainbow:ro
+      - ./ops/rainbow.conf:/etc/nginx/conf.d/default.conf:ro
+    command: ["nginx","-g","daemon off;"]
+    depends_on:
+      violet:
+        condition: service_healthy
+  prometheus:
+    command: ["--config.file=/etc/prometheus/rainbow.yml","--storage.tsdb.retention.time=3d"]

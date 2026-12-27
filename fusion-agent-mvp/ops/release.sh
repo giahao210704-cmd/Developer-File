@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export STUDIO_URL="http://127.0.0.1:${STUDIO_PORT:-3010}"
+if [[ "${COMPOSE_FILE:-}" == *compose.rainbow.yaml* && "${1:-}" =~ ^(canary|promote|rollback)$ ]]; then
+  echo "Use ops/rainbow.py to change Rainbow traffic" >&2
+  exit 2
+fi
 compose=(docker compose)
 accept() { node cli/studio.mjs accept >/dev/null; }
 shift_traffic() {

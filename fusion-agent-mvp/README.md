@@ -41,6 +41,35 @@ npm run studio -- accept
 - Đặt BLUE_IMAGE và GREEN_IMAGE thành hai tham chiếu image Node đã duyệt, chạy start trước khi đổi tỉ lệ. Cả hai mặc định dùng cùng bản dựng. Dùng `bash fusion-agent-mvp/ops/release.sh canary 10`, `promote`, `rollback` hoặc `stop`. Phân luồng theo request, kiểm tra readiness, chạy acceptance và tự trả về Blue nếu bước chuyển thất bại. Khởi động lại edge đặt lại Blue. API Python và kho dữ liệu dùng chung, cần tương thích với cả hai phiên bản. Lệnh stop giữ volume.
 - `bash fusion-agent-mvp/ops/ephemeral.sh` tạo stack cách ly với cổng và volume tạm, bỏ thông tin xác thực thực, thử di chuyển schema, chuyển lưu lượng, kiểm tra scrape rồi thu hồi stack. Chỉ chạy trên runner tạm. Khi runner bị ngắt cưỡng bức, hủy máy runner cùng các volume tạm của nó.
 
+## Rainbow Deployment trên Cloud DEV
+
+Ba màu có ba thư mục frontend bất biến và ba gateway Node.js. Các gateway có thể dùng cùng image. Chúng dùng chung Studio API và dữ liệu nên phải giữ API, schema và định dạng bản nháp tương thích với mọi phiên bản còn phục vụ. Chuyển màu không hoàn tác thao tác ghi dữ liệu. Phần này dùng Docker Compose trên một máy DEV. Không cần quyền OCI, ADB hay Fusion thật.
+
+Sau khi build hai image ở phần trên, đứng tại gốc dự án. Chuẩn bị ba thư mục dist tĩnh đã kiểm duyệt, khác nhau, theo thứ tự Blue, Green và Violet. Ví dụ bên dưới dùng các đường dẫn trong gói Rainbow. Đặt RAINBOW_DIR ở nơi lưu trữ bền vững ngoài Git, chỉ tài khoản vận hành có quyền ghi. Dùng cùng biến môi trường và cùng project Compose cho mọi lệnh. Khi nâng cấp stack có sẵn, giữ nguyên tên project, volume, cổng và các file override riêng.
+
+```sh
+export STUDIO_IMAGE=fusion-studio:dev COMPOSE_PROJECT_NAME=fusion-lab
+export BLUE_IMAGE=fusion-node:dev GREEN_IMAGE=fusion-node:dev VIOLET_IMAGE=fusion-node:dev
+export COMPOSE_FILE="$PWD/fusion-agent-mvp/compose.yaml:$PWD/fusion-agent-mvp/compose.rainbow.yaml"
+export RAINBOW_DIR="$HOME/.local/share/studio-rainbow"
+ops=fusion-agent-mvp/ops
+# init chỉ chạy lần đầu, thư mục đích phải trống
+python3 "$ops/rainbow.py" init builds/blue builds/green builds/violet
+docker compose config --quiet
+bash "$ops/release.sh" start
+python3 "$ops/rainbow.py" check
+python3 "$ops/rainbow.py" split 50 30 20
+python3 "$ops/verify_rainbow.py"
+python3 "$ops/rainbow.py" promote violet
+python3 "$ops/rainbow.py" status
+```
+
+- NGINX chia **phiên mới** theo tỷ lệ phần trăm nguyên tổng bằng 100. Phiên cũ giữ màu và mã bản dựng trong cookie HttpOnly, SameSite=Lax tối đa 60 phút, không tự gia hạn. Cookie chỉ định tuyến. Vai trò và phạm vi dữ liệu vẫn do API kiểm tra. Chỉ dùng các bản đã duyệt vì người dùng có thể tự chọn một cookie còn hiệu lực.
+- Xem **Operations console → Rainbow deployment** trên bản mới. Tỷ lệ là cấu hình cho phiên mới. Màu được tô sáng là phiên hiện tại. Đường dẫn GET /api/devops/deployment chỉ đọc. Các thao tác đổi tuyến yêu cầu quyền Docker trên máy. Tránh dùng lệnh Blue/Green khi đã bật Rainbow.
+- Lệnh đổi tuyến khóa thư mục, kiểm tra mã bản dựng và readiness, thay file nguyên tử, chạy nginx -t rồi tải lại. Nếu kiểm thử các tuyến sau khi chuyển thất bại, công cụ khôi phục cấu hình trước. Kiểm tra lịch sử chuyển thành công ở changes.jsonl và log qua docker compose logs edge. Khi khởi động lại, edge đọc lại cấu hình đang lưu.
+- **Rút khẩn cấp** bằng `python3 "$ops/rainbow.py" rollback blue`. Các cookie khác mất hiệu lực ở yêu cầu tiếp theo. Tải lại tab để nhận giao diện Blue. Khi thay bình thường, đợi 60 phút từ lúc màu Green về 0%, chạy `python3 "$ops/rainbow.py" retire green`, sau đó `python3 "$ops/rainbow.py" replace green /path/to/approved/dist`. Kiểm tra lại trước khi tăng tỷ lệ. Thao tác này chỉ thay thư mục frontend, giữ nguyên image gateway.
+- Prometheus thu thập từng gateway với nhãn track. Truy vấn studio:gateway_rate_by_track và studio:gateway_p95_by_track. Cảnh báo RainbowTrackErrors theo dõi tỷ lệ lỗi trên 2% trong hai phút. CI GitHub và GitLab dùng cùng ephemeral.sh để thử Blue/Green, Rainbow, đổi phiên bản và rollback. CI dùng ba bản sao có tệp đánh dấu khác nhau từ một lần build. Khi triển khai dùng ba bản dựng độc lập.
+
 ## Điểm kết nối và bí mật
 
 Tệp **gateway/Thiết kế.json** là cấu hình mặc định được tạo trong dự án. Chỉ dùng URL chính thức của từng nhà cung cấp, chặn chuyển hướng và không nhận URL từ trình duyệt. Cung cấp biến qua secret store vào máy chủ, không ghi khóa vào Git, file JSON, localStorage, lệnh CLI hoặc log. Sau khi đổi cấu hình, chạy lại start để tạo lại gateway.

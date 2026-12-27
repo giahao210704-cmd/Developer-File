@@ -1,0 +1,11 @@
+groups:
+  - name: rainbow
+    rules:
+      - record: studio:gateway_rate_by_track
+        expr: sum by (track) (rate(studio_http_requests_total[2m]))
+      - record: studio:gateway_p95_by_track
+        expr: histogram_quantile(0.95, sum by (track, le) (rate(studio_http_duration_seconds_bucket[2m])))
+      - alert: RainbowTrackErrors
+        expr: sum by (track) (rate(studio_http_errors_total[5m])) / clamp_min(sum by (track) (rate(studio_http_requests_total[5m])),0.001) > 0.02
+        for: 2m
+        labels: {severity: critical}

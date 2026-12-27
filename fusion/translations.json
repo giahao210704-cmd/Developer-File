@@ -1,4 +1,8 @@
 {
+  "Rainbow deployment": ["Triển khai Rainbow", "レインボーデプロイ", "نشر Rainbow"],
+  "Deployment status unavailable": ["Không lấy được trạng thái triển khai", "デプロイ状況を取得できません", "تعذّر جلب حالة النشر"],
+  "New sessions": ["Phân bổ phiên mới", "新規セッションの配分", "توزيع الجلسات الجديدة"],
+  "This session": ["Phiên hiện tại", "現在のセッション", "الجلسة الحالية"],
   "Persona access": ["Quyền theo vai trò", "ペルソナ別のアクセス", "الوصول حسب الدور"],
   "Security setup": ["Thiết lập bảo mật", "セキュリティ設定", "إعداد الأمان"],
   "Product pillars": ["Phân hệ sản phẩm", "製品分野", "مجالات المنتج"],

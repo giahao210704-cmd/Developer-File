@@ -15,8 +15,11 @@ with socket.socket() as one, socket.socket() as two:
 PY
 )
 export STUDIO_PORT PROM_PORT
+export COMPOSE_FILE="$PWD/fusion-agent-mvp/compose.yaml"
+work=$(mktemp -d)
 cleanup() {
- docker compose -f fusion-agent-mvp/compose.yaml down -v --remove-orphans
+ docker compose down -v --remove-orphans
+ rm -rf -- "$work"
  docker image rm "$BLUE_IMAGE" "$STUDIO_IMAGE" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -29,16 +32,41 @@ release=fusion-agent-mvp/ops/release.sh
 curl -fsSI "http://127.0.0.1:$STUDIO_PORT/" |grep -i '^X-Studio-Release: green'
 "$release" rollback
 curl -fsSI "http://127.0.0.1:$STUDIO_PORT/" |grep -i '^X-Studio-Release: blue'
-python3 - <<'PY'
+verify_metrics() {
+EXPECTED_TRACKS="$1" python3 - <<'PY'
 import json,os,time,urllib.request
+expected=set(os.environ["EXPECTED_TRACKS"].split())
 url="http://127.0.0.1:"+os.environ['PROM_PORT']+"/api/v1/targets"
 for _ in range(15):
     with urllib.request.urlopen(url,timeout=4) as r:
         targets=json.load(r)["data"]["activeTargets"]
-    if len(targets)==2 and all(t["health"]=="up" for t in targets):
-        print("Both gateway scrapes are healthy")
+    if {t["labels"].get("track",t["labels"]["instance"].split(":")[0]) for t in targets} == expected and all(t["health"]=="up" for t in targets):
+        print("Healthy scrapes", sorted(expected))
         break
     time.sleep(2)
 else:
     raise SystemExit("Scrape health check failed")
 PY
+}
+verify_metrics "blue green"
+
+# A PR has one frontend build. Mark copies to exercise three distinct release IDs.
+ops=fusion-agent-mvp/ops
+for color in green violet; do
+  cp -R dist "$work/$color"
+  echo "$color" > "$work/$color/ci-track.txt"
+done
+export VIOLET_IMAGE="$BLUE_IMAGE" RAINBOW_DIR="$work/rainbow"
+python3 "$ops/rainbow.py" init dist "$work/green" "$work/violet"
+export COMPOSE_FILE="$COMPOSE_FILE:$PWD/fusion-agent-mvp/compose.rainbow.yaml"
+docker compose up -d --wait --wait-timeout 120 violet edge prometheus
+python3 "$ops/rainbow.py" split 50 30 20
+python3 "$ops/verify_rainbow.py"
+python3 "$ops/rainbow.py" promote violet
+RAINBOW_TEST_SESSIONS=10 python3 "$ops/verify_rainbow.py"
+python3 "$ops/rainbow.py" retire green
+echo next > "$work/green/ci-track.txt"
+python3 "$ops/rainbow.py" replace green "$work/green"
+python3 "$ops/rainbow.py" rollback blue
+RAINBOW_TEST_SESSIONS=10 python3 "$ops/verify_rainbow.py"
+verify_metrics "blue green violet"

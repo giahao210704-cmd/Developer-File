@@ -383,3 +383,53 @@ body:has(.window) .redFrame :is(.opsLaunch, .edgeTab) {
 .redFrame .viewer .middle .task:hover {
   border-color: #9baebf;
 }
+
+.opsConsole .releaseStatus {
+  border-block-start: 1px solid #36495e;
+  padding-block-start: 14px;
+  display: grid;
+  gap: 8px;
+}
+.releaseStatus [data-track='blue'] {
+  background: #7eb6fb;
+}
+.releaseStatus [data-track='green'] {
+  background: #6ed9b5;
+}
+.releaseStatus [data-track='violet'] {
+  background: #b7a4ed;
+}
+.trafficBar {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.trackRow {
+  display: grid;
+  grid-template-columns: 8px 1fr auto 44px;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  text-transform: capitalize;
+  color: #bed0e4;
+}
+.trackRow[data-current='true'] {
+  color: #fff;
+  font-weight: 600;
+}
+.trackRow i {
+  height: 8px;
+  border-radius: 50%;
+}
+.trackRow b {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.trackRow code {
+  font-size: 12px;
+  text-transform: none;
+}
+.opsConsole:has(.releaseStatus) aside {
+  gap: 12px;
+}

@@ -21,6 +21,61 @@ const health = z.object({
 const providers = ['local', 'openai', 'glm'] as const
 const names = { local: 'Local rules', openai: 'OpenAI', glm: 'GLM' }
 type Provider = (typeof providers)[number]
+const colors = ['blue', 'green', 'violet'] as const
+const release = z.object({
+  revision: z.string().regex(/^[a-f0-9]{12}$/),
+  weight: z.number().int().min(0).max(100),
+  pinned: z.boolean(),
+})
+const deployment = z
+  .object({
+    session: z.enum(colors),
+    tracks: z.record(z.enum(colors), release),
+  })
+  .refine((v) => colors.reduce((total, key) => total + v.tracks[key].weight, 0) === 100)
+
+function DeploymentStatus() {
+  const { data, isError } = useQuery<z.infer<typeof deployment> | null>({
+    queryKey: ['deployment'],
+    enabled: location.protocol.startsWith('http'),
+    retry: false,
+    refetchInterval: (q) => (q.state.data === null ? false : 15000),
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/devops/deployment', { signal, cache: 'no-store' })
+      if (response.status === 404) return null
+      if (!response.ok) throw Error('Deployment status unavailable')
+      return deployment.parse(await response.json())
+    },
+  })
+  if (isError) return <small role="status">{tr('Deployment status unavailable')}</small>
+  if (!data) return null
+  return (
+    <section className="releaseStatus" aria-label={tr('Rainbow deployment')}>
+      <h3>{tr('Rainbow deployment')}</h3>
+      <small>{tr('New sessions')}</small>
+      <div className="trafficBar" aria-hidden="true">
+        {colors.map((key) => (
+          <i key={key} data-track={key} style={{ width: data.tracks[key].weight + '%' }} />
+        ))}
+      </div>
+      {colors.map((key) => {
+        const track = data.tracks[key]
+        return (
+          <div className="trackRow" key={key} data-current={data.session === key}>
+            <i data-track={key} />
+            <span>{key}</span>
+            <code title={track.revision}>{track.revision.slice(0, 7)}</code>
+            <b>{track.weight}%</b>
+          </div>
+        )
+      })}
+      <small>
+        {tr('This session')} · {data.session}
+      </small>
+    </section>
+  )
+}
+
 export function Operations({
   app,
   data,
@@ -259,6 +314,7 @@ export function Operations({
           ) : (
             <small>{tr(isFetching ? 'Loading' : 'Gateway offline')}</small>
           )}
+          <DeploymentStatus />
           <small>
             <ShieldCheck /> {tr('Read only')} · {tr('No external actions')}
           </small>
