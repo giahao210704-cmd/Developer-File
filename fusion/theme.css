@@ -1542,8 +1542,13 @@ th {
     opacity: 0.55;
   }
 }
+@container (max-width: 446px) {
+  .blueprint .unit {
+    grid-column: span 12 !important;
+  }
+}
 @container (max-width:600px) {
-  .unit {
+  .canvasHost:not(.blueprint) .unit {
     grid-column: span 12 !important;
   }
   .summary p {
@@ -2376,7 +2381,7 @@ th {
   }
 }
 @container (max-width:530px) {
-  .canvasHost > .panelTitle h3 {
+  .canvasColumn > .panelTitle h3 {
     display: none;
   }
   .viewSwitch {
@@ -2422,7 +2427,7 @@ th {
   .intro .corner {
     display: none;
   }
-  .canvasHost > .panelTitle .link {
+  .canvasColumn > .panelTitle .link {
     display: none;
   }
   .runtimeHeading .corner {
@@ -2888,19 +2893,6 @@ nav [aria-current]::after {
   top: 0;
 }
 @media (min-width: 951px) {
-  .bar .tools {
-    position: fixed;
-    bottom: 9px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 8;
-    border-radius: 9px;
-    padding: 6px 8px;
-    background: #06191ff7;
-    box-shadow: 0 4px 18px #02141c80;
-    border: 1px solid #33505b;
-    white-space: nowrap;
-  }
   .tools .btn {
     height: 32px;
     font-size: 12px;
@@ -2912,9 +2904,6 @@ nav [aria-current]::after {
   .tools .stamp {
     font-size: 11px;
     margin-left: 6px;
-  }
-  .fusionStudio:has(> .bar) {
-    padding-bottom: 64px;
   }
   .boards .canvas,
   .boards .middle {
@@ -2933,7 +2922,7 @@ nav [aria-current]::after {
   .toast {
     bottom: 84px;
   }
-  .canvasHost > .panelTitle {
+  .canvasColumn > .panelTitle {
     padding-inline: 16px;
   }
   .bar {
@@ -2944,27 +2933,6 @@ nav [aria-current]::after {
   }
   .top > .pop {
     padding: 6px;
-  }
-  .bar:has(.stamp) {
-    position: absolute;
-    right: 0;
-    height: 0;
-    min-height: 0;
-    padding: 0;
-    background: none;
-    z-index: 8;
-  }
-  .bar:has(.stamp) .appTitle {
-    position: fixed;
-    right: 105px;
-    bottom: 19px;
-    z-index: 7;
-  }
-  .bar:has(.stamp) .appTitle > .pop {
-    display: none;
-  }
-  .bar:has(.stamp) .appTitle .badge {
-    background: #122d39e6;
   }
 }
 @media (max-width: 1340px) {
@@ -3345,42 +3313,11 @@ nav [aria-current]::after {
 .fusionStudio .ask:focus-within {
   border-color: #e5c989;
 }
-.redFrame .bar .tools {
-  background: #021c26;
-  gap: 3px;
-  padding: 5px 7px;
-  border-color: #244d59;
-}
-.bar .tools .tool > span {
-  display: none;
-}
-.bar .tools .tool,
-.bar .tools .icon {
-  width: 32px;
-  height: 32px;
-  padding: 6px;
-  color: #e9f5f7;
-}
-.bar .tools .btn {
-  border-radius: 5px;
-}
-.bar .tools .btn:not(.primary) {
-  background: #114255;
-  border: none;
-}
-.bar .tools .primary svg {
-  display: none;
-}
 .bar .appTitle strong {
   text-align: start;
 }
 .fusionStudio .bar {
   padding: 15px 22px 9px;
-}
-@media (min-width: 951px) {
-  .redFrame .fusionStudio:has(.bar) {
-    padding-bottom: 58px;
-  }
 }
 @media (max-width: 950px) {
   .fusionStudio .bar {
@@ -3389,40 +3326,6 @@ nav [aria-current]::after {
   }
   .fusionStudio .bar .appTitle .pop {
     font-size: 16px;
-  }
-  .bar .tools .tool {
-    display: inline-flex;
-  }
-  .fusionStudio .bar .tools {
-    position: fixed;
-    inset: auto 50% 6px auto;
-    transform: translateX(50%);
-    z-index: 10;
-    max-width: 98vw;
-    flex-wrap: nowrap;
-    overflow: auto;
-    white-space: nowrap;
-    border-radius: 9px;
-  }
-  .redFrame .fusionStudio:has(.bar) {
-    padding-bottom: 59px;
-  }
-  .bar .tools .stamp,
-  .bar .tools .btn svg,
-  .bar .tools .vline,
-  .bar .tools > .icon:first-child {
-    display: none;
-  }
-  .bar .tools button.btn {
-    padding-inline: 8px;
-    font-size: 12px;
-    min-height: 32px;
-    flex: none;
-  }
-  .bar .tools .tool,
-  .bar .tools .icon {
-    flex: none;
-    width: 27px;
   }
   .railUtils > button.dataBtn {
     display: flex;
@@ -3860,11 +3763,6 @@ nav [aria-current]::after {
 [dir='rtl'] .railHead svg.lucide {
   transform: scaleX(-1);
 }
-@media (min-width: 951px) {
-  [dir='rtl'] .redFrame .bar .tools {
-    left: calc(50% - var(--rail) / 2);
-  }
-}
 /* Fusion application layers */
 .fusionStudio:has(.boards) {
   --base: #073443;
@@ -4281,21 +4179,6 @@ nav [aria-current]::after {
 }
 .policyLayer .tabs {
   flex-wrap: wrap;
-}
-@media (min-width: 1181px) {
-  .boards:has(.assistantDock:not(.floatingChat)) {
-    grid-template-columns: minmax(0, 1fr) 23% !important;
-  }
-  .boards:has(.assistantDock:not(.floatingChat)) > .third {
-    display: none;
-  }
-  .canvasHost:has(.assistantDock:not(.floatingChat)) {
-    padding-inline-start: 30%;
-  }
-  .canvasHost:has(.assistantDock:not(.floatingChat)) > .assistantDock {
-    inset-inline: 0 auto;
-    width: 30%;
-  }
 }
 @media (max-width: 1100px) {
   .identityGrid {

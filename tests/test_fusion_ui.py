@@ -69,7 +69,9 @@ class FusionUI(unittest.TestCase):
         strip = p.locator(".publishStrip")
         for width in (1440, 390, 320):
             p.set_viewport_size({"width": width, "height": 790})
-            expect(strip.get_by_role("button", name="Publish", exact=True)).to_be_in_viewport()
+            expect(
+                strip.get_by_role("button", name="Publish", exact=True)
+            ).to_be_in_viewport()
             self.assertTrue(strip.evaluate("e => e.scrollWidth <= e.clientWidth + 1"))
         self.click("Collapse toolbar")
         expect(strip.get_by_role("button", name="Publish")).to_have_count(0)
@@ -78,7 +80,9 @@ class FusionUI(unittest.TestCase):
         create = p.get_by_role("menuitem", name="New Template")
         create.click()
         choices = p.locator(".formatPicker")
-        expect(choices.get_by_role("menuitem")).to_have_text(["PowerPoint", "PDF", "Email", "Text"])
+        expect(choices.get_by_role("menuitem")).to_have_text(
+            ["PowerPoint", "PDF", "Email", "Text"]
+        )
         expect(choices).to_be_in_viewport(ratio=1)
         self.assertLess(choices.bounding_box()["y"], create.bounding_box()["y"])
         p.keyboard.press("Escape")
@@ -89,6 +93,120 @@ class FusionUI(unittest.TestCase):
         self.click("Publish")
         self.click("Confirm publish")
         expect(p.locator(".appTitle")).to_contain_text("Published v1")
+
+    def test_publish_strip_stays_in_canvas(self):
+        p = self.p
+        strip = p.locator(".canvasFooter .publishStrip")
+
+        def verify(*panels):
+            expect(strip).to_be_in_viewport(ratio=1)
+            box = strip.bounding_box()
+            target = p.locator(".canvasColumn").bounding_box()
+            self.assertAlmostEqual(
+                box["x"] + box["width"] / 2,
+                target["x"] + target["width"] / 2,
+                delta=1,
+            )
+            self.assertLessEqual(box["width"], target["width"])
+            self.assertTrue(strip.evaluate("e=>e.scrollWidth<=e.clientWidth+1"))
+            add = p.locator(".fixedCanvas > .dashed")
+            if add.count():
+                section = add.bounding_box()
+                self.assertGreaterEqual(box["y"], section["y"] + section["height"])
+                self.assertAlmostEqual(
+                    box["x"] + box["width"] / 2,
+                    section["x"] + section["width"] / 2,
+                    delta=1,
+                )
+            for selector in panels:
+                pane = p.locator(selector)
+                expect(pane).to_be_visible()
+                rect = pane.bounding_box()
+                self.assertTrue(
+                    rect["x"] + rect["width"] <= box["x"]
+                    or rect["x"] >= box["x"] + box["width"]
+                )
+                self.assertAlmostEqual(rect["height"], target["height"], delta=1)
+                self.assertAlmostEqual(rect["y"], target["y"], delta=1)
+
+        verify(".middle", ".inspector")
+        self.click("Build chat")
+        verify(".assistantDock", ".middle", ".inspector")
+        p.locator(".workerMatch").first.click()
+        expect(p.locator(".inspector")).to_contain_text("Widget Settings")
+        verify(".assistantDock", ".middle", ".inspector")
+        p.locator(".split").first.press("ArrowRight")
+        verify(".assistantDock", ".middle", ".inspector")
+        self.click("Collapse communications")
+        verify(".assistantDock", ".inspector")
+        p.locator(".second .compressed").click()
+        self.click("Review changes")
+        expect(p.locator(".delivery .signoff")).to_be_visible()
+        p.keyboard.press("Escape")
+        self.click("Close build chat")
+        for width, height in (
+            (1182, 720),
+            (950, 720),
+            (390, 844),
+            (320, 568),
+            (844, 390),
+        ):
+            p.set_viewport_size({"width": width, "height": height})
+            verify()
+        p.locator(".mobileTabs button").nth(1).click()
+        expect(strip).to_be_hidden()
+        expect(p.locator(".middle")).to_be_visible()
+        p.locator(".mobileTabs button").nth(2).click()
+        expect(strip).to_be_hidden()
+        expect(p.locator(".inspector")).to_be_visible()
+        p.locator(".mobileTabs button").first.click()
+        p.set_viewport_size({"width": 1440, "height": 900})
+        self.click("Preview")
+        expect(p.locator(".runtimeHeading")).to_be_visible()
+        verify(".middle")
+
+    def test_toolbar_fits_localized_mobile_canvas(self):
+        p = self.p
+        p.set_viewport_size({"width": 320, "height": 568})
+        for locale in ("vi-VN", "ar-AE", "ja-JP", "en-US"):
+            p.evaluate(
+                "lang=>localStorage.setItem('fusion.studio.locale',lang)", locale
+            )
+            p.reload()
+            expect(p.locator("html")).to_have_attribute("lang", locale)
+            strip = p.locator(".publishStrip")
+            expect(strip).to_be_in_viewport(ratio=1)
+            p.evaluate("document.fonts.ready")
+            self.assertTrue(
+                strip.evaluate("""e => {
+              const buttons = Array.from(e.querySelectorAll('button'))
+              const first = buttons[0].getBoundingClientRect()
+              return buttons.every(b=>Math.abs(b.getBoundingClientRect().y-first.y)<1)
+            }"""),
+                locale,
+            )
+
+    def test_reading_position_in_build_chat(self):
+        p = self.p
+        p.set_viewport_size({"width": 1440, "height": 620})
+        self.click("Build chat")
+        chat = p.locator(".chatLog")
+        field = p.locator(".assistantDock .ask input")
+        for _ in range(3):
+            field.fill("How are sales?")
+            field.press("Enter")
+        chat.evaluate("e=>e.scrollTop=20")
+        jump = self.button("Jump to latest reply")
+        expect(jump).to_be_visible()
+        field.fill("How is inventory?")
+        field.press("Enter")
+        expect(chat).to_contain_text("How is inventory?")
+        self.assertAlmostEqual(chat.evaluate("e=>e.scrollTop"), 20, delta=1)
+        jump.click()
+        expect(jump).to_be_hidden()
+        self.assertLessEqual(
+            chat.evaluate("e=>e.scrollHeight-e.scrollTop-e.clientHeight"), 1
+        )
 
     def test_guided_review_and_restore(self):
         p = self.p

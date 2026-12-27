@@ -112,6 +112,31 @@ class AgentRuntime(unittest.TestCase):
         )
         self.assertFalse(self.errors)
 
+    def test_failed_send_keeps_question_and_retry_is_explicit(self):
+        p = self.start()
+        calls = []
+
+        def fail_once(route):
+            calls.append(route.request.post_data_json["input"])
+            if len(calls) == 1:
+                route.fulfill(status=503, json={"error": "offline"})
+            else:
+                route.continue_()
+
+        p.route("**/v1/responses", fail_once)
+        field = p.locator(".arCompose textarea")
+        field.fill("Check inventory")
+        field.press("Enter")
+        expect(p.locator(".arQuestion")).to_have_text("Check inventory")
+        expect(p.locator(".arCompose [role=alert]")).to_be_visible()
+        expect(field).to_have_value("Check inventory")
+        self.assertEqual(calls, ["Check inventory"])
+        p.get_by_role("button", name="Retry", exact=True).click()
+        expect(p.locator(".arFacts")).to_contain_text("24")
+        expect(p.locator(".arQuestion")).to_have_count(1)
+        expect(field).to_have_value("")
+        self.assertEqual(calls, ["Check inventory"] * 2)
+
     def test_blocks_and_services(self):
         p = self.start("vi-VN")
         for i in range(6):

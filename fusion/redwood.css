@@ -209,9 +209,6 @@
 .railScrim {
   display: none;
 }
-.redFrame .bar .tools {
-  left: calc(50% + var(--rail) / 2);
-}
 .startPage {
   height: 100%;
   isolation: isolate;
@@ -627,9 +624,6 @@
   }
   .introBody {
     padding: 84px 0;
-  }
-  .redFrame .bar .tools {
-    left: auto;
   }
   .paperBottom {
     width: 65vw;

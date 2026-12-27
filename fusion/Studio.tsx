@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, useRef, type PointerEvent } from 'react'
+import { useEffect, useState, useRef, type PointerEvent, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQueryClient, useQuery } from '@tanstack/react-query'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { timing, useQuietMotion } from './motion'
@@ -60,7 +60,7 @@ import { Patterns } from './Patterns'
 import { PublishDock, Versions } from './Dock'
 import { Infrastructure } from './Infrastructure'
 import { Operations } from './Operations'
-import { Navigation } from './Navigation'
+import { Navigation, OperationsLauncher } from './Navigation'
 import { Home } from './Home'
 import { Designer } from './Designer'
 import { OperatingModel } from './OperatingModel'
@@ -214,6 +214,77 @@ function Shell() {
     'credentials',
     'monitor',
   ].includes(screen)
+  const heading = view && (
+    <div className="bar">
+      <div className="appTitle">
+        <Pop
+          label="Application menu"
+          trigger={
+            <>
+              <strong>
+                {tr(runtime ? 'My Workspace' : app.name || 'Untitled workspace')}
+                {!runtime && app.subtitle && <small className="subTitle">{app.subtitle}</small>}
+              </strong>
+              <ChevronDown />
+            </>
+          }
+          choices={[
+            [storageError ? 'Save failed' : 'Save draft', () => save(), CloudCheck],
+            ['Validate', () => modal('validate'), FileCheck2],
+            ['Test', () => runWorkflow(), Play],
+            ['App framework', () => modal('framework'), Layers],
+            ['Agent runtime', () => modal('agent-runtime'), Workflow],
+            ['Studio home', () => go('home'), HomeIcon],
+            ['Team Management Agent', () => modal('team-management'), Users],
+            ['Review changes', () => modal('delivery'), FileCheck2],
+            ['Persona access', () => go('policy'), ShieldCheck],
+            ['Oracle CLI', () => modal('delivery:cli'), Download],
+            ['My applications', () => go('apps'), FolderOpen],
+            ['Application versions', () => modal('versions'), Database],
+            ['Templates & models', () => modal('patterns'), Grid2X2],
+            ['New application', () => go('generate'), Plus],
+            ['Export JSON', exportJson, Download],
+            ['Fusion connections', () => modal('about'), Settings2],
+          ]}
+        />
+        <span className={'badge ' + (release ? 'success' : '')}>
+          {release ? tr('Published') + ' v' + project.version : tr(runtime ? 'Preview' : 'Draft')}
+        </span>
+      </div>
+      <OperationsLauncher />
+    </div>
+  )
+  const controls = view && (
+    <PublishDock
+      key={screen}
+      builder
+      released={!!release}
+      runtime={
+        runtime ? (
+          <>
+            <span className="stamp">
+              Linh Trần · {role} · {stamp(q.dataUpdatedAt)} ICT
+            </span>
+            <Icon
+              name="Refresh"
+              i={RefreshCw}
+              on={() =>
+                void q
+                  .refetch()
+                  .then((result) =>
+                    notify(result.isError ? 'Snapshot unavailable.' : 'Snapshot refreshed'),
+                  )
+              }
+            />
+            <button className="btn" onClick={() => go('builder')}>
+              <PenLine />
+              {tr('Edit')}
+            </button>
+          </>
+        ) : undefined
+      }
+    />
+  )
   return (
     <Navigation
       screen={screen}
@@ -300,74 +371,6 @@ function Shell() {
           (hasDock ? ' withDock' : '')
         }
       >
-        {view && (
-          <div className="bar">
-            <div className="appTitle">
-              <Pop
-                label="Application menu"
-                trigger={
-                  <>
-                    <strong>
-                      {tr(app.name || 'Untitled workspace')}
-                      {app.subtitle && <small className="subTitle">{app.subtitle}</small>}
-                    </strong>
-                    <ChevronDown />
-                  </>
-                }
-                choices={[
-                  [storageError ? 'Save failed' : 'Save draft', () => save(), CloudCheck],
-                  ['Validate', () => modal('validate'), FileCheck2],
-                  ['Test', () => runWorkflow(), Play],
-                  ['App framework', () => modal('framework'), Layers],
-                  ['Agent runtime', () => modal('agent-runtime'), Workflow],
-                  ['Studio home', () => go('home'), HomeIcon],
-                  ['Team Management Agent', () => modal('team-management'), Users],
-                  ['Review changes', () => modal('delivery'), FileCheck2],
-                  ['Persona access', () => go('policy'), ShieldCheck],
-                  ['Oracle CLI', () => modal('delivery:cli'), Download],
-                  ['My applications', () => go('apps'), FolderOpen],
-                  ['Application versions', () => modal('versions'), Database],
-                  ['Templates & models', () => modal('patterns'), Grid2X2],
-                  ['New application', () => go('generate'), Plus],
-                  ['Export JSON', exportJson, Download],
-                  ['Fusion connections', () => modal('about'), Settings2],
-                ]}
-              />
-              <span className={'badge ' + (release ? 'success' : '')}>
-                {release ? tr('Published') + ' v' + project.version : tr(runtime ? 'Preview' : 'Draft')}
-              </span>
-            </div>
-            <PublishDock
-              key={screen}
-              builder
-              released={!!release}
-              runtime={
-                runtime ? (
-                  <>
-                    <span className="stamp">
-                      Linh Trần · {role} · {stamp(q.dataUpdatedAt)} ICT
-                    </span>
-                    <Icon
-                      name="Refresh"
-                      i={RefreshCw}
-                      on={() =>
-                        void q
-                          .refetch()
-                          .then((result) =>
-                            notify(result.isError ? 'Snapshot unavailable.' : 'Snapshot refreshed'),
-                          )
-                      }
-                    />
-                    <button className="btn" onClick={() => go('builder')}>
-                      <PenLine />
-                      {tr('Edit')}
-                    </button>
-                  </>
-                ) : undefined
-              }
-            />
-          </div>
-        )}
         {paper && (
           <div className="paperTabs">
             <button onClick={() => modal('patterns')}>
@@ -439,7 +442,7 @@ function Shell() {
           ) : screen === 'actions' ? (
             <Flow app={draft} />
           ) : (
-            <Boards app={app} runtime={runtime} data={q.data} />
+            <Boards app={app} runtime={runtime} data={q.data} heading={heading} controls={controls} />
           )}
         </motion.div>
         {hasDock && <PublishDock />}
@@ -488,7 +491,19 @@ function Shell() {
     </Navigation>
   )
 }
-function Boards({ app, data, runtime }: { app: App; data: Snapshot; runtime: boolean }) {
+function Boards({
+  app,
+  data,
+  runtime,
+  heading,
+  controls,
+}: {
+  app: App
+  data: Snapshot
+  runtime: boolean
+  heading: ReactNode
+  controls: ReactNode
+}) {
   const quiet = useQuietMotion()
   const [phase, stage] = useState(runtime && !quiet ? 0 : 3)
   useEffect(() => {
@@ -609,13 +624,21 @@ function Boards({ app, data, runtime }: { app: App; data: Snapshot; runtime: boo
             {tr('Properties')}
           </button>
         )}
+        <OperationsLauncher />
       </div>
       <div
         ref={grid}
         className={'boards ' + (runtime ? 'viewer ' : '') + (dragging ? 'dragging ' : '') + mobile}
         style={{ gridTemplateColumns: 'minmax(0,1fr) ' + column2 + ' ' + column3 }}
       >
-        <Canvas data={data} app={app} runtime={runtime} initialized={phase >= 1} />
+        <Canvas
+          data={data}
+          app={app}
+          runtime={runtime}
+          initialized={phase >= 1}
+          heading={heading}
+          controls={controls}
+        />
         <div className="column second">
           {!hide[0] && splitter(0)}
           {hide[0] ? (

@@ -183,7 +183,8 @@ export function PublishDock({
   const Tag = builder ? 'div' : 'footer'
   return (
     <Tag
-      className={builder ? 'tools publishStrip' : 'miniDock publishStrip'}
+      className={builder ? 'publishStrip' : 'miniDock publishStrip'}
+      role={builder ? 'group' : undefined}
       aria-label={tr('Workspace controls')}
     >
       <button
@@ -211,6 +212,17 @@ export function PublishDock({
               >
                 <Play />
               </button>
+              {builder && (
+                <button
+                  className="dockReview"
+                  title={tr('Review changes')}
+                  aria-label={tr('Review changes')}
+                  onClick={() => modal('delivery')}
+                >
+                  <FileDiff />
+                  <span>{tr('Review')}</span>
+                </button>
+              )}
             </>
           )}
           {!released && (

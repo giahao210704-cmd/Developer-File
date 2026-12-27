@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { timing, useQuietMotion } from './motion'
+import { useConversationScroll } from './Conversation'
 import {
   ArrowUp,
   Bot,
@@ -87,7 +88,6 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
   const slot = slots.find((w) => w.id === id) ?? slots[0]
   const [area, open] = useState('Conversation')
   const [block, focus] = useState(app.askEnabled === false ? 'agent_slots' : 'ask_oracle')
-  const reduced = useQuietMotion()
   const documentInput = useRef<HTMLInputElement>(null)
   const token = useRef<HTMLInputElement>(null)
   const [draft, write] = useState('')
@@ -99,7 +99,8 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
   const [error, fail] = useState('')
   const [file, attach] = useState<File>()
   const controller = useRef<AbortController | null>(null)
-  const feed = useRef<HTMLDivElement>(null)
+  const conversation = useConversationScroll()
+  const [submitted, remember] = useState('')
   const {
     data: info,
     isError,
@@ -126,10 +127,9 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
   const chosen = tools.includes(tool) ? tool : 'none'
   const getToken = () => token.current?.value.trim() ?? ''
   useEffect(() => () => controller.current?.abort(), [])
-  useEffect(() => {
-    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight
-  }, [last, busy, area])
   function reset(clearInput = true) {
+    conversation.follow()
+    remember('')
     save([])
     fail('')
     if (clearInput) write('')
@@ -144,6 +144,8 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
       return fail('Use a gateway token, never a model key.')
     const task = new AbortController()
     controller.current = task
+    remember(question)
+    write('')
     fail('')
     wait(true)
     try {
@@ -207,10 +209,12 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
       const text = chat ? payload.choices?.[0]?.message.content : payload.output_text
       if (!text) throw Error('No verified model response')
       save((old) => [...old.slice(-19), { question, text, result: payload }])
-      write('')
+      remember('')
     } catch (e) {
-      if (!task.signal.aborted)
+      if (!task.signal.aborted) {
+        write(question)
         fail(e instanceof Error && !(e instanceof z.ZodError) ? e.message : 'No verified model response')
+      }
     } finally {
       wait(false)
     }
@@ -398,19 +402,19 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                 <small>{tr(chat ? 'Stateless' : 'Session memory · 15 min')}</small>
               </div>
               {info.tokenRequired && access}
-              <div className="arThread" ref={feed} aria-live="polite">
+              <div
+                className="arThread"
+                ref={conversation.feed}
+                onScroll={conversation.onScroll}
+                aria-live="polite"
+              >
                 {!slot ? (
                   <div role="alert">{tr('No authorized slots')}</div>
                 ) : (
-                  !turns.length && <BlockContext {...{ app, data, slot, block }} />
+                  !turns.length && !submitted && <BlockContext {...{ app, data, slot, block }} />
                 )}
                 {turns.map(({ question, text, result }) => (
-                  <motion.article
-                    key={result.id}
-                    initial={reduced ? false : { opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: reduced ? 0 : timing.panel, ease: timing.ease }}
-                  >
+                  <article key={result.id}>
                     <div className="arQuestion">{question}</div>
                     <strong>
                       <Bot />
@@ -442,14 +446,15 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                       {result.metadata.trace.map((t) => tr(names[t] ?? t)).join(' · ')}{' '}
                       {result.usage && ' · ' + result.usage.total_tokens + ' tokens'}
                     </small>
-                  </motion.article>
+                  </article>
                 ))}
+                {submitted && <div className="arQuestion">{submitted}</div>}
                 {busy && (
                   <div role="status">
-                    <LoaderCircle className="opsWorking" /> {tr('Processing')}
+                    <LoaderCircle className="opsWorking" /> {tr('Preparing an answer')}
                   </div>
                 )}
-                {last && !busy && slot && (
+                {last && !busy && !submitted && slot && (
                   <div className="arFollow">
                     <button onClick={() => set({ modal: 'message:answer', replyDraft: last.text })}>
                       <Mail />
@@ -462,7 +467,13 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                   </div>
                 )}
               </div>
+              {conversation.jump}
               <div className="arCompose">
+                {submitted && error && !busy && !disabled && draft.trim() === submitted && (
+                  <button type="button" className="link" onClick={() => void run()}>
+                    {tr('Retry')}
+                  </button>
+                )}
                 {(error || disabled) && (
                   <p role="alert">{tr(error || (!slot ? 'No authorized slots' : 'Gateway offline'))}</p>
                 )}

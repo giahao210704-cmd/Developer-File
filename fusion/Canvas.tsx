@@ -1,9 +1,17 @@
 import { examples, planChange } from './BusinessIntent'
 import { reason } from './framework'
 import { PageFrame } from './PageFrame'
+import { useConversationScroll } from './Conversation'
 import { isWorkerRequest, workerNumber } from './worker-intent'
 import { tr, phrase } from './locale'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import {
   DndContext,
   KeyboardSensor,
@@ -160,7 +168,12 @@ function Count({ value, unit }: { value: number; unit: string }) {
     })
     return () => a.stop()
   }, [value, unit, reduce])
-  return <span className="countValue" data-final={formatCount(value,unit)}><span ref={ref} aria-hidden="true" /><span className="sr-only">{formatCount(value,unit)}</span></span>
+  return (
+    <span className="countValue" data-final={formatCount(value, unit)}>
+      <span ref={ref} aria-hidden="true" />
+      <span className="sr-only">{formatCount(value, unit)}</span>
+    </span>
+  )
 }
 function Key({ color, text }: { color: string; text: string }) {
   return (
@@ -755,10 +768,7 @@ function Ask({
   const team = route?.team ?? app.teams?.find((t) => t.id === scope)?.release
   const record = (data.rows ?? records).find((r) => r[0] === scope)
   const [messages, saveChat] = useState<string[][]>([])
-  const chat = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (chat.current) chat.current.scrollTop = chat.current.scrollHeight
-  }, [messages, proposal, finance])
+  const conversation = useConversationScroll()
   const [input, type] = useState(''),
     [reply, setReply] = useState('')
   const respond = (answer: string) => {
@@ -918,7 +928,12 @@ function Ask({
   return (
     <>
       {dock && (
-        <div ref={chat} className="chatLog auto stack" aria-live="polite">
+        <div
+          ref={conversation.feed}
+          onScroll={conversation.onScroll}
+          className="chatLog auto stack"
+          aria-live="polite"
+        >
           <div className="userBubble">{app.description}</div>
           <div className="chatBubble">
             <p>
@@ -1018,6 +1033,7 @@ function Ask({
           )}
         </div>
       )}
+      {dock && conversation.jump}
       <form
         className="ask"
         onSubmit={(e) => {
@@ -1174,19 +1190,24 @@ export function Canvas({
   data,
   runtime = false,
   initialized = true,
+  heading,
+  controls,
 }: {
+  heading: ReactNode
+  controls: ReactNode
   app: App
   data: Snapshot
   runtime?: boolean
   initialized?: boolean
 }) {
+  const host = useRef<HTMLDivElement>(null)
   const [layout, design] = useState(!runtime)
   const quiet = useQuietMotion()
   const selected = useStudio((s) => s.selected)
   const guided = useStudio((s) => s.guided)
   const [dock, chat] = useState(() => !!guided && !runtime && window.innerWidth >= 1181)
   useEffect(() => {
-    if (selected && !runtime) chat(false)
+    if (selected && !runtime && host.current && host.current.clientWidth < 620) chat(false)
   }, [selected, runtime])
   const [floating, float] = useState(false)
   const risk = app.widgets.some((w) => !w.table && w.binding === 'Inventory') && data.risk > 0
@@ -1195,7 +1216,10 @@ export function Canvas({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
   return (
-    <div className={'surface canvasHost ' + (runtime ? 'runtime' : layout ? 'blueprint' : '')}>
+    <div
+      ref={host}
+      className={'surface canvasHost ' + (runtime ? 'runtime' : layout ? 'blueprint' : '')}
+    >
       {dock && (
         <motion.aside
           className={'assistantDock ' + (floating ? 'floatingChat' : '')}
@@ -1212,138 +1236,141 @@ export function Canvas({
           <Ask app={app} data={data} runtime={false} dock />
         </motion.aside>
       )}
-      {!runtime && (
-        <div className="panelTitle">
-          <Icon
-            i={PanelLeft}
-            name="Build chat"
-            on={() => {
-              set({ selected: '' })
-              chat(!dock)
-            }}
-            active={dock}
-          />
-          <h3>{tr('Application Canvas')}</h3>
-          {dock && <Icon i={Settings2} name="App Settings" on={() => chat(false)} />}
-          <div className="viewSwitch">
-            <button aria-pressed={layout} onClick={() => design(true)}>
-              {tr('Layout')}
-            </button>
-            <button aria-pressed={!layout} onClick={() => design(false)}>
-              {tr('Data')}
-            </button>
-          </div>
-          <button className="link" onClick={() => modal('section')}>
-            <Plus />
-            {tr('Section')}
-          </button>
-          <button className="btn mini" onClick={() => modal('widget')}>
-            <Plus />
-            {tr('Add widget')}
-          </button>
-        </div>
-      )}
-      <div className={'canvas ' + (runtime ? 'auto' : 'fixedCanvas')}>
-        {runtime && (
-          <div className="runtimeHeading">
-            <Corner />
-            <div className="eyebrow">
-              {app.widgets.length > 0 && app.widgets.every((w) => w.table)
-                ? 'Read-only · ' +
-                  Array.from(new Set(app.widgets.map((w) => w.table!.snapshot.provider))).join(' + ')
-                : tr(app.source) +
-                  ' · VND' +
-                  (data.revision
-                    ? ' · Jupyter · ' + data.revision.slice(0, 8) + ' · ' + tr('Includes estimates')
-                    : '') +
-                  (data.storage === 'adb' ? ' · Autonomous Database' : '')}
-            </div>
-            <h1>{tr(app.name)}</h1>
-            {app.subtitle && <p>{app.subtitle}</p>}
-          </div>
-        )}
-        {dock && app.askEnabled !== false && (
-          <button className="canvasAsk" onClick={() => chat(false)}>
-            <span className="oracleRing" />
-            {tr('Ask Oracle')}
-            <ArrowUpRight />
-          </button>
-        )}
-        {!dock && (!runtime || app.askEnabled !== false) && (
-          <Ask app={app} data={data} runtime={runtime} />
-        )}
-        {app.summary &&
-          (runtime ? (
-            <motion.section
-              className={'execInsight ' + (risk ? 'atRisk' : '')}
-              initial={quiet ? false : { opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: timing.widget, ease: timing.ease }}
-            >
-              <h2>
-                {risk
-                  ? phrase(
-                      data.risk + ' SKUs Need Replenishment Across ' + data.stores + ' Stores',
-                      data.risk + ' SKU cần bổ sung tại ' + data.stores + ' cửa hàng',
-                      data.stores + '店舗で' + data.risk + '品目の補充が必要です',
-                      'يلزم تجديد مخزون ' + data.risk + ' صنفًا في ' + data.stores + ' متجرًا',
-                    )
-                  : tr('Executive Summary')}
-              </h2>
-              <p>{summary(app, data)}</p>
-            </motion.section>
-          ) : (
-            <Summary app={app} data={data} />
-          ))}
-        <DndContext
-          id="dashboard"
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={({ active, over }) => {
-            if (!over || active.id === over.id) return
-            edit({
-              widgets: arrayMove(
-                app.widgets,
-                app.widgets.findIndex((w) => w.id === active.id),
-                app.widgets.findIndex((w) => w.id === over.id),
-              ),
-            })
-          }}
-        >
-          {initialized ? (
-            <SortableContext items={app.widgets} strategy={rectSortingStrategy}>
-              <GridFrame runtime={runtime} selected={selected} key={String(layout)}>
-                <div className="grid12">
-                  {app.widgets.map((w, i) => (
-                    <Tile
-                      key={w.id}
-                      layout={layout}
-                      w={w}
-                      app={app}
-                      data={data}
-                      runtime={runtime}
-                      index={i}
-                    />
-                  ))}
-                </div>
-              </GridFrame>
-            </SortableContext>
-          ) : (
-            <div className="skeleton" />
-          )}
-        </DndContext>
-        {!app.widgets.length && (
-          <Empty>
-            <Boxes />
-            <h3>{tr('Start with a widget')}</h3>Use Ask AI or choose a section from the library.
-          </Empty>
-        )}
+      <div className="canvasColumn">
+        {heading}
         {!runtime && (
-          <button className="dashed" onClick={() => modal('section')}>
-            <Plus />
-            {tr('Add section')}
-          </button>
+          <div className="panelTitle">
+            <Icon
+              i={PanelLeft}
+              name="Build chat"
+              on={() => {
+                set({ selected: '' })
+                chat(!dock)
+              }}
+              active={dock}
+            />
+            <h3>{tr('Application Canvas')}</h3>
+            <div className="viewSwitch">
+              <button aria-pressed={layout} onClick={() => design(true)}>
+                {tr('Layout')}
+              </button>
+              <button aria-pressed={!layout} onClick={() => design(false)}>
+                {tr('Data')}
+              </button>
+            </div>
+            <button className="link" onClick={() => modal('section')}>
+              <Plus />
+              {tr('Section')}
+            </button>
+            <button className="btn mini" onClick={() => modal('widget')}>
+              <Plus />
+              {tr('Add widget')}
+            </button>
+          </div>
         )}
+        <div className={'canvas ' + (runtime ? 'auto' : 'fixedCanvas')}>
+          {runtime && (
+            <div className="runtimeHeading">
+              <Corner />
+              <div className="eyebrow">
+                {app.widgets.length > 0 && app.widgets.every((w) => w.table)
+                  ? 'Read-only · ' +
+                    Array.from(new Set(app.widgets.map((w) => w.table!.snapshot.provider))).join(' + ')
+                  : tr(app.source) +
+                    ' · VND' +
+                    (data.revision
+                      ? ' · Jupyter · ' + data.revision.slice(0, 8) + ' · ' + tr('Includes estimates')
+                      : '') +
+                    (data.storage === 'adb' ? ' · Autonomous Database' : '')}
+              </div>
+              <h1>{tr(app.name)}</h1>
+              {app.subtitle && <p>{app.subtitle}</p>}
+            </div>
+          )}
+          {dock && app.askEnabled !== false && (
+            <button className="canvasAsk" onClick={() => chat(false)}>
+              <span className="oracleRing" />
+              {tr('Ask Oracle')}
+              <ArrowUpRight />
+            </button>
+          )}
+          {!dock && (!runtime || app.askEnabled !== false) && (
+            <Ask app={app} data={data} runtime={runtime} />
+          )}
+          {app.summary &&
+            (runtime ? (
+              <motion.section
+                className={'execInsight ' + (risk ? 'atRisk' : '')}
+                initial={quiet ? false : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: timing.widget, ease: timing.ease }}
+              >
+                <h2>
+                  {risk
+                    ? phrase(
+                        data.risk + ' SKUs Need Replenishment Across ' + data.stores + ' Stores',
+                        data.risk + ' SKU cần bổ sung tại ' + data.stores + ' cửa hàng',
+                        data.stores + '店舗で' + data.risk + '品目の補充が必要です',
+                        'يلزم تجديد مخزون ' + data.risk + ' صنفًا في ' + data.stores + ' متجرًا',
+                      )
+                    : tr('Executive Summary')}
+                </h2>
+                <p>{summary(app, data)}</p>
+              </motion.section>
+            ) : (
+              <Summary app={app} data={data} />
+            ))}
+          <DndContext
+            id="dashboard"
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={({ active, over }) => {
+              if (!over || active.id === over.id) return
+              edit({
+                widgets: arrayMove(
+                  app.widgets,
+                  app.widgets.findIndex((w) => w.id === active.id),
+                  app.widgets.findIndex((w) => w.id === over.id),
+                ),
+              })
+            }}
+          >
+            {initialized ? (
+              <SortableContext items={app.widgets} strategy={rectSortingStrategy}>
+                <GridFrame runtime={runtime} selected={selected} key={String(layout)}>
+                  <div className="grid12">
+                    {app.widgets.map((w, i) => (
+                      <Tile
+                        key={w.id}
+                        layout={layout}
+                        w={w}
+                        app={app}
+                        data={data}
+                        runtime={runtime}
+                        index={i}
+                      />
+                    ))}
+                  </div>
+                </GridFrame>
+              </SortableContext>
+            ) : (
+              <div className="skeleton" />
+            )}
+          </DndContext>
+          {!app.widgets.length && (
+            <Empty>
+              <Boxes />
+              <h3>{tr('Start with a widget')}</h3>Use Ask AI or choose a section from the library.
+            </Empty>
+          )}
+          {!runtime && (
+            <button className="dashed" onClick={() => modal('section')}>
+              <Plus />
+              {tr('Add section')}
+            </button>
+          )}
+        </div>
+        <footer className="canvasFooter">{controls}</footer>
       </div>
     </div>
   )

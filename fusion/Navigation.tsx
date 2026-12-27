@@ -316,20 +316,26 @@ export function Navigation({
       >
         <span className="appEmblem">{mobile ? <X /> : <Emblem />}</span>
       </button>
-      <button
-        className="opsLaunch"
-        aria-label={tr('Operations console')}
-        title={tr('Operations console')}
-        onClick={() => modal('operations')}
-      >
-        <Logo />
-      </button>
+      {!['builder', 'preview', 'workspace'].includes(screen) && <OperationsLauncher />}
       {mobile && (
         <button className="railScrim" aria-label={tr('Dismiss')} onClick={() => drawer(false)} />
       )}
       {nav}
       <div className="redContent">{children}</div>
     </div>
+  )
+}
+
+export function OperationsLauncher() {
+  return (
+    <button
+      className="opsLaunch"
+      aria-label={tr('Operations console')}
+      title={tr('Operations console')}
+      onClick={() => modal('operations')}
+    >
+      <Logo />
+    </button>
   )
 }
 

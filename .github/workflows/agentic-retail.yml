@@ -80,6 +80,7 @@ jobs:
             fusion-agent-mvp/cli/
             fusion-agent-mvp/ops/
             fusion-agent-mvp/compose.yaml
+            fusion-agent-mvp/compose.runtime.yaml
             fusion-agent-mvp/compose.rainbow.yaml
             fusion-agent-mvp/compose.linux.yaml
             fusion-agent-mvp/observability/

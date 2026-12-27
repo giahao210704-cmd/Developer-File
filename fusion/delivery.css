@@ -316,17 +316,8 @@
   font-size: 12px;
 }
 @media (min-width: 1181px) {
-  .screen-builder .boards:has(.assistantDock:not(.floatingChat)) .canvasHost {
-    padding-inline-start: 32%;
-  }
-  .screen-builder .boards:has(.assistantDock:not(.floatingChat)) .assistantDock {
-    width: 32%;
-  }
-  .screen-builder .canvasHost:has(.assistantDock:not(.floatingChat)) .fixedCanvas .unit {
-    height: clamp(130px, 19vh, 172px) !important;
-  }
   .screen-builder .canvasHost:has(.assistantDock:not(.floatingChat)) .fixedCanvas .tile {
-    padding: 18px;
+    padding: 12px;
   }
 }
 /* Change review and Oracle compiler */

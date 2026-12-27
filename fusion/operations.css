@@ -45,11 +45,9 @@
   top: 15px;
   flex-direction: row;
 }
-.redFrame[data-immersive='true'] .bar {
+.redFrame[data-immersive='true'] .canvasHost:not(:has(> .assistantDock:not(.floatingChat))) .bar,
+.redFrame[data-immersive='true'] .assistantDock:not(.floatingChat) > .panelTitle {
   padding-inline-start: 60px;
-}
-.redFrame[data-immersive='true'] .runtimeHeading {
-  padding-inline-start: 34px;
 }
 .edgeName {
   position: absolute;
@@ -102,6 +100,16 @@
 .opsLaunch .logo {
   width: 25px;
   color: #fff;
+}
+.boardsWrap :is(.bar, .mobileTabs) .opsLaunch {
+  position: static;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+.boardsWrap .opsLaunch .logo {
+  width: 20px;
 }
 [dir='rtl'] .edgeTab > .lucide {
   transform: scaleX(-1);
@@ -309,6 +317,15 @@
   }
 }
 @media (max-width: 950px) {
+  .boardsWrap .bar .opsLaunch {
+    display: none;
+  }
+  .boardsWrap .mobileTabs {
+    padding-inline-end: 6px;
+  }
+  .boardsWrap .mobileTabs .opsLaunch {
+    display: flex;
+  }
   .edgeTab.desktopPull {
     display: none;
   }

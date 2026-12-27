@@ -130,6 +130,8 @@
   "Test workflow": ["Chạy thử quy trình", "ワークフローのテスト", "اختبار سير العمل"],
   "Review dependencies": ["Xem các thành phần liên kết", "依存関係の確認", "مراجعة التبعيات"],
   "Build chat": ["Trợ lý thiết kế", "作成チャット", "مساعد التصميم"],
+  "Jump to latest reply": ["Đến phản hồi mới", "最新の返信へ", "الانتقال إلى أحدث رد"],
+  "Preparing an answer": ["Đang chuẩn bị câu trả lời", "回答を準備しています", "جارٍ تحضير الإجابة"],
   "Review the proposed changes.": ["Kiểm tra đề xuất trước khi áp dụng.", "変更案を確認してください。", "راجع التغييرات المقترحة."],
   "Applied changes": ["Đã áp dụng thay đổi", "変更を適用しました", "تم تطبيق التغييرات"],
   "Apply changes": ["Áp dụng thay đổi", "変更を適用", "تطبيق التغييرات"],
