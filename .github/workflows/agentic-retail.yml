@@ -36,18 +36,27 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt oci==2.195.1
       - name: Build, lint, type-check and test in Chromium
         run: |
           export CHROMIUM="$(command -v google-chrome)"
           test -x "$CHROMIUM"
           bash deploy/runbook.sh build
+      - name: Package the static site, offline HTML and editable frontend
+        run: npm run release:frontend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-frontend
+          path: frontend-release/
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify the pinned Oracle compiler and validate a sample draft
         run: |
           bash fusion-agent-mvp/cli/install-oracle.sh
           node --test fusion-agent-mvp/test/oracle.test.mjs
       - name: Check formatting and gateway coverage
         run: |
+          docker compose -f fusion-agent-mvp/compose.runtime.yaml config --quiet
           npm run check:ops
           npm run test:gateway
           cat coverage/gateway.json >> "$GITHUB_STEP_SUMMARY"

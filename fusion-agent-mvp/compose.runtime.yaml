@@ -1,0 +1,30 @@
+# Local synthetic data. The only published port is the Node gateway on loopback.
+name: fusion-agent-runtime
+services:
+  studio:
+    build:
+      context: ..
+      dockerfile: deploy/Containerfile
+    image: ${RUNTIME_STUDIO_IMAGE:-fusion-studio:runtime}
+    volumes:
+      - studio-dev:/data
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+  gateway:
+    image: ${RUNTIME_NODE_IMAGE:-fusion-node:runtime}
+    build:
+      context: ./gateway
+    ports:
+      - "127.0.0.1:${RUNTIME_PORT:-3012}:8080"
+    depends_on:
+      studio:
+        condition: service_healthy
+    environment:
+      STUDIO_BACKEND: http://studio:3000
+      STUDIO_LOCAL_RUNTIME: "1"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777,nosuid,nodev,noexec"]
+volumes:
+  studio-dev:

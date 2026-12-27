@@ -1,5 +1,7 @@
 *
 !server.mjs
+!agent-runtime.mjs
+!runtime-tools.mjs
 !Thiết kế.json
 !oracle.mjs
 !vendor/

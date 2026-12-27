@@ -153,6 +153,10 @@ export function Framework({
             </select>
           </label>
           <span>{tr(app.name)}</span>
+          <button className="btn" aria-label={tr('Agent runtime')} title={tr('Agent runtime')} onClick={() => modal('agent-runtime:' + w.id)}>
+            <Bot />
+            <span>{tr('Agent runtime')}</span>
+          </button>
         </div>
         <div role="group" className="frameworkTabs" aria-label={tr('Framework')}>
           {layers.map((layer, i) => {

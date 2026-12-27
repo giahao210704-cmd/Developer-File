@@ -121,8 +121,8 @@
     font-size: clamp(43px, 4.35vw, 65px);
   }
   .newWorkspace .bloom {
-    width: clamp(300px, 32%, 540px);
-    bottom: -6%;
+    width: clamp(320px, 36%, 620px);
+    bottom: -2%;
     right: -4%;
   }
   .newScope select,

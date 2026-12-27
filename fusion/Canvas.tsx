@@ -20,7 +20,8 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { animate, motion, useReducedMotion } from 'motion/react'
+import { animate, motion } from 'motion/react'
+import { timing, useQuietMotion } from './motion'
 import {
   ArrowDown,
   ArrowUp,
@@ -135,20 +136,31 @@ export function Summary({ app, data }: { app: App; data: Snapshot }) {
     </motion.section>
   )
 }
+function formatCount(value: number, unit: string) {
+  return unit === 'B VND' ? compact(value) : Math.round(value) + (unit === '%' ? '%' : '')
+}
 function Count({ value, unit }: { value: number; unit: string }) {
   const ref = useRef<HTMLSpanElement>(null)
-  const reduce = useReducedMotion()
+  const reduce = useQuietMotion()
+  const displayed = useRef({ value: 0, unit })
   useEffect(() => {
     const el = ref.current!
-    const a = animate(0, value, {
-      duration: reduce ? 0 : 0.6,
-      onUpdate: (n) => {
-        el.textContent = unit === 'B VND' ? compact(n) : Math.round(n) + (unit === '%' ? '%' : '')
-      },
+    function render(n: number) {
+      displayed.current = { value: n, unit }
+      const text = formatCount(n, unit)
+      if (el.textContent !== text) el.textContent = text
+    }
+    const from = displayed.current.unit === unit ? displayed.current.value : 0
+    if (reduce || from === value) return render(value)
+    render(from)
+    const a = animate(from, value, {
+      duration: timing.number,
+      ease: timing.ease,
+      onUpdate: render,
     })
     return () => a.stop()
   }, [value, unit, reduce])
-  return <span ref={ref}>{value}</span>
+  return <span className="countValue" data-final={formatCount(value,unit)}><span ref={ref} aria-hidden="true" /><span className="sr-only">{formatCount(value,unit)}</span></span>
 }
 function Key({ color, text }: { color: string; text: string }) {
   return (
@@ -556,7 +568,7 @@ function Tile({
     })
   const open = () => set({ selected: w.id })
   const Symbol = icons[w.binding]
-  const reduced = useReducedMotion()
+  const reduced = useQuietMotion()
   function start(e: PointerEvent<HTMLButtonElement>) {
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -580,13 +592,14 @@ function Tile({
       }}
     >
       <motion.article
-        layout={!isDragging && !size ? 'position' : false}
+        layout={!isDragging && !size && !reduced ? 'position' : false}
         initial={reduced ? false : { opacity: 0, scale: 0.97, y: 5 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{
-          duration: 0.3,
-          delay: Math.min(index, 5) * 0.055,
-          layout: { type: 'spring', duration: 0.3, bounce: 0.06 },
+          duration: timing.widget,
+          delay: Math.min(index, 5) * timing.stagger,
+          ease: timing.ease,
+          layout: { type: 'spring', duration: timing.reflow, bounce: 0.06 },
         }}
         className={'tile ' + (!runtime && selected ? 'selected' : '')}
         style={{ '--tint': colors[w.binding] } as CSSProperties}
@@ -1092,7 +1105,8 @@ function Ask({
             {data.storage && <option value="retail-insights">{tr('Retail intelligence')}</option>}
           </select>
         )}
-        <button aria-label={tr('Ask')} disabled={!input.trim() || loading}>
+        <Icon name="Agent runtime" i={Bot} on={() => modal('agent-runtime:' + scope)} />
+        <button type="submit" aria-label={tr('Ask')} disabled={!input.trim() || loading}>
           <SendHorizontal />
         </button>
       </form>
@@ -1167,6 +1181,7 @@ export function Canvas({
   initialized?: boolean
 }) {
   const [layout, design] = useState(!runtime)
+  const quiet = useQuietMotion()
   const selected = useStudio((s) => s.selected)
   const guided = useStudio((s) => s.guided)
   const [dock, chat] = useState(() => !!guided && !runtime && window.innerWidth >= 1181)
@@ -1184,9 +1199,9 @@ export function Canvas({
       {dock && (
         <motion.aside
           className={'assistantDock ' + (floating ? 'floatingChat' : '')}
-          initial={{ opacity: 0, x: -16 }}
+          initial={quiet ? false : { opacity: 0, x: document.dir === 'rtl' ? 16 : -16 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.24 }}
+          transition={{ duration: timing.panel, ease: timing.ease }}
         >
           <div className="panelTitle">
             <Sparkles />
@@ -1261,9 +1276,9 @@ export function Canvas({
           (runtime ? (
             <motion.section
               className={'execInsight ' + (risk ? 'atRisk' : '')}
-              initial={{ opacity: 0, y: 4 }}
+              initial={quiet ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
+              transition={{ duration: timing.widget, ease: timing.ease }}
             >
               <h2>
                 {risk

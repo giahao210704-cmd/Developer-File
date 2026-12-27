@@ -6,7 +6,6 @@ import {
   X,
   Users,
   Headset,
-  LoaderCircle,
   Check,
   LayoutGrid,
   Workflow,
@@ -14,14 +13,14 @@ import {
   StopCircle,
   Plus,
 } from 'lucide-react'
-import { useReducedMotion } from 'motion/react'
+import { useQuietMotion, usePaperMotion, revealStage } from './motion'
 import { activate, go, modal, set, useStudio } from './store'
 import { check, definition, sources } from './schema'
 import { Logo } from './ui'
 import { modules } from './Navigation'
 import { ModuleDirectory } from './ModuleLayer'
 import { Backdrop } from './Backdrop'
-import { prepare, generationPlan, stages } from './Generate'
+import { prepare, generationPlan, GenerationProgress } from './Generate'
 import { tr, phrase, LanguagePicker } from './locale'
 import { invoiceGraph } from './control'
 
@@ -37,7 +36,9 @@ export function Home() {
   const [context, scope] = useState<string>(contexts[0]),
     [menu, show] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
-  const reduced = useReducedMotion()
+  const reduced = useQuietMotion()
+  const scene = useRef<HTMLElement>(null)
+  usePaperMotion(scene, !directory)
   const [name, rename] = useState(() => {
     try {
       return localStorage.getItem('studio.name') || 'Linh Trần'
@@ -108,7 +109,7 @@ export function Home() {
       for await (const n of generationPlan(draft, controller.signal)) {
         if (controller.signal.aborted) return
         progress(n)
-        if (!reduced) await new Promise((resolve) => setTimeout(resolve, 180))
+        await revealStage(controller.signal, reduced)
       }
       if (controller.signal.aborted) return
       const result = definition.parse(draft)
@@ -150,11 +151,13 @@ export function Home() {
     )
   return (
     <section
+      ref={scene}
       className="startPage"
       onPointerMove={(e) => {
-        if (!reduced && e.pointerType === 'mouse') {
-          e.currentTarget.style.setProperty('--px', (e.clientX / window.innerWidth - 0.5) * 14 + 'px')
-          e.currentTarget.style.setProperty('--py', (e.clientY / window.innerHeight - 0.5) * 12 + 'px')
+        if (!reduced && e.pointerType === 'mouse' && !e.currentTarget.hasAttribute('data-still')) {
+          const art = e.currentTarget.querySelector<HTMLElement>('.paperArt')!
+          art.style.setProperty('--px', Math.round((e.clientX / window.innerWidth - 0.5) * 14) + 'px')
+          art.style.setProperty('--py', Math.round((e.clientY / window.innerHeight - 0.5) * 12) + 'px')
         }
       }}
       onKeyDown={(e) => {
@@ -346,11 +349,7 @@ export function Home() {
         </form>
         {error && <p role="alert">{error}</p>}
         {busy ? (
-          <div className="startProcessing" role="status">
-            <LoaderCircle />
-            {tr(stages[step])}
-            <progress value={step + 1} max="8" />
-          </div>
+          <GenerationProgress step={step} />
         ) : (
           <div className="startSuggestions">
             {(context === 'Workflows'

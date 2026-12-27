@@ -3,7 +3,8 @@ import { executiveBrief, planChange } from './BusinessIntent'
 import { tr } from './locale'
 import { useRef, useState, useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { timing, usePaperMotion, useQuietMotion, revealStage } from './motion'
 import {
   ArrowLeft,
   Bot,
@@ -141,8 +142,9 @@ export async function* generationPlan(app: App, signal: AbortSignal) {
           for (const line of lines)
             if (line.startsWith('data: ')) {
               const event = JSON.parse(line.slice(6))
-              if (event.index !== index || !event.ok) throw Error('Failed to validate ' + stages[index])
-              if (event.schema) Object.assign(app, definition.parse(event.schema))
+              if (index >= stages.length || event.index !== index || event.ok !== true)
+                throw Error('Generation interrupted. Retry your request.')
+              if (index === stages.length - 1) Object.assign(app, definition.parse(event.schema))
               yield index++
             }
         }
@@ -157,6 +159,43 @@ export async function* generationPlan(app: App, signal: AbortSignal) {
   }
   for (const i of stages.keys()) yield i
 }
+export function GenerationProgress({ step }: { step: number }) {
+  const quiet = useQuietMotion()
+  const stage = Math.max(0, step)
+  const label = tr(stages[stage])
+  return (
+    <div className="generateMeter" data-stage={stage}>
+      <div className="generationLabel" role="status" aria-atomic="true">
+        {stage === stages.length - 1 ? <Check /> : <LoaderCircle className="spin" />}
+        <motion.span
+          key={label}
+          initial={quiet ? false : { opacity: 0.3, y: 3 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: timing.hover }}
+        >
+          {label}
+        </motion.span>
+        <b dir="ltr">
+          {stage + 1} / {stages.length}
+        </b>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={tr('Generating application')}
+        aria-valuenow={stage + 1}
+        aria-valuemin={0}
+        aria-valuemax={stages.length}
+        aria-valuetext={label}
+      >
+        <motion.div
+          initial={quiet ? false : { scaleX: 0 }}
+          animate={{ scaleX: (stage + 1) / stages.length }}
+          transition={{ duration: quiet ? 0 : timing.hover, ease: timing.ease }}
+        />
+      </div>
+    </div>
+  )
+}
 export function Generate() {
   const [prompt, type] = useState('')
   const [source, choose] = useState<App['source']>(sources[0])
@@ -164,9 +203,9 @@ export function Generate() {
   const [step, progress] = useState(-1)
   const [preview, show] = useState<App>()
   const [data, setData] = useState<Snapshot>()
-  const panel = useRef<HTMLDivElement>(null)
+  const scene = useRef<HTMLElement>(null)
   const abort = useRef<AbortController | null>(null)
-  const reduce = useReducedMotion()
+  const reduce = useQuietMotion()
   useEffect(() => () => abort.current?.abort(), [])
   const create = useMutation({
     mutationFn: async () => {
@@ -175,9 +214,16 @@ export function Generate() {
       if (!prompt.trim()) throw Error('Describe the application first.')
       const draft = prepare(prompt.trim(), domain, source)
       const result: App = { ...draft, widgets: [], comms: [], nodes: [], edges: [] }
+      progress(0)
+      show(undefined)
+      setData(undefined)
       for await (const i of generationPlan(draft, controller.signal)) {
         if (controller.signal.aborted) throw Error('Cancelled.')
-        if (i === 1) setData(await readRetail(draft.source))
+        if (i === 1) {
+          const snapshot = await readRetail(draft.source)
+          controller.signal.throwIfAborted()
+          setData(snapshot)
+        }
         if (i === 2)
           result.agents = draft.agents.filter((a) => draft.widgets.some((w) => w.agent === a.id))
         if (i === 3) result.widgets = draft.widgets
@@ -192,44 +238,45 @@ export function Generate() {
           if (issues.length) throw Error(issues[0])
           definition.parse(result)
         }
+        if (i === stages.length - 1) {
+          const issues = check(draft)
+          if (issues.length) throw Error(issues[0])
+          Object.assign(result, draft)
+        }
         progress(i)
         show({ ...result })
-        if (!reduce) {
-          await new Promise<void>((done) => requestAnimationFrame(() => done()))
-          await panel.current?.querySelector('.running')?.animate(
-            [
-              { opacity: 0.4, transform: 'translateY(5px)' },
-              { opacity: 1, transform: 'none' },
-            ],
-            { duration: 325, easing: 'ease-out' },
-          ).finished
-        }
+        await revealStage(controller.signal, reduce)
       }
       if (controller.signal.aborted) throw Error('Cancelled.')
       return result
     },
     onSuccess: (app) => activate(app, true),
   })
+  usePaperMotion(scene, !create.isPending)
   if (create.isPending)
     return (
       <div className="generate generating">
-        <div className="generation" ref={panel}>
+        <div className="generation">
           <div className="stack">
-            <h1>Generating application</h1>
-            <div aria-live="polite" className="stageList">
+            <h1>{tr('Generating application')}</h1>
+            <GenerationProgress step={step} />
+            <div className="stageList">
               {stages.map((name, i) => (
                 <div
-                  className={'stage ' + (i === step ? 'running' : i < step ? 'finished' : '')}
+                  className={
+                    'stage ' +
+                    (i < step || step === stages.length - 1 ? 'finished' : i === step ? 'running' : '')
+                  }
                   key={name}
                 >
-                  {i < step ? (
+                  {i < step || step === stages.length - 1 ? (
                     <Check />
                   ) : i === step ? (
                     <LoaderCircle className="spin" />
                   ) : (
                     <span>{i + 1}</span>
                   )}
-                  {name}
+                  {tr(name)}
                 </div>
               ))}
             </div>
@@ -246,7 +293,7 @@ export function Generate() {
             </button>
           </div>
           <div className="sheet stack">
-            <h2>{preview?.name}</h2>
+            <h2>{preview && tr(preview.name)}</h2>
             {step >= 2 && (
               <div className="chips">
                 {preview?.agents
@@ -255,7 +302,7 @@ export function Generate() {
                   .map((a) => (
                     <span key={a.id}>
                       <Bot />
-                      {a.name}
+                      {tr(a.name)}
                     </span>
                   ))}
               </div>
@@ -264,19 +311,30 @@ export function Generate() {
               <div className="grid2">
                 {preview.widgets.slice(0, 2).map((w) => (
                   <div className="tile" style={{ height: 235 }} key={w.id}>
-                    <strong>{w.title}</strong>
+                    <strong>{tr(w.title)}</strong>
                     <RenderWidget w={w} data={data} app={preview} />
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="skeleton" />
+              <div className="widgetGhost" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </div>
             )}
-            {step >= 4 && <p>{preview?.comms.length} communications configured</p>}
+            {step >= 4 && (
+              <p>
+                {tr('Communications')} · {preview?.comms.length}
+              </p>
+            )}
             {step >= 5 && preview && data && (
               <p>
-                {priorities(preview, data).length} priority actions · {preview.nodes.length} workflow
-                steps
+                {tr('Priority Actions')} · {priorities(preview, data).length} · {tr('Workflow')} ·{' '}
+                {preview.nodes.length}
               </p>
             )}
           </div>
@@ -284,7 +342,7 @@ export function Generate() {
       </div>
     )
   return (
-    <section className="newWorkspace">
+    <section className="newWorkspace" ref={scene}>
       <button className="backToApps" onClick={() => go('apps')}>
         <ArrowLeft />
         {tr('Back to applications')}
@@ -303,13 +361,17 @@ export function Generate() {
           </clipPath>
         </defs>
         <path fill="#c0d7d8" d="M120 323C19 164 339 -108 413 235Q439 348 335 427Z" />
-        <path fill="#95bab9" d="M322 552C-29 448 65 233 228 275Q402 299 468 526L430 615Z" />
+        <path
+          data-petal=""
+          fill="#95bab9"
+          d="M322 552C-29 448 65 233 228 275Q402 299 468 526L430 615Z"
+        />
         <path fill="url(#honey)" opacity=".94" d="M440 616Q253 300 436 259Q548 242 488 551Z" />
         <path fill="#d99083" d="M421 630Q452 498 554 410V630Z" />
-        <path fill="#b57442" d="M441 629C240 576 194 293 319 378Q381 418 441 629Z" />
-        <path fill="#f4d8a5" d="M420 630C253 490 409 318 449 476Q473 557 420 630Z" />
+        <path data-petal="" fill="#b57442" d="M441 629C240 576 194 293 319 378Q381 418 441 629Z" />
+        <path data-petal="" fill="#f4d8a5" d="M420 630C253 490 409 318 449 476Q473 557 420 630Z" />
         <path clipPath="url(#bloomCut)" filter="url(#fibres)" opacity=".26" d="M0 0H520V630H0Z" />
-        <g className="drift">
+        <g data-flock="">
           {Array.from({ length: 64 }, (_, i) => (
             <path
               key={i}

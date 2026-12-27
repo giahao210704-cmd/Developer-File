@@ -1,5 +1,7 @@
 # Fusion Agent MVP · DevOps
 
+Mở biểu tượng robot cạnh **Ask Oracle** để chạy [hội thoại, 6 khối ứng dụng và dịch vụ OCI](RUNTIME.md). Hướng dẫn có hợp đồng API, cách thử trên DEV và cấu hình ADB sau proxy IAM.
+
 Bản DEV có thể chạy hoàn toàn bằng dữ liệu tổng hợp. Mở **Applications → Retail Executive Workspace**. Dùng thẻ ở cạnh trái để mở điều hướng hoặc nút đỏ ở góc dưới bên phải để vào **Operations console**. Trong **Ask Oracle**, chọn **OpenAI · GLM** để mở hội thoại. **Local rules** đọc các chỉ số hiện có. Khi chọn nhà cung cấp, ứng dụng chỉ gọi mô hình sau khi máy chủ đã cấu hình khóa và kiểm tra mã truy cập.
 
 ## Kiến trúc

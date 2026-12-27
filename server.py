@@ -10,7 +10,7 @@ from allocation.advisor import check
 from allocation.reports import FORMATS, render
 from allocation.service import Conflict, DataError, PlanningService
 from assistant_api import Assistant
-from control import applications, identity
+from control import applications, identity, oci_ai
 from control.http import dispatch
 from control.storage import RunStore
 from generation_api import Generation
@@ -128,6 +128,8 @@ class Studio(SimpleHTTPRequestHandler, StudioAPI):
         self.reply(200, self.server.planner.execute(body))
 
     def do_POST(self):
+        if urlsplit(self.path).path == "/internal/oci":
+            return oci_ai.handle(self)
         if urlsplit(self.path).path == "/api/fusion/retail/ask":
             return dispatch(self, sample=True)
         if urlsplit(self.path).path == applications.PATH:

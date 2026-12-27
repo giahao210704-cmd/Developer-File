@@ -104,6 +104,15 @@ export function PromptInput({
           }}
         />
         <div className="briefActions">
+          {recording && (
+            <span className="dictationWave" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
           <button
             type="button"
             title={tr('Attach a brief')}

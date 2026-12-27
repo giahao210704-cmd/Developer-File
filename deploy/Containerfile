@@ -6,14 +6,17 @@ COPY requirements.txt .
 RUN --mount=type=bind,source=.,target=/source \
     if [ -d /source/.wheels ]; then pip install --no-cache-dir --no-index --find-links=/source/.wheels -r requirements.txt; \
     else pip install --no-cache-dir -r requirements.txt; fi
-RUN if [ "$INSTALL_OCI" = true ]; then pip install --no-cache-dir oci==2.160.0; fi
-RUN mkdir -m 755 /app/data && mkdir /data && chown "$STUDIO_UID:$STUDIO_UID" /data
-COPY --chmod=644 server.py studio_api.py generation_api.py source_api.py assistant_api.py .
-COPY control/ control/
-COPY --chmod=444 data/workflow.json data/CallAPI.json data/approved-tools.json /app/data/
-COPY allocation/ allocation/
-COPY dist/ dist/
-RUN chmod -R u=rwX,go=rX control allocation dist
+# Keep one application layer even on VFS builders which copy every intermediate filesystem.
+RUN --mount=type=bind,source=.,target=/source \
+    set -eu; \
+    if [ "$INSTALL_OCI" = true ]; then pip install --no-cache-dir oci==2.195.1; fi; \
+    install -d -m 755 /app/data; \
+    install -d -m 755 -o "$STUDIO_UID" -g "$STUDIO_UID" /data; \
+    cd /source; \
+    install -m 644 server.py studio_api.py generation_api.py source_api.py assistant_api.py /app/; \
+    install -m 444 data/workflow.json data/CallAPI.json data/approved-tools.json /app/data/; \
+    cp -R control allocation dist /app/; \
+    chmod -R u=rwX,go=rX /app/control /app/allocation /app/dist
 USER ${STUDIO_UID}:${STUDIO_UID}
 ENV WORKFLOW_DB=/data/studio-runs.sqlite3 BIND=0.0.0.0 PORT=3000 ALLOCATION_DB=/data/decisions.sqlite3 PYTHONDONTWRITEBYTECODE=1
 EXPOSE 3000

@@ -3,6 +3,8 @@ import http from 'node:http'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { capabilities, createRuntime, services } from './agent-runtime.mjs'
+import { RuntimeError, requireInput } from './runtime-tools.mjs'
 
 const design = JSON.parse(readFileSync(new URL('./Thiết kế.json', import.meta.url), 'utf8'))
 const providers = ['openai', 'glm']
@@ -41,10 +43,36 @@ export function configuration(env) {
       probe: checked(design[name].models, origin),
     }
   }
+  const token = env.STUDIO_ACCESS_TOKEN?.length >= 32 ? env.STUDIO_ACCESS_TOKEN : null
+  const oci =
+    token && env.STUDIO_OCI_SECRET?.length >= 32
+      ? {
+          key: env.STUDIO_OCI_SECRET,
+          operations: (env.STUDIO_OCI_OPERATIONS || '').split(',').map((s) => s.trim()),
+        }
+      : null
+  let mcp
+  if (env.STUDIO_MCP_URL) {
+    const url = new URL(env.STUDIO_MCP_URL)
+    if (
+      url.protocol !== 'https:' ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.search ||
+      !/^[a-zA-Z0-9_-]{1,64}$/.test(env.STUDIO_MCP_READ_TOOL || '')
+    )
+      throw Error('Invalid approved MCP reader')
+    mcp = { url: url.href, tool: env.STUDIO_MCP_READ_TOOL }
+  }
   return {
     backend,
+    oci,
+    mcp,
+    token,
+    local: env.STUDIO_LOCAL_RUNTIME === '1' && !env.STUDIO_PROXY_SECRET,
+    proxySecret: env.STUDIO_PROXY_SECRET,
     models,
-    token: env.STUDIO_ACCESS_TOKEN?.length >= 32 ? env.STUDIO_ACCESS_TOKEN : null,
     share: env.STUDIO_SHARE_AGGREGATES === 'true',
   }
 }
@@ -155,9 +183,9 @@ async function ask(config, input, transport) {
   if (typeof text !== 'string' || !text.trim()) throw Error('No model text')
   return { text: text.slice(0, 12000), model, provider }
 }
-function proxy(req, res, backend) {
+function proxy(req, res, backend, identity) {
   // Pass only headers needed by the existing app. An untrusted client cannot assert Fusion identity.
-  const headers = {}
+  const headers = { ...identity }
   for (const name of [
     'accept',
     'accept-language',
@@ -200,17 +228,76 @@ function valid(q) {
   )
 }
 function authorized(req, token) {
-  const actual = Buffer.from(req.headers.authorization || '')
-  const expected = Buffer.from('Bearer ' + token)
+  return equalSecret(req.headers.authorization, 'Bearer ' + token)
+}
+function equalSecret(value, secret) {
+  const actual = Buffer.from(value || '')
+  const expected = Buffer.from(secret)
   return actual.length === expected.length && timingSafeEqual(actual, expected)
+}
+// A Fusion IAM reverse proxy must remove caller-provided identity headers first.
+function trustedContext(req, config) {
+  if (
+    !config.proxySecret ||
+    config.proxySecret.length < 32 ||
+    !equalSecret(req.headers['x-studio-secret'], config.proxySecret)
+  )
+    return {}
+  const keys = [
+    'x-studio-secret',
+    'x-studio-subject',
+    'x-studio-roles',
+    'x-studio-teams',
+    'x-studio-trigger',
+    'x-studio-actor',
+  ]
+  if (keys.some((k) => req.headersDistinct[k]?.length > 1)) return {}
+  return Object.fromEntries(keys.filter((k) => req.headers[k]).map((k) => [k, req.headers[k]]))
+}
+async function ociRequest(config, input, transport) {
+  requireInput(input && Object.values(services).flat().includes(input.operation))
+  if (!config.oci?.operations.includes(input.operation))
+    throw new RuntimeError(503, 'OCI operation disabled')
+  const response = await transport(config.backend.origin + '/internal/oci', {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(45000),
+    headers: { 'Content-Type': 'application/json', 'X-OCI-Bridge': config.oci.key },
+    body: JSON.stringify(input),
+  })
+  if (!response.ok)
+    throw new RuntimeError(
+      [400, 413, 503].includes(response.status) ? response.status : 502,
+      'OCI request failed',
+    )
+  return await response.json()
+}
+async function jsonBody(req, max = 64000) {
+  let length = 0
+  const chunks = []
+  for await (const chunk of req) {
+    length += chunk.length
+    if (length > max) throw Error('Payload too large')
+    chunks.push(chunk)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString())
 }
 export function gateway(env = process.env, transport = fetch, log = console.log) {
   const config = configuration(env)
+  const runRuntime = createRuntime()
   const models = Object.fromEntries(providers.map((id) => [id, { ok: 0, error: 0 }]))
   const counters = { requests: 0, errors: 0, seconds: 0 }
   const buckets = levels.map(() => 0)
   let minute = 0,
     used = 0
+  function limited() {
+    const period = Math.floor(Date.now() / 60000)
+    if (period !== minute) {
+      minute = period
+      used = 0
+    }
+    return ++used > 30
+  }
   const metrics = http.createServer((req, res) => {
     if (req.url !== '/metrics') return send(res, 404, {})
     const lines = [
@@ -240,7 +327,13 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
       requestId = randomUUID()
     res.setHeader('X-Request-Id', requestId)
     const path = req.url.split('?')[0]
-    const route = path === '/api/devops/ask' ? 'chat' : path.startsWith('/api/') ? 'api' : 'ui'
+    const route =
+      path === '/api/devops/ask' || path.startsWith('/v1/')
+        ? 'chat'
+        : path.startsWith('/api/')
+          ? 'api'
+          : 'ui'
+    const identity = trustedContext(req, config)
     res.on('finish', () => {
       const seconds = (performance.now() - start) / 1000
       counters.requests++
@@ -274,9 +367,68 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
       }
       return send(res, ready ? 200 : 503, { ready })
     }
+    if (path === '/api/devops/capabilities') {
+      if (req.method !== 'GET') return send(res, 405, {})
+      return send(res, 200, capabilities(config))
+    }
+    const oci = path === '/api/devops/oci'
+    if (oci || path === '/v1/responses' || path === '/v1/chat/completions') {
+      if (req.method !== 'POST') return send(res, 405, {})
+      if (!config.token && (oci || !config.local))
+        return send(res, 503, { error: 'Gateway authentication is not configured' })
+      if (config.token && !authorized(req, config.token))
+        return send(res, 401, { error: 'Access denied' })
+      if (
+        req.headers['sec-fetch-site'] === 'cross-site' ||
+        (config.proxySecret && !identity['x-studio-subject'])
+      )
+        return send(res, 403, { error: 'Access denied' })
+      if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(res, 415, {})
+      if (limited()) return send(res, 429, { error: 'Rate limit' })
+      let provider
+      try {
+        const input = await jsonBody(req, oci ? 4200000 : 64000).catch((e) => {
+          throw new RuntimeError(e.message === 'Payload too large' ? 413 : 400, 'Invalid payload')
+        })
+        if (oci) return send(res, 200, await ociRequest(config, input, transport))
+        const session =
+          req.headers['x-studio-session'] ||
+          req.headers.cookie?.match(/(?:^|; *)studio_runtime=([a-f0-9-]{36})(?:;|$)/)?.[1] ||
+          randomUUID()
+        requireInput(/^[a-f0-9-]{36}$/.test(session))
+        if (!req.headers['x-studio-session'])
+          res.setHeader(
+            'Set-Cookie',
+            'studio_runtime=' + session + '; Path=/v1/; SameSite=Strict; HttpOnly; Max-Age=900',
+          )
+        provider = providers.find((p) => config.models[p].model === input?.model)
+        const scope = [
+          session,
+          identity['x-studio-subject'],
+          identity['x-studio-roles'],
+          identity['x-studio-teams'],
+          identity['x-studio-actor'],
+          identity['x-studio-trigger'],
+        ]
+        const result = await runRuntime(
+          input,
+          path === '/v1/chat/completions',
+          { ...config, identity },
+          transport,
+          scope,
+        )
+        if (provider) models[provider].ok++
+        return send(res, 200, result)
+      } catch (error) {
+        if (provider) models[provider].error++
+        if (error instanceof RuntimeError) return send(res, error.status, { error: error.message })
+        return send(res, 502, { error: 'Runtime unavailable' })
+      }
+    }
+    if (path.startsWith('/internal/') || path.startsWith('/v1/')) return send(res, 404, {})
     if (path === '/metrics' || !req.url.startsWith('/') || req.url.startsWith('//'))
       return send(res, 404, {})
-    if (!path.startsWith('/api/devops/')) return proxy(req, res, config.backend)
+    if (!path.startsWith('/api/devops/')) return proxy(req, res, config.backend, identity)
     if (path === '/api/devops/system') {
       if (req.method !== 'GET') return send(res, 405, {})
       if (env.STUDIO_TELEMETRY !== '1') return send(res, 404, {})
@@ -324,16 +476,9 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(res, 415, {})
     let input
     try {
-      let length = 0
-      const chunks = []
-      for await (const chunk of req) {
-        length += chunk.length
-        if (length > 20000) return send(res, 413, {})
-        chunks.push(chunk)
-      }
-      input = JSON.parse(Buffer.concat(chunks).toString())
-    } catch {
-      return send(res, 400, {})
+      input = await jsonBody(req, 20000)
+    } catch (error) {
+      return send(res, error.message === 'Payload too large' ? 413 : 400, {})
     }
     if (draft) {
       if (
@@ -357,12 +502,7 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
     if (!valid(input)) return send(res, 400, { error: 'Invalid request' })
     const id = input.provider
     if (!config.models[id].key) return send(res, 503, { error: 'Provider disabled' })
-    const period = Math.floor(Date.now() / 60000)
-    if (period !== minute) {
-      minute = period
-      used = 0
-    }
-    if (++used > 30) return send(res, 429, { error: 'Rate limit' })
+    if (limited()) return send(res, 429, { error: 'Rate limit' })
     try {
       const result = await ask(config, input, transport)
       models[id].ok++

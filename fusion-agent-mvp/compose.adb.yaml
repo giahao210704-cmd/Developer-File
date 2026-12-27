@@ -1,0 +1,36 @@
+# Private IAM ingress only. Start studio and blue behind the trusted Fusion proxy.
+# The stock DEV edge strips identity headers and is deliberately excluded.
+services:
+  studio:
+    environment:
+      WORKFLOW_STORE: adb
+      STUDIO_RETAIL_SOURCE: ${STUDIO_RETAIL_SOURCE:-sample}
+      STUDIO_PROXY_SECRET: ${STUDIO_PROXY_SECRET:?Set proxy secret}
+      ADB_DSN: ${ADB_DSN:?Set TNS alias}
+      ADB_USER: ${ADB_USER:?Set database user}
+      ADB_PASSWORD: ${ADB_PASSWORD:?Set database password}
+      ADB_WALLET_DIR: /run/adb
+      ADB_WALLET_PASSWORD: ${ADB_WALLET_PASSWORD:?Set wallet password}
+    volumes:
+      - type: bind
+        source: ${ADB_WALLET_DIR:?Set absolute path to wallet directory}
+        target: /run/adb
+        read_only: true
+        bind:
+          create_host_path: false
+    command: ["sh", "-ec", "python -m control.check && exec python server.py"]
+  blue:
+    environment:
+      STUDIO_LOCAL_RUNTIME: "0"
+      STUDIO_ACCESS_TOKEN: ${STUDIO_ACCESS_TOKEN:?Set gateway token}
+      STUDIO_PROXY_SECRET: ${STUDIO_PROXY_SECRET:?Set proxy secret}
+    ports:
+      - "127.0.0.1:${PRIVATE_GATEWAY_PORT:-3011}:8080"
+  green:
+    profiles: ["inactive"]
+    environment:
+      STUDIO_LOCAL_RUNTIME: "0"
+      STUDIO_ACCESS_TOKEN: ${STUDIO_ACCESS_TOKEN:?Set gateway token}
+      STUDIO_PROXY_SECRET: ${STUDIO_PROXY_SECRET:?Set proxy secret}
+  edge:
+    profiles: ["inactive"]

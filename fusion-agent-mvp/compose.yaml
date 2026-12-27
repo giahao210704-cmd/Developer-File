@@ -10,6 +10,11 @@ x-node: &gateway
   environment:
     STUDIO_BACKEND: http://studio:3000
     STUDIO_ACCESS_TOKEN:
+    STUDIO_LOCAL_RUNTIME:
+    STUDIO_MCP_URL:
+    STUDIO_MCP_READ_TOOL:
+    STUDIO_OCI_SECRET:
+    STUDIO_OCI_OPERATIONS:
     STUDIO_SHARE_AGGREGATES:
     OPENAI_API_KEY:
     OPENAI_MODEL:
@@ -20,6 +25,15 @@ x-node: &gateway
 services:
   studio:
     image: ${STUDIO_IMAGE:?Set STUDIO_IMAGE}
+    environment:
+      STUDIO_OCI_SECRET:
+      STUDIO_OCI_OPERATIONS:
+      OCI_REGION:
+      OCI_AI_COMPARTMENT_ID:
+      OCI_CLASSIFIER_ENDPOINT:
+      OCI_STORAGE_NAMESPACE:
+      OCI_MEDIA_BUCKET:
+      OCI_RESULT_BUCKET:
     volumes:
       - data:/data
     restart: unless-stopped

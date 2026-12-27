@@ -1,7 +1,8 @@
-// The paper layers are independent vectors. Only their transforms animate.
+import { memo } from 'react'
+// Keep the decorative vectors outside prompt state updates.
 function Flecks({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
   return (
-    <g transform={'translate(' + x + ' ' + y + ') scale(' + scale + ')'}>
+    <g data-flock="" transform={'translate(' + x + ' ' + y + ') scale(' + scale + ')'}>
       {Array.from({ length: 69 }, (_, i) => {
         const r = (k: number) => Math.sin(i * k + 18.5) * 0.5 + 0.5
         const t = i / 69,
@@ -30,7 +31,7 @@ function Flecks({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
     </g>
   )
 }
-export function Backdrop() {
+export const Backdrop = memo(function Backdrop() {
   return (
     <div className="paperArt" aria-hidden="true">
       <svg className="paperNoise" width="100%" height="100%">
@@ -87,7 +88,7 @@ export function Backdrop() {
           d="M177 -16C238 91 366 43 445 55C503 64 542 127 647 113C568 164 469 184 382 134C303 89 219 128 177 -16Z"
           fill="#f2d3a1"
         />
-        <path d="M122 -20C167 61 248 85 345 65C375 59 420 44 452 11L434 -40Z" fill="url(#silk)" />
+        <path data-petal="" d="M122 -20C167 61 248 85 345 65C375 59 420 44 452 11L434 -40Z" fill="url(#silk)" />
         <path
           d="M55 -6C143 121 220 84 295 42C355 11 409 41 480 -23"
           fill="url(#stitches)"
@@ -134,7 +135,7 @@ export function Backdrop() {
         <path d="M-9 305C134 282 183 468 390 504H-10Z" fill="#bc8255" />
         <path d="M-9 305C134 282 183 468 390 504H-10Z" fill="url(#stitches)" opacity=".68" />
         <path d="M-6 224C80 215 57 369 178 395C236 408 329 400 383 495H-10Z" fill="#e8c28f" />
-        <path d="M-10 262C74 290 63 410 169 446Q264 477 308 496H-10Z" fill="#d99576" />
+        <path data-petal="" d="M-10 262C74 290 63 410 169 446Q264 477 308 496H-10Z" fill="#d99576" />
         <path d="M-2 298C75 355 45 435 202 493H-10Z" fill="#a45347" />
         <path d="M-8 362Q29 425 134 494H-8Z" fill="#652f43" />
         <g className="drift">
@@ -143,4 +144,4 @@ export function Backdrop() {
       </svg>
     </div>
   )
-}
+})

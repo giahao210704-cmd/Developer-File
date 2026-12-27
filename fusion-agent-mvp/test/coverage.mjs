@@ -3,15 +3,23 @@ import { registerHooks } from 'node:module'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import instrument from 'istanbul-lib-instrument'
 import coverage from 'istanbul-lib-coverage'
-const target = new URL('../gateway/server.mjs', import.meta.url)
+const targets = new Map(
+  ['server.mjs', 'agent-runtime.mjs', 'runtime-tools.mjs'].map((name) => [
+    new URL('../gateway/' + name, import.meta.url).href,
+    name,
+  ]),
+)
 const instrumenter = instrument.createInstrumenter({ esModules: true })
 registerHooks({
   load(url, context, next) {
-    if (url !== target.href) return next(url, context)
+    if (!targets.has(url)) return next(url, context)
     return {
       format: 'module',
       shortCircuit: true,
-      source: instrumenter.instrumentSync(readFileSync(target, 'utf8'), 'gateway/server.mjs'),
+      source: instrumenter.instrumentSync(
+        readFileSync(new URL(url), 'utf8'),
+        'gateway/' + targets.get(url),
+      ),
     }
   },
 })

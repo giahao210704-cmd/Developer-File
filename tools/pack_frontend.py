@@ -1,0 +1,100 @@
+"""Create the same offline and editable frontend deliverables in both CI systems."""
+
+import hashlib
+import json
+import os
+import subprocess
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "frontend-release"
+OFFLINE = OUT / "Fusion-Agent-Studio-Motion.html"
+ARCHIVE = OFFLINE.with_suffix(".zip")
+CONFIG = [
+    "package-lock.json",
+    "tsconfig.json",
+    "tsconfig.legacy.json",
+    "postcss.config.mjs",
+    "eslint.config.mjs",
+    "vite.config.ts",
+    "next.config.mjs",
+    "tools/combine.mjs",
+    "tools/fusion-offline.mjs",
+    "data/CallAPI.json",
+    "data/approved-tools.json",
+    "data/workflow.json",
+    "control/personas.json",
+    "index.html",
+    "builder/index.html",
+    "allocation/index.html",
+]
+SOURCE = {"app", "fusion", "web", "public", "src"}
+STATIC = {".js", ".html", ".css", ".svg", ".txt", ".woff2", ".json", ".ico", ".woff"}
+README = """Fusion AI Agent Studio · Frontend
+
+Mở Fusion-Agent-Studio-Motion.html bằng Chrome để xem giao diện ngoại tuyến.
+Để chỉnh sửa, mở source/ bằng VS Code và chạy các lệnh sau với Node.js 22.
+
+npm ci
+npm run lint
+npm run build
+npm run build:offline -- Studio.html
+
+Thư mục dist/ chứa bản web. Khi triển khai, phục vụ dist/ tại đường dẫn gốc
+và định tuyến /api/ tới backend của dự án. Bản ngoại tuyến dùng dữ liệu cục bộ.
+Kết nối đến dịch vụ AI, xác thực và đồng bộ ADB cần backend và cấu hình riêng.
+"""
+
+
+def write_file(archive, path, name):
+    if path.is_symlink() or path.resolve() != path.absolute():
+        raise ValueError(f"Refusing symlink at {name}")
+    archive.write(path, name)
+
+
+def package():
+    os.chdir(ROOT)
+    if not all(
+        Path(file).is_file() for file in ("dist/index.html", "dist/generate/index.html")
+    ):
+        raise SystemExit("Run npm run build first.")
+    OUT.mkdir(exist_ok=True)
+    subprocess.run(["node", "tools/fusion-offline.mjs", str(OFFLINE)], check=True)
+    manifest = json.loads(Path("package.json").read_text())
+    manifest["scripts"] = {
+        key: manifest["scripts"][key]
+        for key in ("dev", "dev:classic", "build", "typecheck", "lint", "build:offline")
+    }
+    # Only tracked frontend files are candidates. Do not archive the working tree,
+    # local environment, wallet, notebook exports, cache or gateway.
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", *sorted(SOURCE)])
+    with zipfile.ZipFile(ARCHIVE, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("README.txt", README)
+        write_file(archive, OFFLINE, OFFLINE.name)
+        archive.writestr("source/package.json", json.dumps(manifest, indent=2) + "\n")
+        for filename in CONFIG:
+            write_file(archive, Path(filename), "source/" + filename)
+        for filename in tracked.decode().split("\0"):
+            path = Path(filename)
+            if path.suffix in STATIC | {".ts", ".tsx"}:
+                write_file(archive, path, "source/" + filename)
+        for path in sorted(Path("dist").rglob("*")):
+            if path.is_file() and path.suffix in STATIC:
+                write_file(archive, path, path.as_posix())
+        for font in ("inter", "source-serif-4"):
+            license_path = Path("node_modules/@fontsource-variable") / font / "LICENSE"
+            write_file(archive, license_path, f"licenses/{font}.txt")
+    with zipfile.ZipFile(ARCHIVE) as archive:
+        if archive.testzip() is not None:
+            raise ValueError("Corrupt frontend archive")
+    checksums = "".join(
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
+        for path in (OFFLINE, ARCHIVE)
+    )
+    (OUT / "SHA256SUMS.txt").write_text(checksums)
+    print(checksums, end="")
+
+
+if __name__ == "__main__":
+    package()

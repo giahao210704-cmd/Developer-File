@@ -1,5 +1,7 @@
 # Oracle AI Agent Studio · Agentic Application Builder
 
+**Gói DEV có sẵn thư mục `dist/` và Oracle CLI** · Chạy `docker compose -f fusion-agent-mvp/compose.runtime.yaml up -d --build --wait` rồi mở [Applications](http://127.0.0.1:3012/applications/). Chọn biểu tượng robot cạnh Ask Oracle. Xem [hướng dẫn hai API, sáu khối ứng dụng, OCI và ADB](fusion-agent-mvp/RUNTIME.md).
+
 Ứng dụng DEV cho quy trình tạo, thử nghiệm và xem trước ứng dụng quản lý bán lẻ. Giao diện được triển khai độc lập dựa trên video Oracle AI Agent Studio do người dùng cung cấp. Các thành phần giao diện và API dưới đây mô tả bản DEV. Cần quyền và đặc tả tenant trước khi có thể tích hợp vào sản phẩm Oracle Fusion.
 
 Xem [Đồng bộ Jupyter, Autonomous Database và Retail intelligence](docs/Jupyter-ADB.md) để cấu hình nguồn dữ liệu và CI/CD.
@@ -7,6 +9,14 @@ Xem [Đồng bộ Jupyter, Autonomous Database và Retail intelligence](docs/Jup
 Xem [Workspace, thư viện mẫu và lưu phiên bản lên cơ sở dữ liệu](docs/Application-Workspace.md) để dùng thử giao diện, kiểm tra phân quyền và nâng cấp schema.
 
 Xem [Gateway Node.js, OpenAI, GLM và DevOps](fusion-agent-mvp/README.md) để chạy stack mới, kiểm tra mô hình, Prometheus và triển khai canary.
+
+## Frontend và chuyển động
+
+Chạy `npm ci`, `npm run lint`, `npm run build` và `npm run release:frontend` với Node.js 22 và Python 3.12. Lệnh đóng gói dùng các tệp nguồn frontend đã được Git theo dõi. GitHub Actions và GitLab CI giữ bản HTML ngoại tuyến, ZIP gồm mã nguồn và website tĩnh, cùng `SHA256SUMS.txt` trong 7 ngày. Tải artifact `studio-frontend` trên GitHub hoặc thư mục `frontend-release/` từ job `verify` trên GitLab. Kiểm tra bằng `sha256sum -c SHA256SUMS.txt` trong thư mục tải về.
+
+Trang chủ và `/generate/` dùng Source Serif 4 cho tiêu đề và Inter cho điều khiển. Font được đóng gói tại chỗ. GSAP điều khiển họa tiết SVG và dừng khi nhập lệnh. Motion xử lý chuyển trang, panel và các mốc tạo ứng dụng do luồng SSE trả về. React Flow chỉ làm nổi bật nhánh đang chạy. ECharts cập nhật biểu đồ tại chỗ khi đổi kích thước. Thay đổi tùy chọn giảm chuyển động của hệ điều hành có hiệu lực ngay trong phiên. Xem `fusion/motion.ts`, `fusion/motion.css` và `tests/test_studio_motion.py`.
+
+GitLab cần runner Linux dùng riêng cho từng job với tag `studio-disposable-linux`, Git, Node.js 22, Python 3.12, Chromium, Terraform và Docker Compose. Có thể đặt `CHROMIUM` nếu trình duyệt nằm ngoài `/usr/bin/chromium`. Job `review` kiểm tra bản dựng trên cụm tạm rồi thu hồi tài nguyên.
 
 ## Team Management và ngôn ngữ
 

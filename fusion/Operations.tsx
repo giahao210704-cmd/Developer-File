@@ -269,6 +269,10 @@ export function Operations({
         </div>
         <aside>
           <h3>{tr('Models')}</h3>
+          <button className="opsSuggestion" onClick={() => modal('agent-runtime')}>
+            {tr('Agent runtime')}
+            <ChevronRight />
+          </button>
           <div className="opsModels">
             {providers.map((id) => (
               <button

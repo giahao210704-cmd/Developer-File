@@ -52,8 +52,11 @@
   white-space: nowrap;
 }
 .frameworkBar label {
-  flex-shrink: 0;
+  flex-shrink: 1;
   max-width: 65%;
+}
+.frameworkBar .btn {
+  flex-shrink: 0;
 }
 .frameworkBar label > svg,
 .frameworkSource > svg,

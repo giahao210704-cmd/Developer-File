@@ -1,0 +1,506 @@
+.window.wide:has(.agentRuntime) {
+  width: min(1080px, 96vw);
+  height: min(735px, 92dvh);
+  max-height: 94dvh;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-color: #426371;
+  color: #f6fafb;
+  background: #072633;
+}
+.window.wide:has(.agentRuntime) > .row {
+  padding: 12px 20px;
+  border-bottom: 1px solid #31505c;
+  background: #061f29;
+}
+.window.wide:has(.agentRuntime) > .row h2 {
+  font:
+    600 18px/1.4 Inter,
+    sans-serif;
+}
+.window.wide > .agentRuntime {
+  --ar-muted: #b4cad0;
+  --ar-stroke: #305360;
+  --ar-bright: #9ae3dc;
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+.agentRuntime :is(aside, .arMain, .arSelect, .arCompose) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.agentRuntime :is(input, select, textarea) {
+  background: #082632;
+  border: 1px solid var(--ar-stroke);
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: #fff;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+.agentRuntime :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ar-bright);
+  outline-offset: 1px;
+}
+.agentRuntime
+  :where(
+    nav,
+    button,
+    .arSource,
+    .arKicker,
+    .arToolbar,
+    .arFollow,
+    .arAccess,
+    .arServices,
+    .arOperations,
+    .arCompose form > div,
+    article > strong,
+    small
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.agentRuntime .lucide {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.agentRuntime nav {
+  height: auto;
+  order: 0;
+  justify-content: flex-start;
+  align-items: stretch;
+  flex: none;
+}
+.agentRuntime nav button {
+  height: auto;
+  justify-content: flex-start;
+}
+.agentRuntime nav button svg.lucide {
+  display: block;
+}
+.agentRuntime button {
+  transition:
+    background 150ms,
+    border-color 150ms;
+  line-height: 1.4;
+  text-align: start;
+}
+.agentRuntime :is(small, .arSelect, .arAccess) {
+  font-size: 12px;
+  color: var(--ar-muted);
+}
+.agentRuntime aside {
+  background: #051c26;
+  border-inline-end: 1px solid var(--ar-stroke);
+  padding: 18px 13px;
+  overflow: auto;
+  gap: 20px;
+}
+.arSource {
+  padding: 0 6px;
+}
+.arSource strong {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+}
+.agentRuntime .arSource svg {
+  color: var(--ar-bright);
+  width: 20px;
+  height: 20px;
+}
+.arSource small {
+  margin-top: 4px;
+}
+.arSelect {
+  gap: 6px;
+}
+.agentRuntime .arSelect select {
+  font-size: 13px;
+}
+.agentRuntime aside nav {
+  flex-direction: column;
+  width: 100%;
+  align-items: stretch;
+  gap: 3px;
+}
+.agentRuntime aside button {
+  padding: 11px 10px;
+  border-radius: 6px;
+  color: #c7dbe1;
+  font-size: 13px;
+}
+.agentRuntime aside nav button svg:last-child {
+  margin-inline-start: auto;
+  opacity: 0;
+}
+.agentRuntime aside button[aria-pressed='true'] {
+  background: #104456;
+  color: white;
+  box-shadow: inset 3px 0 #f1c08a;
+}
+.agentRuntime aside button[aria-pressed='true'] svg:last-child {
+  opacity: 1;
+}
+.agentRuntime button:not(:disabled):hover {
+  background-color: #194858;
+  color: white;
+}
+.agentRuntime button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.agentRuntime aside .arFramework {
+  margin-top: auto;
+  border: 1px solid var(--ar-stroke);
+  justify-content: center;
+}
+.agentRuntime .arMain {
+  background: #092c3a;
+}
+.agentRuntime .arMain > nav {
+  padding: 0 22px;
+  border-bottom: 1px solid var(--ar-stroke);
+  gap: 19px;
+  flex-shrink: 0;
+}
+.agentRuntime .arMain > nav button {
+  padding: 15px 8px 13px;
+  color: var(--ar-muted);
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 550;
+}
+.arMain > nav button:last-child {
+  margin-inline-start: auto;
+}
+.arMain > nav button[aria-pressed='true'] {
+  border-color: #f3c28c;
+  color: white;
+}
+.agentRuntime .arToolbar {
+  padding: 15px 22px 6px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.agentRuntime .arToolbar select {
+  width: auto;
+  max-width: 48%;
+  padding: 6px 9px;
+}
+.arToolbar small {
+  margin-inline-start: auto;
+}
+.agentRuntime .arAccess {
+  margin: 8px 22px;
+}
+.arAccess input {
+  flex: 1;
+}
+.arThread,
+.arOci,
+.arTrace,
+.arEmpty {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding: 20px 25px;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.arIntro {
+  max-width: 600px;
+  margin: clamp(5px, 6vh, 50px) auto 0;
+}
+.arIntro .arKicker,
+.arThread article > strong {
+  font-size: 13px;
+  color: var(--ar-bright);
+}
+.arIntro .arKicker svg,
+.arThread article > strong svg {
+  background: #18505a;
+  padding: 5px;
+  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+}
+.arIntro h2 {
+  font:
+    400 clamp(26px, 3vw, 36px) / 1.2 Georgia,
+    serif;
+  margin: 12px 0;
+}
+.arIntro p,
+.arThread article p {
+  color: #d4e5e9;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  margin: 8px 0 14px;
+}
+.arIntro:has(.arWidget) {
+  margin-top: 0;
+}
+.arWidget {
+  min-height: 150px;
+}
+.arThread article {
+  margin-bottom: 16px;
+}
+.arQuestion {
+  background: #14546b;
+  padding: 10px 15px;
+  border-radius: 10px 10px 2px 10px;
+  margin-inline-start: auto;
+  width: fit-content;
+  max-width: 85%;
+  white-space: pre-wrap;
+  margin-bottom: 18px;
+}
+.arFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.arFacts > div {
+  border: 1px solid var(--ar-stroke);
+  border-radius: 8px;
+  background: #103b4a;
+  color: #ccdee2;
+  font-size: 12px;
+  padding: 12px 15px;
+}
+.arFacts b {
+  display: block;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  color: white;
+}
+.arFollow,
+.arServices,
+.arOperations {
+  flex-wrap: wrap;
+}
+.agentRuntime :is(.arFollow button, .arPrompt, .arServices button, .arOperations button) {
+  background: #103e4e;
+  border: 1px solid #38606c;
+  padding: 7px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.arCompose {
+  padding: 10px 22px 20px;
+  gap: 8px;
+  flex-shrink: 0 !important;
+}
+.arCompose .arPrompt {
+  align-self: flex-start;
+  color: #d5e6ea;
+}
+.agentRuntime [role='alert'] {
+  color: #ffc3ae;
+  margin: 0;
+  font-size: 13px;
+}
+.arCompose form {
+  border-radius: 10px;
+  background: #041d28;
+  border: 1px solid #507481;
+  padding: 11px 14px;
+  transition: border-color 0.2s;
+}
+.arCompose form:focus-within {
+  border-color: #f3c28c;
+}
+.agentRuntime .arCompose textarea {
+  background: transparent;
+  outline: none;
+  border: none;
+  width: 100%;
+  resize: none;
+  padding: 0;
+}
+.arCompose form button {
+  background: var(--ar-bright);
+  color: #062631;
+  border-radius: 7px;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.arCompose form select,
+.agentRuntime .arCompose input {
+  font-size: 12px;
+  padding: 6px;
+  width: auto;
+}
+.agentRuntime .arCompose input {
+  max-width: 48%;
+}
+.agentRuntime .arOci .arServices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.arOci .arServices button {
+  height: 100%;
+  align-items: flex-start;
+  flex-direction: column;
+  padding: 12px;
+  font-size: 13px;
+}
+.arOci .arServices svg {
+  width: 22px;
+  height: 22px;
+  color: var(--ar-bright);
+}
+.arOci .arOperations {
+  margin: 18px 0;
+}
+.arOci button[aria-pressed='true'] {
+  border-color: var(--ar-bright);
+  background: #15566a;
+}
+.arOci h3 {
+  font-size: 15px;
+  margin: 0;
+}
+.arOci > div:last-child {
+  display: grid;
+  gap: 14px;
+}
+.arOci input[type='file'],
+.arOci textarea,
+.arOci .arSelect input {
+  width: 100%;
+}
+.arOci .arAccess {
+  margin: 0;
+}
+.arOci .btn {
+  width: fit-content;
+}
+.arTrace details {
+  margin: 12px 0;
+}
+.arTrace summary {
+  cursor: pointer;
+}
+.agentRuntime pre {
+  padding: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 250px;
+  overflow: auto;
+  background: #041b25;
+  color: var(--ar-bright);
+  border-radius: 7px;
+  font-size: 12px;
+}
+[dir='rtl'] .agentRuntime aside button[aria-pressed='true'] {
+  box-shadow: inset -3px 0 #f1c08a;
+}
+[dir='rtl'] .agentRuntime .lucide-chevron-right {
+  transform: scaleX(-1);
+}
+@media (max-width: 760px) {
+  .window.wide:has(.agentRuntime) {
+    max-width: 100vw;
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .window.wide:has(.agentRuntime) > .row {
+    padding: 7px 12px;
+  }
+  .window.wide > .agentRuntime {
+    display: flex;
+    flex-direction: column;
+  }
+  .agentRuntime aside {
+    padding: 8px 12px;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .agentRuntime aside .arSource,
+  .agentRuntime aside .arFramework,
+  .agentRuntime aside nav button svg.lucide:last-child {
+    display: none;
+  }
+  .agentRuntime .arSelect {
+    flex-direction: row;
+    align-items: center;
+  }
+  .agentRuntime .arSelect select {
+    flex: 1;
+    padding: 5px;
+  }
+  .agentRuntime aside nav {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .agentRuntime aside nav button {
+    flex: none;
+    padding: 8px;
+  }
+  .arMain {
+    flex: 1;
+  }
+  .agentRuntime .arMain > nav,
+  .agentRuntime .arToolbar,
+  .arCompose,
+  .arThread,
+  .arOci,
+  .arTrace {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .agentRuntime .arMain > nav button {
+    font-size: 12px;
+    padding: 9px 1px;
+  }
+  .agentRuntime .arToolbar {
+    padding-block: 8px;
+  }
+  .arToolbar small {
+    display: none;
+  }
+  .agentRuntime .arToolbar select {
+    flex: 1;
+    max-width: 49%;
+  }
+  .arIntro {
+    margin-top: 6px;
+  }
+  .arThread {
+    padding-block: 10px;
+  }
+  .agentRuntime .arOci .arServices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arCompose {
+    padding-block: 6px max(10px, env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agentRuntime * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

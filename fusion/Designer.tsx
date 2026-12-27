@@ -1,5 +1,6 @@
 import { DockMenu } from './Dock'
 import { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react'
+import { useQuietMotion } from './motion'
 import {
   ReactFlow,
   Handle,
@@ -192,6 +193,7 @@ const nodeTypes = { step: StepCard }
 type Panel = 'nodes' | 'edit' | 'test' | 'history' | 'setup' | 'validation' | ''
 const sourceKey = 'application/x-studio-step'
 function DesignerCanvas({ app }: { app: App }) {
+  const quiet = useQuietMotion()
   const base = useMemo(invoiceGraph, [])
   const graph = app.control ?? base
   const { past, future } = useStudio()
@@ -219,6 +221,7 @@ function DesignerCanvas({ app }: { app: App }) {
     [history, list] = useState<Run[]>([]),
     [storage, backend] = useState('')
   const [playing, play] = useState('')
+  const [port, setPort] = useState('')
   const token = useRef(0)
   const canvas = useRef<HTMLDivElement>(null)
   const step = graph.nodes.find((n) => n.id === picked)
@@ -387,6 +390,7 @@ function DesignerCanvas({ app }: { app: App }) {
         for (const t of result.trace.slice(last?.trace.length ?? 0)) {
           if (rev !== token.current) return
           play(t.id)
+          setPort(t.port)
           await new Promise((resolve) => setTimeout(resolve, 150))
         }
       }
@@ -457,7 +461,7 @@ function DesignerCanvas({ app }: { app: App }) {
           sourceHandle: e.port,
           target: e.target,
           type: 'default',
-          animated: playing === e.source,
+          animated: !quiet && playing === e.source && e.port === port,
           style: { stroke: color, strokeWidth: selected || done ? 2.6 : 1.4 },
           markerEnd: {
             type: MarkerType.ArrowClosed,
@@ -472,7 +476,7 @@ function DesignerCanvas({ app }: { app: App }) {
           labelBgPadding: [5, 3] as [number, number],
         }
       }),
-    [graph.links, focus, playing, run],
+    [graph.links, focus, playing, run, quiet, port],
   )
   const actions = (
     <>

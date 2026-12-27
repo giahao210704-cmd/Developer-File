@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef, type PointerEvent } from 'react'
 import { QueryClient, QueryClientProvider, useQueryClient, useQuery } from '@tanstack/react-query'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { timing, useQuietMotion } from './motion'
 import {
   Database,
   Users,
@@ -53,6 +54,7 @@ import { Canvas, Library } from './Canvas'
 import { Middle, Inspector, Communication, Review, RunPanel, HistoryPanel } from './Panels'
 import { Delivery } from './Delivery'
 import { Framework } from './FrameworkPanel'
+import { AgentRuntime } from './AgentRuntime'
 import { Agents } from './Agents'
 import { Patterns } from './Patterns'
 import { PublishDock, Versions } from './Dock'
@@ -73,6 +75,7 @@ import { Models, Resources, Workflows, Systems } from './Catalog'
 import { useDocumentLanguage, tr } from './locale'
 function Shell() {
   useDocumentLanguage()
+  const quiet = useQuietMotion()
   const {
     screen,
     ready,
@@ -316,6 +319,7 @@ function Shell() {
                   ['Validate', () => modal('validate'), FileCheck2],
                   ['Test', () => runWorkflow(), Play],
                   ['App framework', () => modal('framework'), Layers],
+                  ['Agent runtime', () => modal('agent-runtime'), Workflow],
                   ['Studio home', () => go('home'), HomeIcon],
                   ['Team Management Agent', () => modal('team-management'), Users],
                   ['Review changes', () => modal('delivery'), FileCheck2],
@@ -379,9 +383,9 @@ function Shell() {
         <motion.div
           className="body"
           key={screen + active}
-          initial={{ opacity: 0.3, y: 6 }}
+          initial={quiet ? false : { opacity: 0.3, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: timing.page, ease: timing.ease }}
         >
           {screen === 'home' ? (
             <Home />
@@ -470,10 +474,10 @@ function Shell() {
             <motion.div
               className="toast"
               role="status"
-              initial={{ x: 16, opacity: 0 }}
+              initial={quiet ? false : { x: 16, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
+              transition={{ duration: quiet ? 0 : 0.22 }}
             >
               {tr(message)}
               <Icon i={X} name="Dismiss" on={() => set({ message: '' })} />
@@ -485,18 +489,13 @@ function Shell() {
   )
 }
 function Boards({ app, data, runtime }: { app: App; data: Snapshot; runtime: boolean }) {
-  const [phase, stage] = useState(runtime ? 0 : 3)
+  const quiet = useQuietMotion()
+  const [phase, stage] = useState(runtime && !quiet ? 0 : 3)
   useEffect(() => {
-    if (!runtime) return
-    let id = 0,
-      step = 0
-    const advance = () => {
-      stage(++step)
-      if (step < 3) id = requestAnimationFrame(advance)
-    }
-    id = requestAnimationFrame(advance)
-    return () => cancelAnimationFrame(id)
-  }, [runtime])
+    if (phase >= 3) return
+    const id = window.setTimeout(() => stage(quiet ? 3 : phase + 1), quiet ? 0 : 85)
+    return () => window.clearTimeout(id)
+  }, [phase, quiet])
   const [widths, size] = useState(runtime ? [75, 25] : [55, 22])
   const [hide, collapse] = useState([false, false])
   const [mobile, drawer] = useState('')
@@ -687,6 +686,15 @@ function Overlays({
       </Window>
     )
   if (mode === 'infrastructure') return <Infrastructure />
+  if (mode === 'agent-runtime')
+    return (
+      <AgentRuntime
+        key={[app.id, data.source, data.revision, useStudio.getState().role].join(':')}
+        app={app}
+        data={data}
+        initial={id}
+      />
+    )
   if (mode === 'operations')
     return <Operations app={app} data={data} scope={id === 'agent' ? 'agent' : 'operations'} />
   if (mode === 'framework') return <Framework app={app} data={data} runtime={runtime} initial={id} />

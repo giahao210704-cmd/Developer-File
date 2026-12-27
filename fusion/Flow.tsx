@@ -29,6 +29,7 @@ import { Field, Icon, Select, Toggle, Window } from './ui'
 import { evaluateInput, readRetail } from './retail'
 import { governedAction, reason } from './framework'
 import { glyph } from './NodeGlyph'
+import { useQuietMotion } from './motion'
 const actionSize = { width: 198, height: 60 }
 type CardNode = Node<Step & { active: boolean; done: boolean }, 'card'>
 function NodeCard({ data, selected }: NodeProps<CardNode>) {
@@ -56,6 +57,7 @@ function NodeCard({ data, selected }: NodeProps<CardNode>) {
 }
 const nodeTypes = { card: NodeCard }
 function Graph({ app }: { app: App }) {
+  const quiet = useQuietMotion()
   const { selected, lastRun, role, modal: dialog } = useStudio()
   const n = app.nodes.find((n) => n.id === selected)
   const [failure, fail] = useState(false)
@@ -187,7 +189,7 @@ function Graph({ app }: { app: App }) {
             nodeTypes={nodeTypes}
             edges={app.edges.map((e) => ({
               ...e,
-              animated: run?.status === 'Running' && run.flow[run.index]?.id === e.target,
+              animated: !quiet && run?.status === 'Running' && run.flow[run.index]?.id === e.target,
               style: { stroke: '#49c7ba', strokeWidth: 2 },
               markerEnd: { type: MarkerType.ArrowClosed, color: '#49c7ba' },
             }))}

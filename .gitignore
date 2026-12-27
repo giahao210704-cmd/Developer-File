@@ -266,3 +266,4 @@ coverage/
 # Oracle distribution is installed at a pinned revision, outside the published tree.
 /fusion-agent-mvp/oracle/
 /fusion-agent-mvp/gateway/vendor/
+/frontend-release/

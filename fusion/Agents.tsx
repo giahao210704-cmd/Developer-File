@@ -14,7 +14,7 @@ import {
   domainOf,
 } from './schema'
 import { evaluateInput, type Snapshot } from './retail'
-import { edit, set, go, useStudio, notify, audit, save } from './store'
+import { edit, set, go, useStudio, notify, audit, save, modal } from './store'
 import { Empty, Field, Options, Select, TabBar, Toggle } from './ui'
 import { ModelCatalog } from './Catalog'
 const sections = [
@@ -338,6 +338,20 @@ export function Agents({ app, data }: { app: App; data: Snapshot }) {
                   <Play />
                   {tr(tab === 'Evaluation' ? 'Run checks' : 'Run agent')}
                 </button>
+                {app.widgets.some((w) => w.agent === current.id && !w.table) && (
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      modal(
+                        'agent-runtime:' +
+                          app.widgets.find((w) => w.agent === current.id && !w.table)!.id,
+                      )
+                    }
+                  >
+                    <Bot />
+                    {tr('Agent runtime')}
+                  </button>
+                )}
               </>
             )}
             {result && <pre role="status">{result}</pre>}

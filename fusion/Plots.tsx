@@ -4,7 +4,7 @@ import { init, use as registerCharts, type EChartsCoreOption } from 'echarts/cor
 import { LineChart, BarChart, PieChart, HeatmapChart, SankeyChart } from 'echarts/charts'
 import { TooltipComponent, GridComponent, VisualMapComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
-import { useReducedMotion } from 'motion/react'
+import { timing, useQuietMotion } from './motion'
 import type { Widget } from './schema'
 import { records, metric, round, type Snapshot } from './retail'
 registerCharts([
@@ -26,20 +26,44 @@ const teal = '#27d2bf',
 
 export function Plot({ widget: w, data: d }: { widget: Widget; data: Snapshot }) {
   const ref = useRef<HTMLDivElement>(null)
-  const reduce = useReducedMotion()
+  const instance = useRef<ReturnType<typeof init> | null>(null)
+  const reduce = useQuietMotion()
   const language = useLanguage()
   useEffect(() => {
     const el = ref.current!
     const chart = init(el, undefined, { renderer: 'svg' })
-    const observer = new ResizeObserver(() => chart.resize())
+    instance.current = chart
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (
+          el.clientWidth &&
+          el.clientHeight &&
+          (el.clientWidth !== chart.getWidth() || el.clientHeight !== chart.getHeight())
+        )
+          chart.resize()
+      })
+    })
     observer.observe(el)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      chart.dispose()
+      instance.current = null
+    }
+  }, [w.kind])
+  useEffect(() => {
+    const chart = instance.current!
     const opt = options(w, d)
     chart.setOption({
       ...opt,
       animation: !reduce,
-      animationDuration: 700,
+      animationDuration: timing.chart * 1000,
+      animationDurationUpdate: timing.reflow * 1000,
+      animationEasingUpdate: 'cubicOut',
       animationEasing: 'cubicOut',
-      textStyle: { fontFamily: 'Inter Variable,Arial', fontSize: 11, color: '#a6bbc5' },
+      textStyle: { fontFamily: 'Inter Variable, Arial, sans-serif', fontSize: 12, color: '#bacfd7' },
       tooltip: {
         trigger:
           w.kind === 'Donut Chart' || w.kind === 'Heatmap' || w.kind === 'Sankey' ? 'item' : 'axis',
@@ -50,10 +74,6 @@ export function Plot({ widget: w, data: d }: { widget: Widget; data: Snapshot })
         renderMode: 'richText',
       },
     })
-    return () => {
-      observer.disconnect()
-      chart.dispose()
-    }
   }, [w, d, reduce, language])
   return <div className="chart" role="img" aria-label={w.kind + ' for ' + w.title} ref={ref} />
 }
@@ -130,14 +150,14 @@ function options(w: Widget, d: Snapshot): EChartsCoreOption {
           ),
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { color: '#99b5bf', fontSize: 10, interval: 0 },
+    axisLabel: { color: '#b0cad3', fontSize: 11, interval: 0, hideOverlap: true },
   }
   const yAxis = {
     type: 'value',
     splitNumber: 3,
     axisLabel: {
-      color: '#89a6b3',
-      fontSize: 10,
+      color: '#abc3cc',
+      fontSize: 11,
       formatter: '{value}' + (m.unit === 'B VND' ? 'B' : m.unit === '%' ? '%' : ''),
     },
     splitLine: { lineStyle: { type: 'dashed', color: '#295060' } },
