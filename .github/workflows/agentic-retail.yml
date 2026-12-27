@@ -59,7 +59,7 @@ jobs:
           terraform -chdir=fusion-agent-mvp/infra fmt -check
           terraform -chdir=fusion-agent-mvp/infra init -backend=false -input=false -lockfile=readonly
           terraform -chdir=fusion-agent-mvp/infra validate
-      - name: Check migrations, Blue/Green, Rainbow, rollback and metrics on a temporary stack
+      - name: Check migrations, Blue/Green, Rainbow, rolling updates, rollback and metrics on a temporary stack
         run: bash fusion-agent-mvp/ops/ephemeral.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -72,6 +72,7 @@ jobs:
             fusion-agent-mvp/ops/
             fusion-agent-mvp/compose.yaml
             fusion-agent-mvp/compose.rainbow.yaml
+            fusion-agent-mvp/compose.linux.yaml
             fusion-agent-mvp/observability/
           if-no-files-found: error
           retention-days: 7

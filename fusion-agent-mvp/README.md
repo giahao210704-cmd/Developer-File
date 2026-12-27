@@ -137,3 +137,25 @@ Lệnh check đối chiếu IPv4 riêng RFC1918, subnet, OCID VNIC với IMDSv2 
 3. Sau khi workflow có trên nhánh mặc định, đặt biến GitHub STUDIO_AUTO_DRAFT=true và cho phép Actions tạo PR để bật draft PR sau CI thành công. Job không checkout mã nhánh vào ngữ cảnh có quyền ghi. Cũng có thể chạy `bash fusion-agent-mvp/ops/request.sh plan` rồi dùng github hoặc gitlab để tạo yêu cầu bằng gh/glab trên máy quản trị. Trên GitLab, dùng `git push -o merge_request.create -o merge_request.draft -o merge_request.target=main origin HEAD` để tự mở MR khi đẩy. Dùng runner GitLab riêng biệt mang tag studio-disposable-linux với Node, npm, Terraform 1.12.2, Chromium, Python và Docker. Không cấp bí mật production cho pipeline nhánh.
 4. Migration `python -m control.migrate` thêm chỉ mục, chạy lặp lại được. DEV áp dụng trước khởi động. Với ADB, chuẩn bị schema theo control/schema.sql và docs/Jupyter-ADB.md, sao lưu và chạy bằng tài khoản sở hữu schema trong job bảo vệ với WORKFLOW_STORE=adb và STUDIO_ADB_MIGRATE=approved. Job phải có wallet và biến ADB từ kho bí mật. DDL Oracle tự commit. Quay lui ứng dụng vẫn giữ được chỉ mục. Chờ phê duyệt DBA nếu cần bỏ chỉ mục.
 5. Hạ tầng trong infra dùng OKE và OCI DNS, yêu cầu sẵn namespace, Metrics Server, Gateway API có listener https, chính sách xác thực, Secret studio-gateway và dịch vụ studio:3000. Không cấp quyền truy cập trực tiếp cổng metrics từ Internet. Cấu hình backend Terraform lưu trạng thái từ xa và khóa trước khi áp dụng. Đặt biến kubeconfig, context, namespace, gateway, host, images.blue và images.green dạng digest. dns mặc định null. Chỉ đặt zone_id và ipv4 cho tên miền đã duyệt. Nhập RRset hiện có vào state trước khi sửa. Chạy terraform init, validate và plan trong thư mục infra. HPA giữ 2–10 pod mỗi màu ở mức CPU mục tiêu 65%. green_percent điều khiển HTTPRoute. Chỉ áp dụng plan đã duyệt sau acceptance, giám sát SLO và đưa trọng số về 0 khi cần quay lui. Không chạy apply trong CI nhánh.
+
+## Tài nguyên Linux và cập nhật cuốn chiếu
+
+Trên Linux có cgroup v2, khởi tạo Rainbow và giữ các biến của phiên vận hành. Thực hiện các lệnh sau từ thư mục gốc. Nếu edge được tạo từ bản cũ, kiểm tra đang gắn đúng tệp rainbow.conf mới, chạy nginx -t và nạp lại trước khi đổi gateway.
+
+```sh
+export COMPOSE_FILE="$COMPOSE_FILE:$PWD/fusion-agent-mvp/compose.linux.yaml"
+python3 "$ops/linux_metrics.py" inventory
+docker compose up -d --no-deps --wait telemetry
+docker build -t "fusion-node:dev-$(git rev-parse --short HEAD)" fusion-agent-mvp/gateway
+python3 "$ops/rolling.py" "fusion-node:dev-$(git rev-parse --short HEAD)"
+export BLUE_IMAGE="fusion-node:dev-$(git rev-parse --short HEAD)"
+export GREEN_IMAGE="$BLUE_IMAGE" VIOLET_IMAGE="$BLUE_IMAGE"
+python3 "$ops/rainbow.py" check
+curl -fsS "http://127.0.0.1:${STUDIO_PORT:-3010}/api/devops/system"
+```
+
+Ghi ba biến image mới vào cấu hình của lần khởi động tiếp theo sau khi thành công. Để quay lại, chạy rolling.py với tag cục bộ của bản ổn định trước đó. Không ghi đè tag đã sử dụng. Script cập nhật từng gateway, ưu tiên màu có ít phiên mới nhất. Nó chuyển tạm yêu cầu API sang một gateway đã qua kiểm tra, giữ nguyên cookie và giao diện, chờ worker cũ kết thúc rồi thay container. Lỗi sau khi thay sẽ kích hoạt khôi phục theo thứ tự ngược. Cần ít nhất hai màu được phép phục vụ phiên. Khóa vận hành dùng chung với Rainbow. Nếu mất điện hoặc nhận trạng thái attention, giữ tuyến tạm, kiểm tra image và sức khỏe gateway đích, khôi phục bản cũ, sau đó bỏ drain-active.conf, kiểm tra nginx -t, nạp lại và chạy check. Cập nhật này không thay cơ sở dữ liệu hoặc Studio API dùng chung.
+
+Mở **Monitoring and Evaluation → Infrastructure** hoặc **Operations console → Infrastructure**. CPU được tính theo chênh lệch thời gian xử lý chia cho hạn mức cgroup. RAM loại trừ inactive_file. Đĩa đo hệ thống tệp chứa bản phát hành, phần trống dành cho tài khoản thường có thể thấp hơn tổng trừ đã dùng. Hypervisor và số lượng thiết bị lấy tại thời điểm chạy inventory. Chạy lại khi cấu hình máy thay đổi. Dịch vụ nội bộ lấy mẫu mỗi ba giây, gateway bỏ mẫu quá 15 giây. Không cấp Docker socket hoặc quyền ghi lên máy chủ cho dịch vụ đo. Chỉ dùng trong DEV tin cậy, giới hạn quyền xem trước khi cho truy cập từ mạng ngoài.
+
+Notepad mở và lưu tệp .txt cục bộ. Open Builder mở tab trên trình duyệt hiện tại. Spotify Web là liên kết ngoài, cần quyền mạng riêng và tài khoản của người dùng. Không có điều khiển máy tính từ xa trong HTTP API. Terraform OKE cấu hình RollingUpdate với tối đa một pod bổ sung và yêu cầu đủ replica sẵn sàng khi cập nhật. Triển khai Terraform cần một cụm được cấp quyền riêng.

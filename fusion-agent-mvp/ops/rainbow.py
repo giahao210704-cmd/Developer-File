@@ -293,6 +293,10 @@ def main():
             if args.action == "check":
                 check(tracks)
             elif args.action != "status":
+                require(
+                    not (root / "drain-active.conf").exists(),
+                    "Resolve the unfinished gateway drain before changing releases",
+                )
                 if args.action == "split":
                     weights = args.weights
                     allowed = [

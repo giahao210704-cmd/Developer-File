@@ -240,3 +240,23 @@ test('Draft compiler only accepts validated input and never returns access crede
     assert.ok(!JSON.stringify(result).includes(session))
   }
 })
+
+test('Linux telemetry is opt-in and read-only, with no forwarded identity or query input', async (t) => {
+  const offline = await setup(t)
+  assert.equal((await fetch(offline.url + '/api/devops/system')).status, 404)
+  const { url } = await setup(t, { STUDIO_TELEMETRY: '1' }, async (path, options) => {
+    assert.equal(path, 'http://telemetry:9101/snapshot')
+    assert.equal(options.headers, undefined)
+    return Response.json({ time: Math.floor(Date.now() / 1000), cpu: { cores: 4 } })
+  })
+  assert.equal((await fetch(url + '/api/devops/system', { method: 'POST' })).status, 405)
+  const r = await fetch(url + '/api/devops/system?source=outside', {
+    headers: { authorization: 'Bearer ignored' },
+  })
+  assert.equal(r.headers.get('cache-control'), 'no-store')
+  assert.equal((await r.json()).cpu.cores, 4)
+})
+test('Unavailable or stale metrics fail closed', async (t) => {
+  const { url } = await setup(t, { STUDIO_TELEMETRY: '1' }, async () => Response.json({ time: 1 }))
+  assert.equal((await fetch(url + '/api/devops/system')).status, 503)
+})

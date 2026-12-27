@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { Activity, ArrowUp, CheckCircle2, ChevronRight, Loader2, ShieldCheck } from 'lucide-react'
+import {
+  Activity,
+  ArrowUp,
+  CheckCircle2,
+  ChevronRight,
+  Loader2,
+  Server,
+  ShieldCheck,
+} from 'lucide-react'
 import { z } from 'zod'
 import { locale, tr } from './locale'
-import { useStudio } from './store'
+import { modal, useStudio } from './store'
 import type { App } from './schema'
 import { type Snapshot } from './retail'
 import { reason } from './framework'
@@ -175,6 +183,10 @@ export function Operations({
           <div className="opsTitle">
             <Activity />
             {tr(app.name)} <small>{role}</small>
+            <button className="infraLaunch" onClick={() => modal('infrastructure')}>
+              <Server />
+              {tr('Infrastructure')}
+            </button>
           </div>
           <div className="opsThread" aria-live="polite">
             {busy ? (

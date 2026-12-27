@@ -277,6 +277,24 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
     if (path === '/metrics' || !req.url.startsWith('/') || req.url.startsWith('//'))
       return send(res, 404, {})
     if (!path.startsWith('/api/devops/')) return proxy(req, res, config.backend)
+    if (path === '/api/devops/system') {
+      if (req.method !== 'GET') return send(res, 405, {})
+      if (env.STUDIO_TELEMETRY !== '1') return send(res, 404, {})
+      try {
+        const response = await transport('http://telemetry:9101/snapshot', {
+          redirect: 'error',
+          signal: AbortSignal.timeout(2500),
+        })
+        if (response.ok) {
+          const metrics = await response.json()
+          if (Number.isInteger(metrics.time) && Math.abs(Date.now() / 1000 - metrics.time) <= 15)
+            return send(res, 200, metrics)
+        }
+      } catch {
+        // Never expose network diagnostics or a stale snapshot as live.
+      }
+      return send(res, 503, { error: 'Metrics unavailable' })
+    }
     if (path === '/api/devops/status')
       return send(res, 200, {
         providers: Object.fromEntries(

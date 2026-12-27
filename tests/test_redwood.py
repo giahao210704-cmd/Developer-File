@@ -880,6 +880,40 @@ class RedwoodUI(unittest.TestCase):
         expect(p.locator(".releaseStatus")).to_contain_text("This session · green")
         expect(p.locator(".releaseStatus button")).to_have_count(0)
 
+    def test_linux_panel_and_local_note(self):
+        p = self.p
+        p.goto(self.url + "applications/")
+        p.route("**/api/devops/system", lambda route: route.fulfill(json={
+            "time": 1751600000,
+            "machine": {"hypervisor":"kvm", "nested":False, "block":2, "network":2,
+                        "audio":False, "graphics":False, "architecture":"x86_64"},
+            "cpu":{"percent":15, "cores":4},
+            "memory":{"used":2**30,"total":2**35},
+            "disk":{"used":2**30,"total":2**32,"free":3*2**30},
+            "gateways":{"blue":True,"green":True,"violet":True},
+            "rollout":{"phase":"complete","updated":1751600000,"active":None,
+                       "completed":["blue","green","violet"]},
+        }))
+        p.route("**/api/devops/deployment", lambda route: route.fulfill(json={
+            "session":"green",
+            "tracks":{key:{"weight":100 if key=="green" else 0, "pinned":True, "revision":str(i)*12}
+                      for i,key in enumerate(["blue","green","violet"])},
+        }))
+        self.click("Operations console")
+        self.click("Infrastructure")
+        expect(p.locator(".systemHost")).to_contain_text("KVM")
+        expect(p.get_by_role("meter")).to_have_count(3)
+        expect(p.locator(".systemRoll")).to_contain_text("3/3")
+        self.click("Notepad")
+        note = p.get_by_label("Local note")
+        expect(note).to_have_value(re.compile(".*Linux.*",re.DOTALL))
+        note.fill("Local test")
+        with p.expect_download() as download:
+            self.click("Save text file")
+        self.assertEqual(download.value.path().read_text(),"Local test")
+        expect(p.get_by_role("link",name="Spotify Web")).to_have_attribute("href","https://open.spotify.com/")
+        expect(p.get_by_role("link",name="Open Builder")).to_have_attribute("href","/applications/")
+
     def test_pulltab_and_provider_console(self):
         p = self.p
         p.goto(self.url + "applications/")

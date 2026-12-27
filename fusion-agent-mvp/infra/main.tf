@@ -35,7 +35,16 @@ resource "kubernetes_deployment_v1" "api" {
     name      = "studio-api-${each.key}"
   }
   spec {
-    replicas = 2
+    replicas                  = 2
+    min_ready_seconds         = 10
+    progress_deadline_seconds = 300
+    strategy {
+      type = "RollingUpdate"
+      rolling_update {
+        max_surge       = "1"
+        max_unavailable = "0"
+      }
+    }
     selector {
       match_labels = { app = "studio-api", release = each.key }
     }

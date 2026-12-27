@@ -1,0 +1,32 @@
+# Optional cgroup v2 collector. Internal network only. No Docker socket or host PID namespace.
+services:
+  telemetry:
+    image: ${STUDIO_IMAGE:?Set STUDIO_IMAGE}
+    user: "65534:65534"
+    command: ["python", "-B", "/opt/linux_metrics.py", "serve"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 32
+    volumes:
+      - ./ops/linux_metrics.py:/opt/linux_metrics.py:ro
+      - ${RAINBOW_DIR:?Initialize Rainbow first}:/state:ro
+      - /sys/fs/cgroup/cpu.stat:/limits/cpu.stat:ro
+      - /sys/fs/cgroup/cpu.max:/limits/cpu.max:ro
+      - /sys/fs/cgroup/memory.max:/limits/memory.max:ro
+      - /sys/fs/cgroup/memory.current:/limits/memory.current:ro
+      - /sys/fs/cgroup/memory.stat:/limits/memory.stat:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:9101/snapshot',timeout=2)"]
+      interval: 5s
+      timeout: 4s
+      retries: 4
+  blue:
+    environment: {STUDIO_TELEMETRY: "1"}
+  green:
+    environment: {STUDIO_TELEMETRY: "1"}
+  violet:
+    environment: {STUDIO_TELEMETRY: "1"}

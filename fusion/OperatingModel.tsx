@@ -5,6 +5,7 @@ import { credentials, templates } from './teams'
 import { useState, useEffect } from 'react'
 import {
   ArrowRight,
+  Server,
   RefreshCw,
   ChevronDown,
   History,
@@ -634,6 +635,12 @@ export function OperatingModel({ screen, app }: { screen: Screen; app: App }) {
       </>
     ) : (
       <>
+        {monitoring && (
+          <button onClick={() => modal('infrastructure')}>
+            <Server />
+            {tr('Infrastructure')}
+          </button>
+        )}
         {monitoring && (
           <button
             disabled={busy || loading}

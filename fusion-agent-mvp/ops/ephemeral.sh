@@ -20,7 +20,7 @@ work=$(mktemp -d)
 cleanup() {
  docker compose down -v --remove-orphans
  rm -rf -- "$work"
- docker image rm "$BLUE_IMAGE" "$STUDIO_IMAGE" >/dev/null 2>&1 || true
+ docker image rm "$COMPOSE_PROJECT_NAME:candidate" "$BLUE_IMAGE" "$STUDIO_IMAGE" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 docker build -t "$STUDIO_IMAGE" -f deploy/Containerfile .
@@ -64,6 +64,16 @@ python3 "$ops/rainbow.py" split 50 30 20
 python3 "$ops/verify_rainbow.py"
 python3 "$ops/rainbow.py" promote violet
 RAINBOW_TEST_SESSIONS=10 python3 "$ops/verify_rainbow.py"
+# Exercise a real container replacement with an isolated, newly tagged image.
+if [[ -f /sys/fs/cgroup/cpu.max && -f /sys/fs/cgroup/memory.current ]]; then
+  export COMPOSE_FILE="$COMPOSE_FILE:$PWD/fusion-agent-mvp/compose.linux.yaml"
+  python3 "$ops/linux_metrics.py" inventory
+  docker compose up -d --no-deps --wait --wait-timeout 45 telemetry
+  printf 'FROM %s\nLABEL studio.test="rolling"\n' "$BLUE_IMAGE" | docker build -t "$COMPOSE_PROJECT_NAME:candidate" -
+  python3 "$ops/rolling.py" "$COMPOSE_PROJECT_NAME:candidate"
+  curl -fsS "http://127.0.0.1:$STUDIO_PORT/api/devops/system" | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["cpu"]["cores"]>0 and d["memory"]["total"]>0'
+  RAINBOW_TEST_SESSIONS=10 python3 "$ops/verify_rainbow.py"
+fi
 python3 "$ops/rainbow.py" retire green
 echo next > "$work/green/ci-track.txt"
 python3 "$ops/rainbow.py" replace green "$work/green"

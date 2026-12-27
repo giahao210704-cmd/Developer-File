@@ -56,6 +56,7 @@ import { Framework } from './FrameworkPanel'
 import { Agents } from './Agents'
 import { Patterns } from './Patterns'
 import { PublishDock, Versions } from './Dock'
+import { Infrastructure } from './Infrastructure'
 import { Operations } from './Operations'
 import { Navigation } from './Navigation'
 import { Home } from './Home'
@@ -685,6 +686,7 @@ function Overlays({
         <Management embedded initialNumber={id} />
       </Window>
     )
+  if (mode === 'infrastructure') return <Infrastructure />
   if (mode === 'operations')
     return <Operations app={app} data={data} scope={id === 'agent' ? 'agent' : 'operations'} />
   if (mode === 'framework') return <Framework app={app} data={data} runtime={runtime} initial={id} />
