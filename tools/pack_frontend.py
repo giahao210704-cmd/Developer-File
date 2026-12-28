@@ -26,16 +26,20 @@ CONFIG = [
     "data/CallAPI.json",
     "data/approved-tools.json",
     "data/workflow.json",
+    "data/pillars.json",
     "control/personas.json",
     "index.html",
     "builder/index.html",
     "allocation/index.html",
 ]
 SOURCE = {"app", "fusion", "web", "public", "src"}
-STATIC = {".js", ".html", ".css", ".svg", ".txt", ".woff2", ".json", ".ico", ".woff"}
+STATIC = {".webmanifest", ".png", ".js", ".html", ".css", ".svg", ".txt", ".woff2", ".json", ".ico", ".woff"}
 README = """Fusion AI Agent Studio · Frontend
 
 Mở Fusion-Agent-Studio-Motion.html bằng Chrome để xem giao diện ngoại tuyến.
+Chọn Fusion Business Systems để vào ERP, SCM, HCM và CX. Khi triển khai qua HTTPS,
+mở /systems/ và chọn cài đặt ứng dụng web để dùng biểu tượng Fusion trên máy.
+Tệp HTML dùng biểu tượng tab. Biểu tượng tệp do hệ điều hành quản lý.
 Để chỉnh sửa, mở source/ bằng VS Code và chạy các lệnh sau với Node.js 22.
 
 npm ci
@@ -63,7 +67,7 @@ def package_runtime():
     paths = [
         ".dockerignore", "deploy/Containerfile", "requirements.txt", "server.py",
         "studio_api.py", "generation_api.py", "source_api.py", "assistant_api.py",
-        "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json",
+        "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json", "data/pillars.json",
         "allocation/*.py", "allocation/demo.json", "allocation/definition.json",
         "control/*.py", "control/*.sql", "control/personas.json",
         "fusion-agent-mvp/compose.runtime.yaml", "fusion-agent-mvp/compose.robotics.yaml",
@@ -90,7 +94,15 @@ def package_runtime():
 Giải nén rồi chạy từ thư mục chứa tệp này với Docker Compose v2.
 docker compose -f fusion-agent-mvp/compose.runtime.yaml up -d --build --wait
 
-Mở http://127.0.0.1:3012/applications/ trong trình duyệt trên máy chạy Docker.
+Trên máy chạy Docker, mở http://127.0.0.1:3012/systems/ để chọn ERP, SCM,
+HCM hoặc CX. Trình thiết kế ở http://127.0.0.1:3012/applications/.
+Trong Chrome, chọn mục cài đặt ứng dụng web trên thanh địa chỉ hoặc trong menu.
+Khi cài xong, biểu tượng Fusion Agent mở trang chọn bốn workspace.
+
+Chọn SCM, chọn kho, chọn mã hàng, nhấn Review requisition để thử duyệt.
+Dữ liệu và mã giao dịch DEV chỉ có hiệu lực trong bản thử nghiệm này.
+Mỗi trình duyệt giữ phiên riêng. Trạng thái phiếu được lưu ở backend.
+Bản DEV không gửi thư, tạo đơn thật hay ghi vào Fusion.
 Lần đầu cần Internet để tải image và thư viện. DEV dùng dữ liệu tổng hợp
 và quy tắc cục bộ. Xem fusion-agent-mvp/RUNTIME.md để biết thêm chi tiết.
 

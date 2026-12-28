@@ -1,0 +1,64 @@
+import json
+import unittest
+from email.message import Message
+from io import BytesIO
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from control.pillars import handle
+from control.storage import Conflict, RunStore
+
+
+class BusinessRuns(unittest.TestCase):
+    def setUp(self):
+        self.store = RunStore()
+        self.addCleanup(self.store.db.close)
+
+    def call(self, cmd, owner="manager", role="Operator", domain="scm", **fields):
+        payload = json.dumps(dict(command=cmd, runId="a" * 32, **fields)).encode()
+        headers = Message()
+        headers["Content-Type"] = "application/json"
+        headers["Content-Length"] = str(len(payload))
+        headers["X-Studio-Roles"] = "Business " + role
+        req = SimpleNamespace(headers=headers, command="POST", rfile=BytesIO(payload))
+        with patch.dict("os.environ", STUDIO_PROXY_SECRET="test"):
+            return handle(req, owner, self.store, domain)
+
+    def test_read_scope_and_receipt(self):
+        for domain in ["erp", "scm", "talent", "cx"]:
+            self.assertEqual(self.call("load", domain=domain)["patternId"], domain + ".records")
+        item = self.call("load")["records"][0]
+        self.assertFalse(self.call("load")["canApprove"])
+        with self.assertRaises(PermissionError):
+            self.call("start", role="Approver", recordId=item["id"])
+        with self.assertRaises(ValueError):
+            self.call("start", recordId=item["id"], buffer=-1)
+        run = self.call("start", recordId=item["id"], buffer=5, quantity=1000)
+        self.assertEqual(run, self.call("start", recordId=item["id"]))
+        for args in [{"owner": "other"}, {"site": 2}, {"domain": "cx"}]:
+            with self.assertRaises(PermissionError):
+                self.call("status", **args)
+        with self.assertRaises(ValueError):
+            self.call("approve", role="Approver", revision=1)
+        self.assertEqual(self.call("advance", revision=1)["quantity"], item["target"] - item["stock"] + 5)
+        with self.assertRaises(Conflict):
+            self.call("advance", revision=1)
+        waiting = self.call("advance", revision=2)
+        self.assertEqual(waiting["status"], "waiting")
+        self.assertNotIn("transactionId", waiting)
+        with self.assertRaises(PermissionError):
+            self.call("approve", revision=3)
+        result = self.call("approve", role="Approver", revision=3)
+        self.assertTrue(result["transactionId"].startswith("DEV-PR-"))
+        self.assertEqual(result, self.call("approve", role="Approver", revision=3))
+        self.assertEqual(result, self.call("status"))
+        with self.assertRaises(Conflict):
+            self.call("reject", role="Approver", revision=4)
+
+    def test_reject(self):
+        self.call("start", recordId="CM65002")
+        self.call("advance", revision=1)
+        self.call("advance", revision=2)
+        run = self.call("reject", role="Approver", revision=3)
+        self.assertEqual(run["status"], "rejected")
+        self.assertNotIn("transactionId", run)

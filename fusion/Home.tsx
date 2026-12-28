@@ -179,6 +179,9 @@ export function Home() {
           <Layers />
           {tr('My applications')}
         </button>
+        <button className="openBusiness" onClick={() => go('systems')}>
+          Fusion Business Systems
+        </button>
         <button className="startNew" onClick={() => go('generate')}>
           <Plus />
           {tr('New application')}

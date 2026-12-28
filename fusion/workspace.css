@@ -203,10 +203,10 @@
   }
 }
 @media (max-width: 400px) {
-  .boardsWrap .mobileTabs button:not(.opsLaunch) svg {
+  .boardsWrap .mobileTabs button svg {
     display: none;
   }
-  .boardsWrap .mobileTabs button:not(.opsLaunch) {
+  .boardsWrap .mobileTabs button {
     line-height: 1.15;
     font-size: 11px;
     text-wrap: balance;
@@ -226,12 +226,8 @@
 }
 @media (max-width: 950px) {
   .boardsWrap .mobileTabs {
-    padding-inline-start: 42px;
+    padding-inline: 6px;
     min-height: 46px;
-  }
-  .redFrame:has(.boards) .edgeTab.phonePull {
-    top: 7px;
-    flex-direction: row;
   }
   .redFrame[data-immersive='true'] .boardsWrap .canvasHost .canvasColumn .bar,
   .redFrame[data-immersive='true'] .boardsWrap .assistantDock > .panelTitle {

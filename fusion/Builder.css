@@ -508,9 +508,6 @@
 }
 
 /* The Ask Oracle header stays quiet. All secondary commands live in one menu. */
-.redFrame.miniRail:has(.assistantDock) > .edgeTab {
-  display: none;
-}
 .redFrame .assistantDock .panelTitle.memoryHead {
   justify-content: space-between;
   padding: 8px 13px;

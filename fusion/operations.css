@@ -8,8 +8,7 @@
 .redFrame .railHead {
   justify-content: center;
 }
-.edgeTab,
-.opsLaunch {
+.edgeTab {
   position: fixed;
   z-index: 41;
   display: flex;
@@ -31,8 +30,7 @@
   gap: 2px;
   flex-direction: column;
 }
-.edgeTab:focus-visible,
-.opsLaunch:focus-visible {
+.edgeTab:focus-visible {
   outline: 2px solid #e7c38a;
 }
 .edgeTab > .lucide {
@@ -41,12 +39,26 @@
 .redFrame[data-immersive='true'].miniRail .edgeTab {
   inset-inline-start: 0;
 }
-.redFrame[data-immersive='true']:has(.bar) .desktopPull {
-  top: 15px;
-  flex-direction: row;
+.canvasNavShade {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #010b0f88;
 }
-.redFrame[data-immersive='true'] .canvasHost:not(:has(> .assistantDock:not(.floatingChat))) .bar {
-  padding-inline-start: 60px;
+.canvasNav {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 61;
+  --rail: min(270px, 92vw);
+}
+.redFrame .canvasNav .redNav {
+  position: relative;
+  width: var(--rail);
+  display: flex;
+}
+.redFrame .canvasNav .railHead {
+  justify-content: space-between;
 }
 .edgeName {
   position: absolute;
@@ -84,40 +96,11 @@
 .appEmblem .logo {
   color: white;
 }
-.opsLaunch {
-  background: #b03938;
-  inset-inline-end: 0;
-  bottom: 14px;
-  width: 42px;
-  height: 42px;
-  box-shadow: 0 4px 12px #0002;
-  border-radius: 6px 0 0 6px;
-}
-.opsLaunch:hover {
-  background: #c74634;
-}
-.opsLaunch .logo {
-  width: 25px;
-  color: #fff;
-}
-.boardsWrap :is(.bar, .mobileTabs) .opsLaunch {
-  position: static;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
-}
-.boardsWrap .opsLaunch .logo {
-  width: 20px;
-}
 [dir='rtl'] .edgeTab > .lucide {
   transform: scaleX(-1);
 }
 [dir='rtl'] .edgeTab {
   border-radius: 9px 0 0 9px;
-}
-[dir='rtl'] .opsLaunch {
-  border-radius: 0 6px 6px 0;
 }
 .edgeTab.phonePull {
   display: none;
@@ -316,15 +299,6 @@
   }
 }
 @media (max-width: 950px) {
-  .boardsWrap .bar .opsLaunch {
-    display: none;
-  }
-  .boardsWrap .mobileTabs {
-    padding-inline-end: 6px;
-  }
-  .boardsWrap .mobileTabs .opsLaunch {
-    display: flex;
-  }
   .edgeTab.desktopPull {
     display: none;
   }
@@ -336,14 +310,6 @@
   .redFrame.openRail .edgeTab.phonePull {
     inset-inline-start: 260px;
     z-index: 58;
-  }
-  .opsLaunch {
-    bottom: 62px;
-    width: 32px;
-    height: 32px;
-  }
-  .opsLaunch .logo {
-    width: 20px;
   }
 }
 @media (max-width: 740px) {
@@ -373,7 +339,7 @@
 .window .opsConsole .opsReport p {
   color: #332e2a;
 }
-body:has(.window) .redFrame :is(.opsLaunch, .edgeTab) {
+body:has(.window) .redFrame .edgeTab {
   visibility: hidden;
 }
 .redFrame .viewer .runtime .canvas {
@@ -744,4 +710,8 @@ body:has(.window) .redFrame :is(.opsLaunch, .edgeTab) {
   .systemMeters strong {
     font-size: 20px;
   }
+}
+
+body:has(.canvasNav) .menu {
+  z-index: 75;
 }

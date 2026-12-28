@@ -1,0 +1,224 @@
+import { useEffect, useState, useRef } from 'react'
+import { z } from 'zod'
+import fixture from '../data/pillars.json'
+import { locale, tr } from './locale'
+export const businessRoutes = ['erp', 'scm', 'talent', 'cx'] as const
+export type Domain = (typeof businessRoutes)[number]
+export const isBusiness = (s: string): s is Domain => businessRoutes.some((d) => s === d)
+export const businessTitles = {
+  erp: 'Cost Accounting Close Workspace',
+  scm: 'Kanban Administration Workspace',
+  talent: 'FY 25 Talent Review Meeting',
+  cx: 'Sales Pipeline - Sales Review',
+}
+export const businessAreas = {
+  erp: ['Finance', 'Accounting', 'Procurement', 'Cost Management', 'Financial Close'],
+  scm: ['Inventory', 'Forecasting', 'Logistics', 'Manufacturing', 'Supply Planning'],
+  talent: ['Recruitment', 'Workforce', 'Performance', 'Talent', 'Human Resources'],
+  cx: ['Sales', 'Customer Service', 'Marketing', 'Customer Intelligence'],
+}
+export function t(en: string, vi: string) {
+  return locale() === 'vi-VN' ? vi : tr(en)
+}
+export const id = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
+const item = z.object({
+  id: z.string(),
+  name: z.string(),
+  vi: z.string().optional(),
+  stock: z.number().optional(),
+  quantity: z.number().optional(),
+  target: z.number().optional(),
+  supplier: z.string().optional(),
+  days: z.number().optional(),
+  count: z.number().optional(),
+  step: z.string().optional(),
+  task: z.string().optional(),
+  amount: z.number().optional(),
+  probability: z.number().optional(),
+})
+export type RecordItem = z.infer<typeof item>
+export const label = (r: RecordItem) => t(r.name, r.vi || r.name)
+const runSchema = z.object({
+  runId: z.string(),
+  status: z.enum(['read', 'calculate', 'waiting', 'approved', 'rejected']),
+  revision: z.number(),
+  patternId: z.literal('business.approval'),
+  record: item,
+  transactionId: z.string().optional(),
+  quantity: z.number().optional(),
+  history: z.array(z.tuple([z.string(), z.number()])),
+  approver: z.string(),
+})
+export type Run = z.infer<typeof runSchema>
+const schema = z.object({
+  records: z.array(item),
+  patternId: z.string(),
+  canApprove: z.boolean(),
+  canStart: z.boolean(),
+})
+export const offline = () => !location.protocol.startsWith('http')
+function rows(d: Domain, site: number): RecordItem[] {
+  if (d === 'erp') return fixture.exceptions
+  if (d === 'scm')
+    return fixture.products.map((r, i) => {
+      const { targets, stock } = fixture.sites[site]
+      return { ...r, target: targets[i], stock: stock[i], quantity: targets[i] - stock[i] }
+    })
+  if (d === 'talent') return fixture.people.map((name, i) => ({ id: String(i), name }))
+  return fixture.pipeline.map((d, i) => ({
+    id: String(i),
+    name: String(d[0]),
+    amount: Number(d[5]),
+    probability: Number(d[7]),
+  }))
+}
+export function useSaved<T>(key: string, initial: T) {
+  const [v, set] = useState<T>(() => {
+    try {
+      const raw = sessionStorage.getItem(key)
+      return raw ? JSON.parse(raw) : initial
+    } catch {
+      return initial
+    }
+  })
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(key, JSON.stringify(v))
+    } catch {
+      /* private storage */
+    }
+  }, [key, v])
+  return [v, set] as const
+}
+export function useBusiness(d: Domain, site: number) {
+  const [snapshot, set] = useState({
+    records: rows(d, site),
+    patternId: d + '.records',
+    canStart: false,
+    canApprove: false,
+  })
+  const key = 'business.' + d + '.' + site
+  const [run, update] = useState<Run>()
+  const [error, warn] = useState('')
+  const [busy, wait] = useState(false)
+  const [loading, load] = useState(!offline())
+  const lock = useRef(false)
+  const [buffer, saveBuffer] = useSaved(key + 'buffer', 0)
+  const [active, pick] = useSaved(key + 'record', snapshot.records[0].id)
+  const [notice, show] = useState(false)
+  const selected = snapshot.records.find((r) => r.id === active) ?? snapshot.records[0]
+  const closed = run?.status === 'approved' || run?.status === 'rejected'
+  const pending = !!run && !closed
+  const scope = useRef(new AbortController())
+  const [retrying, reconnect] = useState(false)
+  async function call(body: object) {
+    const req = await fetch('/api/fusion/applications?business=' + d, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, site }),
+      signal: AbortSignal.any([scope.current.signal, AbortSignal.timeout(15000)]),
+    })
+    if (!req.ok) throw Error(String(req.status))
+    return req.json()
+  }
+  async function send(cmd: string, record = selected) {
+    if (lock.current || offline() || (cmd === 'start' && !!error)) return
+    if (cmd === 'start' && pending) {
+      show(true)
+      return
+    }
+    const stored = sessionStorage.getItem(key + '.runId')
+    const rid = cmd === 'start' ? id() : stored
+    if (cmd !== 'load' && !rid) return
+    lock.current = true
+    wait(true)
+    warn('')
+    reconnect(false)
+    try {
+      if (cmd === 'load') {
+        const result = schema.parse(await call({ command: 'load' }))
+        if (result.patternId !== d + '.records') throw Error()
+        set(result)
+        load(false)
+        if (!rid) return
+        cmd = 'status'
+      }
+      if (cmd === 'start') sessionStorage.setItem(key + '.runId', rid!)
+      const result = runSchema.parse(
+        await call({ command: cmd, runId: rid, revision: run?.revision, recordId: record.id, buffer }),
+      )
+      if (result.runId !== rid) throw Error()
+      update(result)
+      if (cmd === 'start' || !['approved', 'rejected'].includes(result.status)) show(true)
+    } catch (e) {
+      if (scope.current.signal.aborted) return
+      const problem = (e as Error).message
+      if (problem === '403' && cmd === 'status') {
+        sessionStorage.removeItem(key + '.runId')
+        update(undefined)
+      }
+      if (!/^4\d\d$/.test(problem) || problem === '409') reconnect(true)
+      warn(
+        t(
+          'Unable to verify this request. Check access or retry.',
+          'Chưa xác minh được yêu cầu. Kiểm tra quyền hoặc thử lại.',
+        ),
+      )
+    } finally {
+      lock.current = false
+      wait(false)
+    }
+  }
+  useEffect(() => {
+    const controller = new AbortController()
+    scope.current = controller
+    const timer = setTimeout(() => void send('load'), 0)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+    // Component keyed by domain and warehouse.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (!run || busy || error || !snapshot.canStart || !['read', 'calculate'].includes(run.status))
+      return
+    const timer = setTimeout(() => void send('advance'), 470)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run, busy, error, snapshot.canStart])
+  useEffect(() => {
+    if (!retrying || busy) return
+    const reload = () => void send('load')
+    const timer = window.setTimeout(reload, 4000)
+    window.addEventListener('online', reload)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('online', reload)
+    }
+    // Resume by reading runId only. Never replay a mutation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retrying, busy])
+  return {
+    ...snapshot,
+    key,
+    retrying,
+    domain: d,
+    site,
+    selected,
+    pick,
+    buffer,
+    saveBuffer,
+    run,
+    closed,
+    pending,
+    send,
+    notice,
+    show,
+    error,
+    busy,
+    loading,
+  }
+}
+export type Business = ReturnType<typeof useBusiness>

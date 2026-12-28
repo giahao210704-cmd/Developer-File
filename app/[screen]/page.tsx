@@ -1,6 +1,10 @@
 import Studio from '../../fusion/Studio'
 export function generateStaticParams() {
   return [
+    'erp',
+    'scm',
+    'talent',
+    'cx',
     'applications',
     'actions',
     'monitor',

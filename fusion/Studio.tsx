@@ -1,4 +1,5 @@
 'use client'
+import { BusinessWorkspace, isBusiness } from './BusinessWorkspace'
 import { Robotics } from './Robotics'
 import { FullScreen } from './WorkspaceControls'
 import { useEffect, useState, useRef, type PointerEvent, type ReactNode } from 'react'
@@ -62,7 +63,7 @@ import { Patterns } from './Patterns'
 import { PublishDock, Versions } from './Dock'
 import { Infrastructure } from './Infrastructure'
 import { Operations } from './Operations'
-import { Navigation, OperationsLauncher } from './Navigation'
+import { Navigation } from './Navigation'
 import { Home } from './Home'
 import { Designer } from './Designer'
 import { OperatingModel } from './OperatingModel'
@@ -195,15 +196,9 @@ function Shell() {
     saveFile(app.code + '.json', JSON.stringify(exportDefinition(app), null, 2))
   }
   const paper = ['management', 'systems', 'models'].includes(screen)
-  const hasDock = ![
-    'home',
-    'generate',
-    'builder',
-    'designer',
-    'policies',
-    'workspace',
-    'preview',
-  ].includes(screen)
+  const hasDock =
+    !isBusiness(screen) &&
+    !['home', 'generate', 'builder', 'designer', 'policies', 'workspace', 'preview'].includes(screen)
   const view = screen === 'builder' || runtime
   const special = [
     'home',
@@ -237,6 +232,7 @@ function Shell() {
             ['App framework', () => modal('framework'), Layers],
             ['Agent runtime', () => modal('agent-runtime'), Workflow],
             ['Studio home', () => go('home'), HomeIcon],
+            ['Global navigation', () => modal('navigation'), Grid2X2],
             ['Team Management Agent', () => modal('team-management'), Users],
             ['Review changes', () => modal('delivery'), FileCheck2],
             ['Persona access', () => go('policy'), ShieldCheck],
@@ -247,6 +243,7 @@ function Shell() {
             ['New application', () => go('generate'), Plus],
             ['Export JSON', exportJson, Download],
             ['Fusion connections', () => modal('about'), Settings2],
+            ['Operations console', () => modal('operations'), Wrench],
           ]}
         />
         <span className={'badge ' + (release ? 'success' : '')}>
@@ -254,7 +251,6 @@ function Shell() {
         </span>
       </div>
       <FullScreen />
-      <OperationsLauncher />
     </div>
   )
   const controls = view && (
@@ -305,7 +301,6 @@ function Shell() {
             }
             choices={[
               ['AI Agent Studio', () => go('teams'), Users],
-              ['Agentic Application Builder', () => go('builder'), Grid2X2],
               ['Workflow Builder', () => go('designer'), Workflow],
               ['Action Editor', () => go('actions'), Workflow],
               [
@@ -393,7 +388,9 @@ function Shell() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: timing.page, ease: timing.ease }}
         >
-          {screen === 'home' ? (
+          {isBusiness(screen) ? (
+            <BusinessWorkspace domain={screen} />
+          ) : screen === 'home' ? (
             <Home />
           ) : screen === 'management' ? (
             <Management />
@@ -637,7 +634,6 @@ function Boards({
             {tr('Properties')}
           </button>
         )}
-        <OperationsLauncher />
       </div>
       <div
         ref={grid}

@@ -10,8 +10,18 @@ import '../fusion/delivery.css'
 import '../fusion/runtime.css'
 import '../fusion/motion.css'
 import '../fusion/Builder.css'
+import '../fusion/business.css'
 export const metadata = {
-  icons: { icon: '/oracle.svg' },
+  applicationName: 'Oracle Fusion Agentic Application',
+  manifest: '/fusion.webmanifest',
+  appleWebApp: { capable: true, title: 'Fusion Agent' },
+  icons: {
+    icon: [
+      { url: '/oracle.svg', type: 'image/svg+xml' },
+      { url: '/fusion-32.png', sizes: '32x32' },
+    ],
+    apple: '/fusion-180.png',
+  },
   title: 'Oracle Fusion Applications · AI Agent Studio · Agentic Application Builder',
   description: 'Design, simulate and preview agentic applications with retail data from Vietnam.',
 }

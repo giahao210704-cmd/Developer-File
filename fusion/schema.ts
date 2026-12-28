@@ -306,6 +306,7 @@ export type App = z.infer<typeof definition>
 export type Role = (typeof roles)[number]
 export type Output = z.infer<typeof resultSchema>
 export const pages = [
+  'erp', 'scm', 'talent', 'cx',
   'home',
   'policy',
   'credentials',

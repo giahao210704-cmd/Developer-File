@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Oracle Fusion Agentic Application",
+  "short_name": "Fusion Agent",
+  "description": "AI Agent Studio • ERP, SCM, HCM and CX",
+  "start_url": "/systems/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#06151f",
+  "theme_color": "#063344",
+  "icons": [
+    {"src":"/fusion-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/fusion-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"/fusion-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ],
+  "shortcuts": [
+    {"name":"Application Builder","url":"/applications/"},
+    {"name":"Kanban Administration","url":"/scm/"}
+  ]
+}

@@ -38,3 +38,5 @@
 **/*.p12
 **/*.key
 **/*.sqlite3*
+
+!data/pillars.json

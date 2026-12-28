@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
 import { motion } from 'motion/react'
 import {
   ChevronsLeft,
@@ -60,8 +61,6 @@ const layers = [
   ['systems', 'Oracle Fusion Business Systems', Network],
   ['management', 'Team Management Agent', Users],
   ['models', 'Models', BrainCircuit],
-  ['generate', 'Generate', Logo],
-  ['builder', 'Builder', Logo],
   ['workspace', 'Workspace', LayoutDashboard],
   ['teams', 'Agent Teams', Users],
   ['agents', 'Agents', Bot],
@@ -95,15 +94,15 @@ export function Navigation({
   const home = screen === 'home'
   const directory =
     modules.some(([id]) => id === screen) || ['models', 'systems', 'management'].includes(screen)
-  const immersive = ['home', 'builder', 'generate', 'preview', 'workspace'].includes(screen)
-  const compact = immersive || !directory ? !fold : fold
+  const canvas = ['builder', 'preview', 'workspace', 'erp', 'scm', 'talent', 'cx'].includes(screen)
+  const immersive = canvas || screen === 'home' || screen === 'generate'
+  const canvasNav = canvas && dialog === 'navigation'
+  const compact = canvas || (immersive || !directory ? !fold : fold)
   const entry =
     [...layers, ...modules].find(([id]) => id === screen) ??
     modules.find(([id]) => id === parents[screen])
-  const Emblem = ['builder', 'preview', 'workspace'].includes(screen) ? Logo : (entry?.[2] ?? ServerCog)
-  const title = ['builder', 'preview', 'workspace'].includes(screen)
-    ? app.name
-    : (entry?.[1] ?? 'AI Agent Studio')
+  const Emblem = entry?.[2] ?? ServerCog
+  const title = entry?.[1] ?? 'AI Agent Studio'
   const active =
     dialog === 'sources'
       ? 'connectors'
@@ -149,6 +148,11 @@ export function Navigation({
         <button className="railLogo" aria-label="Oracle home" onClick={() => go('home')}>
           <OracleWord />
         </button>
+        {canvas && (
+          <Dialog.Close className="icon" aria-label={tr('Close navigation')}>
+            <X />
+          </Dialog.Close>
+        )}
       </div>
       <div className="railScroll">
         {modules.map(([id, title, Glyph]) => (
@@ -171,27 +175,6 @@ export function Navigation({
         ))}
         <div className="railLayers">
           <FullScreen nav />
-          <button
-            title={tr('Robotics')}
-            onClick={() => {
-              drawer(false)
-              modal('robotics')
-            }}
-          >
-            <Bot />
-            <span>{tr('Robotics')}</span>
-          </button>
-          <button
-            title={tr('Application versions')}
-            aria-label={tr('Workspace storage')}
-            onClick={() => {
-              drawer(false)
-              modal('versions')
-            }}
-          >
-            <Files />
-            <span>{tr('Workspace storage')}</span>
-          </button>
           <button
             aria-label={tr('Application delivery')}
             title={tr('Application delivery')}
@@ -311,52 +294,57 @@ export function Navigation({
       className={
         'redFrame ' +
         (compact ? 'miniRail ' : '') +
-        (mobile ? 'openRail ' : '') +
+        ((canvas ? canvasNav : mobile) ? 'openRail ' : '') +
         (home ? 'startFrame' : '')
       }
     >
-      <button
-        className="edgeTab desktopPull"
-        aria-controls="global-nav"
-        aria-expanded={!compact}
-        aria-label={tr(compact ? 'Expand sidebar' : 'Collapse sidebar')}
-        onClick={() => toggle(fold ? undefined : screen)}
-      >
-        <span className="appEmblem">
-          <Emblem />
-        </span>
-        <span className="edgeName">{tr(title)}</span>
-        {compact ? <ChevronsRight /> : <ChevronsLeft />}
-      </button>
-      <button
-        className="edgeTab phonePull"
-        aria-controls="global-nav"
-        aria-expanded={mobile}
-        aria-label={tr(mobile ? 'Close navigation' : 'Open navigation')}
-        onClick={() => drawer(!mobile)}
-      >
-        <span className="appEmblem">{mobile ? <X /> : <Emblem />}</span>
-      </button>
-      {!['builder', 'preview', 'workspace'].includes(screen) && <OperationsLauncher />}
-      {mobile && (
-        <button className="railScrim" aria-label={tr('Dismiss')} onClick={() => drawer(false)} />
+      {canvas ? (
+        <Dialog.Root open={canvasNav} onOpenChange={(visible) => !visible && modal('')}>
+          <Dialog.Overlay className="canvasNavShade" />
+          <Dialog.Content
+            className="canvasNav"
+            aria-describedby={undefined}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              document.querySelector<HTMLButtonElement>('.appTitle .pop, .bizNav')?.focus()
+            }}
+          >
+            <Dialog.Title hidden>{tr('Global navigation')}</Dialog.Title>
+            {nav}
+          </Dialog.Content>
+        </Dialog.Root>
+      ) : (
+        <>
+          <button
+            className="edgeTab desktopPull"
+            aria-controls="global-nav"
+            aria-expanded={!compact}
+            aria-label={tr(compact ? 'Expand sidebar' : 'Collapse sidebar')}
+            onClick={() => toggle(fold ? undefined : screen)}
+          >
+            <span className="appEmblem">
+              <Emblem />
+            </span>
+            <span className="edgeName">{tr(title)}</span>
+            {compact ? <ChevronsRight /> : <ChevronsLeft />}
+          </button>
+          <button
+            className="edgeTab phonePull"
+            aria-controls="global-nav"
+            aria-expanded={mobile}
+            aria-label={tr(mobile ? 'Close navigation' : 'Open navigation')}
+            onClick={() => drawer(!mobile)}
+          >
+            <span className="appEmblem">{mobile ? <X /> : <Emblem />}</span>
+          </button>
+          {mobile && (
+            <button className="railScrim" aria-label={tr('Dismiss')} onClick={() => drawer(false)} />
+          )}
+          {nav}
+        </>
       )}
-      {nav}
       <div className="redContent">{children}</div>
     </div>
-  )
-}
-
-export function OperationsLauncher() {
-  return (
-    <button
-      className="opsLaunch"
-      aria-label={tr('Operations console')}
-      title={tr('Operations console')}
-      onClick={() => modal('operations')}
-    >
-      <Logo />
-    </button>
   )
 }
 

@@ -57,10 +57,11 @@ class FusionUI(unittest.TestCase):
             ).count()
             and p.locator(".redNav").is_hidden()
         ):
-            if p.locator(".assistantDock:visible").count():
-                # Ask Oracle replaces the navigation pull tab while open.
-                p.locator(".assistantDock .memoryHead button").last.click()
-            p.locator(".edgeTab:visible").first.click()
+            if p.locator(".boardsWrap").count():
+                p.locator(".appTitle .pop").click()
+                p.get_by_role("menuitem", name="Global navigation", exact=True).click()
+            else:
+                p.locator(".edgeTab:visible").first.click()
         self.button(label).click()
 
     def app_command(self, name):
@@ -318,7 +319,7 @@ class FusionUI(unittest.TestCase):
 
     def test_generate_and_ask(self):
         p = self.p
-        self.click("Generate")
+        self.app_command("New application")
         p.get_by_label("Describe your application").fill(
             "Review workforce and payroll for CFO"
         )
@@ -332,7 +333,7 @@ class FusionUI(unittest.TestCase):
         self.click("Ask")
         expect(p.locator(".tile")).to_have_count(3)
         self.assertEqual(self.store()["projects"][0]["draft"]["source"], "Hà Nội")
-        self.click("Generate")
+        self.app_command("New application")
         self.click("Start from scratch")
         expect(p.locator(".empty")).to_contain_text("Start with")
         self.assertTrue(self.button("Publish").is_disabled())
@@ -521,7 +522,7 @@ class FusionUI(unittest.TestCase):
 
     def test_github_template_to_agent_to_workflow(self):
         p = self.p
-        self.click("Generate")
+        self.app_command("New application")
         self.click("Review PO-1001 from GitHub")
         self.click("Generate application")
         expect(p.locator(".appTitle")).to_contain_text("Purchase Order Review")
@@ -532,7 +533,8 @@ class FusionUI(unittest.TestCase):
         self.click("Run agent")
         expect(p.locator("pre")).to_contain_text('"value": 12500')
         expect(p.locator("pre")).to_contain_text('"unit": "USD"')
-        self.click("Builder")
+        self.click("Applications")
+        p.locator(".myApps button[title=Edit]").first.click()
         self.app_command("Test")
         expect(p.locator(".logs")).to_contain_text("12500 ≥ 10000")
         self.click("Approve & continue")
@@ -625,7 +627,8 @@ class FusionUI(unittest.TestCase):
         self.click("Saved actions")
         p.get_by_label("Action name").fill("Stock review")
         self.click("Save as action")
-        self.click("Builder")
+        self.click("Applications")
+        p.locator(".myApps button[title=Edit]").first.click()
         p.locator(".tile h3").first.click()
         p.get_by_label("Action workflow").select_option(label="Stock review")
         self.click("Data")

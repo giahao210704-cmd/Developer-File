@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import oracledb
 
 from .personas import app_access
-from . import workspace, speech_jobs
+from . import workspace, speech_jobs, pillars
 
 PATH = "/api/fusion/applications"
 MAX_SIZE = 2_000_000
@@ -159,6 +159,8 @@ def validate(app):
 
 def applications(handler, owner, store):
     query = parse_qs(urlsplit(handler.path).query)
+    if "business" in query:
+        return pillars.handle(handler, owner, store, query["business"][0])
     if "speech" in query:
         return speech_jobs.handle(handler, owner, query)
     if "robotics" in query:

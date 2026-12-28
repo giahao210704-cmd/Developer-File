@@ -30,6 +30,14 @@ CREATE TABLE STUDIO_CHAT_MEMORY (
 );
 CREATE INDEX STUDIO_CHAT_TTL ON STUDIO_CHAT_MEMORY(expires_at);
 
+CREATE TABLE STUDIO_BUSINESS_RUN (
+  owner_id VARCHAR2(64 CHAR) NOT NULL,
+  run_id VARCHAR2(36 CHAR) NOT NULL,
+  revision NUMBER(12) NOT NULL,
+  payload CLOB NOT NULL CHECK (payload IS JSON),
+  PRIMARY KEY (owner_id, run_id)
+);
+
 -- Synthetic retail fixture only. Never substitute HCM records in this table.
 CREATE TABLE STUDIO_RETAIL_SAMPLE (
   district VARCHAR2(80 CHAR) PRIMARY KEY,

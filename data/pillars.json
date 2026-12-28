@@ -1,0 +1,35 @@
+{
+  "sites": [
+    {"name":"Thảo Điền","code":"SCMDISFM","stock":[0,4,9],"targets":[24,36,18]},
+    {"name":"Hà Nội","code":"SCMHN","stock":[7,2,6],"targets":[25,24,26]},
+    {"name":"Đà Nẵng","code":"SCMDN","stock":[9,5,2],"targets":[22,20,16]}
+  ],
+  "products":[
+    {"id":"CM53068","name":"Silver Casing","vi":"Vỏ máy bạc","supplier":"Consolidated Electric","days":3},
+    {"id":"CM65061","name":"Rear HD Camera","vi":"Camera HD sau","supplier":"Advance Supply","days":4},
+    {"id":"CM65002","name":"Front HD Camera","vi":"Camera HD trước","supplier":"Consolidated Electric","days":2}
+  ],
+  "periods":["Feb-26","Jan-26","Feb-25"],
+  "accounts":[
+    {"id":"VAL","name":"Inventory Valuation","vi":"Định giá hàng tồn kho","amounts":[60590,60250,60350]},
+    {"id":"REV","name":"Recognized Revenue","vi":"Doanh thu ghi nhận","amounts":[1200,1100,1150]},
+    {"id":"COGS","name":"Recognized COGS","vi":"Giá vốn hàng bán","amounts":[720,750,740]}
+  ],
+  "exceptions":[
+    {"id":"INV","name":"Inventory Transactions Pending","vi":"Giao dịch tồn kho đang chờ","count":7574,"step":"Run Inventory to Costing","task":"Chuyển tồn kho sang tính giá"},
+    {"id":"GL","name":"Final Mode Accounting Pending","vi":"Chờ hạch toán chính thức","count":5,"step":"Run Create Accounting","task":"Tạo bút toán"},
+    {"id":"COST","name":"Cost Processing Pending","vi":"Chờ xử lý chi phí","count":57225,"step":"Process Cost Distributions","task":"Phân bổ chi phí"},
+    {"id":"MOVE","name":"Transaction Transfer Pending","vi":"Giao dịch chờ kết chuyển","count":65,"step":"Transfer Transactions","task":"Kết chuyển giao dịch"}
+  ],
+  "pipeline":[
+    ["Secure Network Deployment","Peter Branch","Mekong","South","03 - Qualification",12.88,5000,12],
+    ["Central Network Deployment","Emily Carrie","Vina Mart","North","04 - Design",12.7,2200,42],
+    ["Mass Network Deployment","Peter Branch","An Phú","South","05 - Proposal",12.43,2840,62],
+    ["Direct Cost Reduction","Emily Carrie","Hồng Hà","North","02 - Discovery",12.41,2900,21],
+    ["Hypermarket Expansion","Trần Linh","Sông Hàn","Central","06 - Negotiation",12.27,1620,81],
+    ["Management System","Trần Linh","Sun Retail","Central","05 - Proposal",12.19,2460,59],
+    ["Logistics Platform","Peter Branch","Saigon Retail","South","04 - Design",11.9,1980,41],
+    ["Customer Data Migration","Trần Linh","An Phú","South","02 - Discovery",11.37,4440,32]
+  ],
+  "people":["Lisa Fabian","Michael Lee","Maureen Lane","Peter Cao","Joylene Kim","Linda Jacobs","Zoe Duong","Jake West","Aarti Agarwal","Alan Wells","Misha Patel","Mai Trang","Joe Cole","Ashley Young","Selena Ly","Anh Phạm","William Ngo","Ann Smith","Sarah White","Như Lê","Joseph Lam","Walter Tan","Thanh Võ","Paula Lee","Frank Huang","Cengale Tran","Dwidz Li","Merri Kim","Tegan Poe","Emily Grindstaff","Jenny Lin","Joseph Lawrence","Jade Hayes","Patrick Brown","Preethi Tran","Richard Ford"]
+}

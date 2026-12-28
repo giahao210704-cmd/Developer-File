@@ -9,6 +9,15 @@ def migrate(store):
     with store.transaction() as cur:
         check_schema(cur)
         if store.backend == "adb":
+            cur.execute("SELECT 1 FROM user_tables WHERE table_name='STUDIO_BUSINESS_RUN'")
+            if not cur.fetchone():
+                cur.execute("""CREATE TABLE STUDIO_BUSINESS_RUN (
+  owner_id VARCHAR2(64 CHAR) NOT NULL,
+  run_id VARCHAR2(36 CHAR) NOT NULL,
+  revision NUMBER(12) NOT NULL,
+  payload CLOB NOT NULL CHECK (payload IS JSON),
+  PRIMARY KEY (owner_id, run_id)
+)""")
             cur.execute("SELECT 1 FROM user_tables WHERE table_name='STUDIO_CHAT_MEMORY'")
             if not cur.fetchone():
                 cur.execute(

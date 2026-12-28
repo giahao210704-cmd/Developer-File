@@ -53,11 +53,73 @@ class RedwoodUI(unittest.TestCase):
             ).count()
             and p.locator(".redNav").is_hidden()
         ):
-            if p.locator(".assistantDock:visible").count():
-                # Ask Oracle replaces the navigation pull tab while open.
-                p.locator(".assistantDock .memoryHead button").last.click()
-            p.locator(".edgeTab:visible").first.click()
+            if p.locator(".boardsWrap").count():
+                p.locator(".appTitle .pop").click()
+                p.get_by_role("menuitem", name="Global navigation", exact=True).click()
+            else:
+                p.locator(".edgeTab:visible").first.click()
         self.p.get_by_role("button", name=text, exact=True).first.click()
+
+    def test_install_icons_and_business_systems(self):
+        p = self.p
+        manifest = p.request.get(self.url + "fusion.webmanifest").json()
+        self.assertEqual(manifest["start_url"], "/systems/")
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertEqual(manifest["name"], "Oracle Fusion Agentic Application")
+        p.goto(self.url + "systems/")
+        expect(p.locator("link[rel=manifest]")).to_have_attribute("href", "/fusion.webmanifest")
+        expect(p.locator("link[rel=apple-touch-icon]")).to_have_attribute("href", "/fusion-180.png")
+        for icon in manifest["icons"]:
+            raw = p.request.get(self.url.rstrip("/") + icon["src"]).body()
+            self.assertEqual(raw[:4], b"\x89PNG")
+            self.assertEqual(int.from_bytes(raw[16:20], "big"), int(icon["sizes"].split("x")[0]))
+        expect(p.locator(".workspaceShelf img")).to_have_count(4)
+        self.assertTrue(p.locator(".workspaceShelf img").evaluate_all(
+            "images => Promise.all(images.map(i => i.decode())).then(() => images.every(i => i.naturalWidth > 320))"
+        ))
+        for i, domain in enumerate(["erp", "scm", "talent", "cx"]):
+            p.locator(".workspaceShelf button").nth(i).click()
+            expect(p.locator(".biz." + domain)).to_be_visible()
+            expect(p.locator(".edgeTab,.opsLaunch")).to_have_count(0)
+            if domain == "talent":
+                expect(p.locator(".nineBox article")).to_have_count(10)
+                expect(p.locator(".nineBox")).to_be_in_viewport()
+                p.locator(".talentSearch input").fill("Lisa")
+                expect(p.locator(".nineBox button")).to_have_count(1)
+            if domain == "cx":
+                expect(p.locator(".pipelineChart svg")).to_have_count(3)
+                p.locator(".dealFilters select").first.select_option("Peter Branch")
+                expect(p.locator(".riskTable button")).to_have_count(3)
+            p.locator(".biz button[aria-label='Oracle Fusion Business Systems']").click()
+
+    def test_requisition_recovery(self):
+        p = self.p
+        p.goto(self.url + "scm/")
+        p.get_by_label("Warehouse", exact=True).select_option("1")
+        p.locator(".bizFilter").fill("65061")
+        row = p.locator(".bizRecord").first
+        row.click()
+        expect(row).to_contain_text("Order 22")
+        prompt = p.locator(".mainQuestion input").first
+        prompt.fill("What should we order?")
+        prompt.press("Enter")
+        expect(p.locator(".bizChat .sent")).to_have_text("What should we order?")
+        expect(p.locator(".bizChat .received")).to_contain_text("Replenish 22")
+        p.locator(".bizSide").get_by_role("button", name="Close", exact=True).click()
+        expect(p.locator(".bizFilter")).to_have_value("65061")
+        expect(row).to_have_attribute("aria-pressed", "true")
+        p.get_by_role("button", name=re.compile("Review requisition")).click()
+        panel = p.locator(".businessRun")
+        expect(panel).to_contain_text("Await approval")
+        expect(panel.locator(".receipt")).to_have_count(0)
+        rid = panel.locator("code").first.text_content()
+        p.reload()
+        expect(p.get_by_label("Warehouse", exact=True)).to_have_value("1")
+        expect(panel.locator("code").first).to_have_text(rid)
+        expect(panel).to_contain_text("Quantity 22")
+        panel.get_by_role("button", name="Approve", exact=True).click()
+        expect(panel.locator(".receipt code")).to_have_text(re.compile("^DEV-PR-"))
+        expect(panel.locator("[data-running=true]")).to_have_count(0)
 
     def test_module_layers_and_navigation(self):
         p = self.p
@@ -889,7 +951,9 @@ class RedwoodUI(unittest.TestCase):
                 },
             }),
         )
-        self.click("Operations console")
+        expect(p.locator(".opsLaunch")).to_have_count(0)
+        self.click("Application menu")
+        p.get_by_role("menuitem", name="Operations console", exact=True).click()
         expect(p.locator(".trackRow b")).to_have_text(["5%", "0%", "95%"])
         current = p.locator('.trackRow[data-current="true"]')
         expect(current).to_contain_text("green")
@@ -915,7 +979,9 @@ class RedwoodUI(unittest.TestCase):
             "tracks":{key:{"weight":100 if key=="green" else 0, "pinned":True, "revision":str(i)*12}
                       for i,key in enumerate(["blue","green","violet"])},
         }))
-        self.click("Operations console")
+        expect(p.locator(".opsLaunch")).to_have_count(0)
+        self.click("Application menu")
+        p.get_by_role("menuitem", name="Operations console", exact=True).click()
         self.click("Infrastructure")
         expect(p.locator(".systemHost")).to_contain_text("KVM")
         expect(p.get_by_role("meter")).to_have_count(3)
@@ -930,20 +996,34 @@ class RedwoodUI(unittest.TestCase):
         expect(p.get_by_role("link",name="Spotify Web")).to_have_attribute("href","https://open.spotify.com/")
         expect(p.get_by_role("link",name="Open Builder")).to_have_attribute("href","/applications/")
 
-    def test_pulltab_and_provider_console(self):
+    def test_canvas_navigation_without_pull_tabs(self):
+        p = self.p
+        for width in (1440, 390):
+            p.set_viewport_size({"width": width, "height": 844})
+            for route in ("applications", "workspace", "preview"):
+                p.goto(self.url + route + "/")
+                expect(p.locator(".boardsWrap")).to_be_visible()
+                expect(p.locator(".edgeTab")).to_have_count(0)
+                expect(p.locator(".redNav")).to_be_hidden()
+                self.click("Application menu")
+                p.get_by_role("menuitem", name="Global navigation", exact=True).click()
+                expect(p.locator(".redNav")).to_be_in_viewport()
+                expect(p.locator(".edgeTab")).to_have_count(0)
+                if width == 390:
+                    self.click("Close navigation")
+                else:
+                    p.keyboard.press("Escape")
+                expect(p.locator(".redNav")).to_be_hidden()
+                expect(p.locator(".appTitle .pop")).to_be_focused()
+            self.click("Application menu")
+            p.get_by_role("menuitem", name="Studio home", exact=True).click()
+            expect(p.locator(".composer")).to_be_visible()
+            expect(p.locator(".edgeTab:visible")).to_have_count(1)
+
+    def test_provider_console(self):
         p = self.p
         p.goto(self.url + "applications/")
         expect(p.locator(".frameworkOpen")).to_be_visible()
-        expect(p.locator(".redNav")).to_be_hidden()
-        self.click("Expand sidebar")
-        nav = p.locator(".redNav")
-        expect(nav).to_be_visible()
-        self.assertTrue(
-            p.locator(".desktopPull").evaluate(
-                "e=>e.parentElement.querySelector('.redNav').getBoundingClientRect().right<=e.getBoundingClientRect().left+1"
-            )
-        )
-        self.click("Collapse sidebar")
         model = {"enabled": True, "model": "test", "ok": 0, "error": 0}
         p.route(
             "**/api/devops/status",
@@ -963,7 +1043,9 @@ class RedwoodUI(unittest.TestCase):
                 json={"model": "glm-test", "text": "Checked, no action taken"}
             ),
         )
-        self.click("Operations console")
+        expect(p.locator(".opsLaunch")).to_have_count(0)
+        self.click("Application menu")
+        p.get_by_role("menuitem", name="Operations console", exact=True).click()
         expect(p.locator(".opsMetric")).to_have_count(3)
         self.click("Check gateway health")
         self.click("Ask")

@@ -1,3 +1,5 @@
+import thumbs from './workspaceShots.json'
+import { businessRoutes, businessTitles, businessAreas } from './business'
 import { useState } from 'react'
 import {
   ArrowDownToLine,
@@ -6,10 +8,7 @@ import {
   Pencil,
   Trash2,
   FileInput,
-  Landmark,
-  Boxes,
   Users,
-  Headset,
   Workflow,
   Bot,
   Check,
@@ -229,7 +228,6 @@ export function Workflows({ app }: { app: App }) {
     </ModuleLayer>
   )
 }
-const marks = [Landmark, Boxes, Users, Headset]
 const departments = [
   'Enterprise Resource Planning',
   'Supply Chain Management',
@@ -248,27 +246,26 @@ export function Systems({ app, data }: { app: App; data: Snapshot }) {
         <LanguagePicker />
       </div>
       <div className="architecture">
-        <button className="archHub" onClick={() => go('home')}>
-          <Logo />
-          AI Agent Studio
-        </button>
+        <div className="workspaceShelf">
+          {businessRoutes.map((screen, i) => (
+            <button key={screen} onClick={() => go(screen)}>
+              <img src={thumbs[screen]} alt="" />
+              <div>
+                <span>{domains[i]}</span>
+                <ArrowRight />
+              </div>
+              <small>{tr(departments[i])}</small>
+              <strong>{businessTitles[screen]}</strong>
+              <small>{businessAreas[screen].join(' · ')}</small>
+            </button>
+          ))}
+        </div>
         <div className="pillarGrid">
-          {domains.map((d, i) => {
-            const G = marks[i],
-              m = metric(data, measures[i])
-            return (
-              <button key={d} onClick={() => choose(i)} aria-pressed={selected === i}>
-                <G />
-                <strong>{d}</strong>
-                <span>{tr(departments[i])}</span>
-                <hr />
-                <b>
-                  {m.value} {tr(m.unit)}
-                </b>
-                <small>{tr(measures[i])}</small>
-              </button>
-            )
-          })}
+          {domains.map((d, i) => (
+            <button key={d} aria-pressed={selected === i} onClick={() => choose(i)}>
+              {d}
+            </button>
+          ))}
         </div>
         <div className="archAgents">
           {domain === 'HCM' && (
@@ -309,7 +306,7 @@ export function Systems({ app, data }: { app: App; data: Snapshot }) {
             {tr('Workflows')}
             <small>{app.control?.name || tr('Invoice Inquiry')}</small>
           </button>
-          <button onClick={() => go('workspace')}>
+          <button onClick={() => go(businessRoutes[selected])}>
             <Database />
             {tr('Workspace')}
             <small>{tr(data.source)}</small>

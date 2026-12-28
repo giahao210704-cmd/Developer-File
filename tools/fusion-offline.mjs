@@ -13,6 +13,7 @@ const bundle = await build({
   },
   logLevel: 'error',
 })
+const icon = (await readFile('public/fusion-180.png')).toString('base64')
 const license = await readFile('public/xyflow-license.txt', 'utf8')
 const js = bundle.output.find((f) => f.fileName.endsWith('.js')).code
 const css = bundle.output
@@ -21,7 +22,11 @@ const css = bundle.output
   .join('\n')
 await writeFile(
   process.argv[2] || 'Oracle-Agentic-Application-Builder.html',
-  '<!doctype html><!-- @xyflow/react\n' + license + '--><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Oracle AI Agent Studio · Fusion Applications</title><style>' +
+  '<!doctype html><!-- @xyflow/react\n' +
+    license +
+    '--><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/png;base64,' +
+    icon +
+    '"><title>Oracle Fusion Agentic Application</title><style>' +
     css +
     '</style></head><body><div id="app"></div><script type="module">' +
     js.replaceAll('</script', '<\\/script') +

@@ -128,6 +128,11 @@ class RunStore:
             self.db.execute(
                 "CREATE INDEX IF NOT EXISTS studio_chat_ttl ON studio_chat_memory(expires_at)"
             )
+            self.db.execute(
+                "CREATE TABLE IF NOT EXISTS studio_business_run (owner_id TEXT NOT NULL,"
+                "run_id TEXT NOT NULL, revision INTEGER NOT NULL, payload TEXT NOT NULL,"
+                "PRIMARY KEY(owner_id,run_id))"
+            )
             # Share the same synthetic dataset between DEV and the ADB migration.
             with self.db:
                 self.db.execute(
