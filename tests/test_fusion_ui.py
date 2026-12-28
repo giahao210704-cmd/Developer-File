@@ -57,6 +57,9 @@ class FusionUI(unittest.TestCase):
             ).count()
             and p.locator(".redNav").is_hidden()
         ):
+            if p.locator(".assistantDock:visible").count():
+                # Ask Oracle replaces the navigation pull tab while open.
+                p.locator(".assistantDock .memoryHead button").last.click()
             p.locator(".edgeTab:visible").first.click()
         self.button(label).click()
 

@@ -53,6 +53,9 @@ class RedwoodUI(unittest.TestCase):
             ).count()
             and p.locator(".redNav").is_hidden()
         ):
+            if p.locator(".assistantDock:visible").count():
+                # Ask Oracle replaces the navigation pull tab while open.
+                p.locator(".assistantDock .memoryHead button").last.click()
             p.locator(".edgeTab:visible").first.click()
         self.p.get_by_role("button", name=text, exact=True).first.click()
 
