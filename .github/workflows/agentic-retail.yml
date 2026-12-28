@@ -42,18 +42,16 @@ jobs:
           export CHROMIUM="$(command -v google-chrome)"
           test -x "$CHROMIUM"
           bash deploy/runbook.sh build
-      - name: Package the static site, offline HTML and editable frontend
-        run: npm run release:frontend
+      - name: Package the frontend and the combined DEV stack
+        run: npm run release:frontend -- --with-runtime
       - uses: actions/upload-artifact@v4
         with:
           name: studio-frontend
           path: frontend-release/
           if-no-files-found: error
           retention-days: 7
-      - name: Verify the pinned Oracle compiler and validate a sample draft
-        run: |
-          bash fusion-agent-mvp/cli/install-oracle.sh
-          node --test fusion-agent-mvp/test/oracle.test.mjs
+      - name: Validate a sample draft with the bundled Oracle compiler
+        run: node --test fusion-agent-mvp/test/oracle.test.mjs
       - name: Check formatting and gateway coverage
         run: |
           docker compose -f fusion-agent-mvp/compose.runtime.yaml config --quiet

@@ -1126,7 +1126,11 @@ function Ask({
           <SendHorizontal />
         </button>
       </form>
-      {loading && <div className="skeleton" />}
+      {loading && (
+        <div role="status" className={dock || runtime ? 'skeleton' : 'response'}>
+          {!dock && !runtime && tr('Preparing an answer')}
+        </div>
+      )}
       {reply && !dock && (
         <div className="response">
           <Icon i={X} on={() => respond('')} name="Dismiss answer" />
@@ -1294,9 +1298,12 @@ export function Canvas({
               <ArrowUpRight />
             </button>
           )}
-          {!dock && (!runtime || app.askEnabled !== false) && (
-            <Ask app={app} data={data} runtime={runtime} />
+          {!dock && !runtime && (
+            <div className="canvasPrompt">
+              <Ask app={app} data={data} runtime={false} />
+            </div>
           )}
+          {!dock && runtime && app.askEnabled !== false && <Ask app={app} data={data} runtime />}
           {app.summary &&
             (runtime ? (
               <motion.section

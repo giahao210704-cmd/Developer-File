@@ -12,6 +12,8 @@ Xem [Gateway Node.js, OpenAI, GLM và DevOps](fusion-agent-mvp/README.md) để 
 
 ## Frontend và chuyển động
 
+Sau khi build, dùng `npm run release:frontend -- --with-runtime` để đóng gói thêm `frontend-release/Fusion-DEV.zip`. GitHub Actions và GitLab CI dùng cùng lệnh này. Gói DEV chứa đúng bản web trong ZIP frontend, cùng gateway Node.js, backend Python, trình biên dịch Oracle và cấu hình Docker Compose. Lần đầu đóng gói cần truy cập kho Oracle trên GitHub để tải và xác minh trình biên dịch.
+
 Trong **Applications**, thanh **Review** và **Publish** nằm ở chân canvas, dưới nút **Add section**. Bấm **Review** để so sánh thay đổi, kiểm tra các phụ thuộc và xác nhận bản phát hành. Mở **Build chat** để trao đổi bên cạnh canvas. Khi không đủ chỗ cho cả hai, đóng chat để về canvas. Trên điện thoại, các thẻ **Canvas**, **Actions** và **Properties** chia sẻ cùng vùng làm việc. Chỉ thẻ Canvas hiển thị thanh phát hành.
 
 Chạy `npm ci`, `npm run lint`, `npm run build` và `npm run release:frontend` với Node.js 22 và Python 3.12. Lệnh đóng gói dùng các tệp nguồn frontend đã được Git theo dõi. GitHub Actions và GitLab CI giữ bản HTML ngoại tuyến, ZIP gồm mã nguồn và website tĩnh, cùng `SHA256SUMS.txt` trong 7 ngày. Tải artifact `studio-frontend` trên GitHub hoặc thư mục `frontend-release/` từ job `verify` trên GitLab. Kiểm tra bằng `sha256sum -c SHA256SUMS.txt` trong thư mục tải về.

@@ -1216,6 +1216,7 @@
   transform: scaleX(-1);
 }
 .fixedCanvas {
+  container-type: size;
   gap: 12px;
   overflow: clip;
   padding: 12px 16px;
@@ -1232,17 +1233,21 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.fixedCanvas .response {
+.canvasPrompt {
+  position: relative;
+  flex: none;
+}
+.canvasPrompt .response {
   position: absolute;
   z-index: 5;
-  inset: 105px 15px auto;
-  max-height: 65%;
+  inset: calc(100% + 6px) 0 auto;
+  margin: 0;
+  /* Measure inside the available canvas, excluding the title and publish bar. */
+  max-height: clamp(54px, 100cqh - 136px, 65cqh);
   overflow: auto;
+  overflow-wrap: anywhere;
   background: #05212b;
   box-shadow: 0 10px 24px #00171966;
-}
-.fixedCanvas .response + .summary {
-  margin: 0;
 }
 .fixedCanvas .agentTag {
   margin-top: 5px;

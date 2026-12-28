@@ -19,8 +19,7 @@ verify:
     - pip install -r requirements-dev.txt oci==2.195.1
     - docker compose -f fusion-agent-mvp/compose.runtime.yaml config --quiet
     - bash deploy/runbook.sh build
-    - npm run release:frontend
-    - bash fusion-agent-mvp/cli/install-oracle.sh
+    - npm run release:frontend -- --with-runtime
     - node --test fusion-agent-mvp/test/oracle.test.mjs
     - npm run check:ops
     - npm run test:gateway

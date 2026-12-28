@@ -1,5 +1,6 @@
 """Create the same offline and editable frontend deliverables in both CI systems."""
 
+import argparse
 import hashlib
 import json
 import os
@@ -11,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "frontend-release"
 OFFLINE = OUT / "Fusion-Agent-Studio-Motion.html"
 ARCHIVE = OFFLINE.with_suffix(".zip")
+RUNTIME = OUT / "Fusion-DEV.zip"
 CONFIG = [
     "package-lock.json",
     "tsconfig.json",
@@ -53,7 +55,53 @@ def write_file(archive, path, name):
     archive.write(path, name)
 
 
-def package():
+def package_runtime():
+    """Ship the same UI with just the files required by the two DEV images."""
+    # The installer verifies the pinned compiler before copying the bundle.
+    subprocess.run(["bash", "fusion-agent-mvp/cli/install-oracle.sh"], check=True)
+    gateway = "fusion-agent-mvp/gateway"
+    paths = [
+        ".dockerignore", "deploy/Containerfile", "requirements.txt", "server.py",
+        "studio_api.py", "generation_api.py", "source_api.py", "assistant_api.py",
+        "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json",
+        "allocation/*.py", "allocation/demo.json", "allocation/definition.json",
+        "control/*.py", "control/*.sql", "control/personas.json",
+        "fusion-agent-mvp/compose.runtime.yaml", "fusion-agent-mvp/RUNTIME.md",
+        f"{gateway}/.dockerignore", f"{gateway}/Dockerfile",
+        f"{gateway}/*.mjs", f"{gateway}/Thiết kế.json",
+    ]
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "--error-unmatch", "-z", "--", *paths]
+    ).decode().split("\0")
+    vendor = ("aistudio.mjs", "REVISION", "LICENSE.txt", "THIRD_PARTY_LICENSES.txt")
+    with zipfile.ZipFile(RUNTIME, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for name in filter(None, tracked):
+            write_file(bundle, Path(name), name)
+        for filename in vendor:
+            path = Path(gateway, "vendor", filename)
+            write_file(bundle, path, path.as_posix())
+        with zipfile.ZipFile(ARCHIVE) as frontend:
+            for name in frontend.namelist():
+                if name.startswith(("dist/", "licenses/")):
+                    bundle.writestr(name, frontend.read(name))
+        bundle.writestr("README.txt", """Fusion AI Agent Studio · DEV
+
+Giải nén rồi chạy từ thư mục chứa tệp này với Docker Compose v2.
+docker compose -f fusion-agent-mvp/compose.runtime.yaml up -d --build --wait
+
+Mở http://127.0.0.1:3012/applications/ trong trình duyệt trên máy chạy Docker.
+Lần đầu cần Internet để tải image và thư viện. DEV dùng dữ liệu tổng hợp
+và quy tắc cục bộ. Xem fusion-agent-mvp/RUNTIME.md để biết thêm chi tiết.
+
+Dừng và giữ dữ liệu
+docker compose -f fusion-agent-mvp/compose.runtime.yaml stop
+""")
+    with zipfile.ZipFile(RUNTIME) as bundle:
+        if bundle.testzip() is not None:
+            raise ValueError("Corrupt DEV archive")
+
+
+def package(with_runtime=False):
     os.chdir(ROOT)
     if not all(
         Path(file).is_file() for file in ("dist/index.html", "dist/generate/index.html")
@@ -88,13 +136,19 @@ def package():
     with zipfile.ZipFile(ARCHIVE) as archive:
         if archive.testzip() is not None:
             raise ValueError("Corrupt frontend archive")
+    releases = [OFFLINE, ARCHIVE]
+    if with_runtime:
+        package_runtime()
+        releases.append(RUNTIME)
     checksums = "".join(
         f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
-        for path in (OFFLINE, ARCHIVE)
+        for path in releases
     )
     (OUT / "SHA256SUMS.txt").write_text(checksums)
     print(checksums, end="")
 
 
 if __name__ == "__main__":
-    package()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--with-runtime", action="store_true")
+    package(parser.parse_args().with_runtime)
