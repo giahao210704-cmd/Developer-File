@@ -315,7 +315,13 @@ class RedwoodUI(unittest.TestCase):
             expect(p.locator(".editorField textarea").first).to_have_value(
                 "Read only. Preserve IDs."
             )
-            p.locator(".chatBottom button").click()
+            prompt = p.locator(".chatBottom textarea")
+            original = prompt.input_value()
+            prompt.fill("   ")
+            expect(p.locator(".chatBottom .auxTool")).to_have_count(0)
+            prompt.fill(original)
+            expect(p.locator(".chatBottom .auxTool")).to_have_count(2)
+            p.locator(".chatBottom button:not([type=button])").click()
             expect(p.locator(".turn")).to_contain_text(expected)
             expect(p.locator(".nodeResults")).to_contain_text("84,500,000 VND")
             expect(p.locator(".nodeResults")).to_contain_text(region)
