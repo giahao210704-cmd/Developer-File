@@ -51,7 +51,8 @@ class FusionUI(unittest.TestCase):
     def click(self, label):
         p = self.p
         if (
-            not p.get_by_role("button", name=label, exact=True).count()
+            label != "Application menu"
+            and not p.get_by_role("button", name=label, exact=True).count()
             and p.locator(
                 ".redFrame[data-immersive=true].miniRail:not(.openRail)"
             ).count()

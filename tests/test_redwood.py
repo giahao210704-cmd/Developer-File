@@ -47,7 +47,8 @@ class RedwoodUI(unittest.TestCase):
     def click(self, text):
         p = self.p
         if (
-            not p.get_by_role("button", name=text, exact=True).count()
+            text != "Application menu"
+            and not p.get_by_role("button", name=text, exact=True).count()
             and p.locator(
                 ".redFrame[data-immersive=true].miniRail:not(.openRail)"
             ).count()
@@ -117,8 +118,26 @@ class RedwoodUI(unittest.TestCase):
         expect(p.get_by_label("Warehouse", exact=True)).to_have_value("1")
         expect(panel.locator("code").first).to_have_text(rid)
         expect(panel).to_contain_text("Quantity 22")
+        # Drop the reply after the transaction commits. Recovery must read, never resubmit.
+        calls, receipts = [], []
+
+        def drop_receipt(route):
+            command = route.request.post_data_json["command"]
+            calls.append(command)
+            if command == "approve":
+                response = route.fetch()
+                receipts.append(response.json()["transactionId"])
+                route.abort()
+            else:
+                route.continue_()
+
+        p.route("**/api/fusion/applications?business=scm", drop_receipt)
         panel.get_by_role("button", name="Approve", exact=True).click()
-        expect(panel.locator(".receipt code")).to_have_text(re.compile("^DEV-PR-"))
+        expect(p.locator(".bizSide [role=alert]")).to_contain_text("Reconnecting")
+        expect(panel.locator(".receipt")).to_have_count(0)
+        expect(panel.locator(".receipt code")).to_have_text(re.compile("^DEV-PR-"), timeout=12000)
+        self.assertEqual(calls, ["approve", "load", "status"])
+        self.assertEqual(receipts, [panel.locator(".receipt code").text_content()])
         expect(panel.locator("[data-running=true]")).to_have_count(0)
 
     def test_module_layers_and_navigation(self):

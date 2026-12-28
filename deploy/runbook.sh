@@ -15,10 +15,16 @@ if [[ "${RUN_TESTS:-0}" == 1 ]]; then
   # Isolate fixtures from the real workflow database and IAM credentials.
   (
     unset ADB_DSN ADB_USER ADB_PASSWORD ADB_WALLET_DIR ADB_WALLET_PASSWORD STUDIO_PROXY_SECRET WORKFLOW_STORE STUDIO_RETAIL_SOURCE RETAIL_LLM GPT_OSS_API_KEY GPT_OSS_BASE_URL
-    python3 -m unittest discover -s tests -v
+    # Surface failed test names on the commit without uploading browser traces or responses.
+    python3 -m unittest discover -s tests -v 2>&1 | awk '
+      { print; fflush() }
+      ENVIRON["GITHUB_ACTIONS"] == "true" && /^(ERROR|FAIL): test_[[:alnum:]_]+ / {
+        print "::error title=Regression test::" $2
+      }
+    '
   )
 fi
-tar -czf fusion-studio.tar.gz --exclude=__pycache__ --exclude='*.pem' --exclude='*.key' --exclude='*.p12' --exclude='*.jks' --exclude='*.ora' --exclude='*.sso' --exclude='*.csv' --exclude='*.parquet' --exclude='*.ipynb' --exclude='*.sqlite3*' --exclude='.env*' dist server.py studio_api.py generation_api.py source_api.py assistant_api.py data/CallAPI.json data/approved-tools.json data/workflow.json control requirements.txt allocation .dockerignore deploy/Containerfile deploy/forma.container deploy/oci.sh
+tar -czf fusion-studio.tar.gz --exclude=__pycache__ --exclude='*.pem' --exclude='*.key' --exclude='*.p12' --exclude='*.jks' --exclude='*.ora' --exclude='*.sso' --exclude='*.csv' --exclude='*.parquet' --exclude='*.ipynb' --exclude='*.sqlite3*' --exclude='.env*' dist server.py studio_api.py generation_api.py source_api.py assistant_api.py data/CallAPI.json data/approved-tools.json data/workflow.json data/pillars.json control requirements.txt allocation .dockerignore deploy/Containerfile deploy/forma.container deploy/oci.sh
 if [[ "$mode" == build ]]; then exit 0; fi
 
 name=${CONTAINER_NAME:-oracle-studio-dev}
