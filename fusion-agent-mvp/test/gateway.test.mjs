@@ -503,3 +503,132 @@ test('OCI requires both authentication and a configured operation, conceals erro
   assert.equal(err.status, 502)
   assert.doesNotMatch(JSON.stringify(logs) + (await err.text()), /bbbbbb|private error|xin chào/)
 })
+
+const ticket = 'f03b777a-7193-4f7c-a596-99261248412a'
+const events = { Accept: 'text/event-stream', 'X-Studio-Run-Id': ticket }
+const query = { input: 'check stock', source: 'Hà Nội', block: 'actions', tools: ['retail_metrics'] }
+const statusPath = '/v1/runs/' + ticket
+async function frames(response) {
+  assert.equal(response.headers.get('content-type').split(';')[0], 'text/event-stream')
+  return (await response.text())
+    .trim()
+    .split('\n\n')
+    .map((f) => JSON.parse(f.slice(6)))
+}
+test('a lost receipt can be read without re-running tools or deciding twice', async (t) => {
+  const { runtime, url } = await setup(t, { STUDIO_LOCAL_RUNTIME: '1' })
+  const list = await frames(await runtime(query, undefined, events))
+  assert.deepEqual(
+    list.map((f) => f.type),
+    ['start', 'step', 'snapshot'],
+  )
+  assert.equal(list[1].step.source, 'Hà Nội')
+  assert.equal(list[1].step.metric, 'inventory')
+  const snapshot = list.at(-1).snapshot
+  assert.equal(snapshot.status, 'approval')
+  assert.equal(snapshot.review.allowed, true)
+  assert.equal(snapshot.review.quantity, 24)
+  const poll = (client = 'a') =>
+    fetch(url + statusPath, { headers: { 'X-Studio-Session': client.repeat(36) } })
+  assert.equal((await poll('b')).status, 404)
+  assert.equal((await poll()).headers.get('cache-control'), 'no-store')
+  const decide = (decision) => runtime({ decision }, statusPath + '/decision')
+  const approved = await (await decide('approve')).json()
+  assert.equal(approved.status, 'approved')
+  assert.ok(approved.transaction)
+  assert.deepEqual(await (await poll()).json(), approved)
+  assert.deepEqual(await (await decide('approve')).json(), approved)
+  assert.equal((await decide('reject')).status, 409)
+  assert.equal((await runtime({ ...query, input: 'another' }, undefined, events)).status, 409)
+  const replay = await frames(await runtime(query, undefined, events))
+  assert.equal(replay.length, 1)
+  assert.deepEqual(replay[0].snapshot, approved)
+})
+test('a gateway key or unverified role does not authorize review', async (t) => {
+  const { runtime, url } = await setup(t, auth)
+  const snapshot = (
+    await frames(await runtime(query, undefined, { ...events, 'X-Studio-Roles': 'COO' }))
+  ).at(-1).snapshot
+  assert.equal(snapshot.review.allowed, false)
+  assert.equal((await runtime({ decision: 'approve' }, statusPath + '/decision')).status, 403)
+  assert.equal((await fetch(url + statusPath)).status, 401)
+})
+test('streaming provider uses the native completion marker and emits real text', async (t) => {
+  const { runtime } = await setup(t, auth, async (_, opts) => {
+    assert.equal(JSON.parse(opts.body).stream, true)
+    const reply = {
+      type: 'response.completed',
+      response: { status: 'completed', output_text: 'Xin chào' },
+    }
+    const data = [
+      { type: 'response.output_text.delta', delta: 'Xin ' },
+      { type: 'response.output_text.delta', delta: 'chào' },
+      reply,
+    ]
+    return new Response(data.map((d) => 'data: ' + JSON.stringify(d) + '\r\n\r\n').join(''), {
+      headers: { 'content-type': 'text/event-stream' },
+    })
+  })
+  const list = await frames(
+    await runtime(
+      { input: 'Hi', model: configuration(auth).models.openai.model, tools: [] },
+      undefined,
+      events,
+    ),
+  )
+  assert.equal(
+    list
+      .filter((f) => f.type === 'delta')
+      .map((f) => f.text)
+      .join(''),
+    'Xin chào',
+  )
+  assert.equal(list.at(-1).snapshot.result.output_text, 'Xin chào')
+})
+test('incomplete provider streams never produce a successful run', async (t) => {
+  const { runtime } = await setup(
+    t,
+    auth,
+    async () =>
+      new Response('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+  )
+  const list = await frames(
+    await runtime(
+      {
+        messages: [{ role: 'user', content: 'Hi' }],
+        model: configuration(auth).models.openai.model,
+        tools: [],
+      },
+      '/v1/chat/completions',
+      events,
+    ),
+  )
+  assert.equal(list.at(-1).snapshot.status, 'failed')
+  assert.equal(list.at(-1).snapshot.code, 502)
+})
+test('chat streaming confirms a complete message and tracks usage', async (t) => {
+  const { runtime } = await setup(
+    t,
+    auth,
+    async () =>
+      new Response(
+        'data: {"choices":[{"delta":{"content":"done"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3}}\n\ndata: [DONE]\n\n',
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  )
+  const list = await frames(
+    await runtime(
+      {
+        messages: [{ role: 'user', content: 'Hi' }],
+        model: configuration(auth).models.openai.model,
+        tools: [],
+      },
+      '/v1/chat/completions',
+      events,
+    ),
+  )
+  assert.equal(list.at(-1).snapshot.result.choices[0].message.content, 'done')
+  assert.equal(list.at(-1).snapshot.result.usage.total_tokens, 8)
+})

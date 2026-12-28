@@ -16,6 +16,10 @@ Sau khi build, dùng `npm run release:frontend -- --with-runtime` để đóng g
 
 Trong **Applications**, thanh **Review** và **Publish** nằm ở chân canvas, dưới nút **Add section**. Bấm **Review** để so sánh thay đổi, kiểm tra các phụ thuộc và xác nhận bản phát hành. Mở **Build chat** để trao đổi bên cạnh canvas. Khi không đủ chỗ cho cả hai, đóng chat để về canvas. Trên điện thoại, các thẻ **Canvas**, **Actions** và **Properties** chia sẻ cùng vùng làm việc. Chỉ thẻ Canvas hiển thị thanh phát hành.
 
+Trong bản DEV, chọn **Build chat → Review inventory risks**, rồi nhấn Enter. Phiếu yêu cầu COO xem xét kế hoạch bổ sung hàng. Duyệt hoặc từ chối chỉ ghi nhận quyết định thử nghiệm, không điều chuyển hàng. Mã giao dịch do gateway cấp sau khi ghi nhận.
+
+Chế độ hỏi và hành động nhận sự kiện SSE từ gateway. Giao diện hiển thị chữ đầu tiên ngay, rồi gom các phần tiếp theo trong 45 ms. Khi mất kết nối, giao diện đọc trạng thái ở `GET /v1/runs/{runId}` trong cùng phiên. Gateway DEV lưu tối đa 512 lượt trong bộ nhớ, mỗi lượt tối đa 15 phút. Khởi động lại gateway sẽ xóa các lượt này.
+
 Chạy `npm ci`, `npm run lint`, `npm run build` và `npm run release:frontend` với Node.js 22 và Python 3.12. Lệnh đóng gói dùng các tệp nguồn frontend đã được Git theo dõi. GitHub Actions và GitLab CI giữ bản HTML ngoại tuyến, ZIP gồm mã nguồn và website tĩnh, cùng `SHA256SUMS.txt` trong 7 ngày. Tải artifact `studio-frontend` trên GitHub hoặc thư mục `frontend-release/` từ job `verify` trên GitLab. Kiểm tra bằng `sha256sum -c SHA256SUMS.txt` trong thư mục tải về.
 
 Trang chủ và `/generate/` dùng Source Serif 4 cho tiêu đề và Inter cho điều khiển. Font được đóng gói tại chỗ. GSAP điều khiển họa tiết SVG và dừng khi nhập lệnh. Motion xử lý chuyển trang, panel và các mốc tạo ứng dụng do luồng SSE trả về. React Flow chỉ làm nổi bật nhánh đang chạy. ECharts cập nhật biểu đồ tại chỗ khi đổi kích thước. Thay đổi tùy chọn giảm chuyển động của hệ điều hành có hiệu lực ngay trong phiên. Xem `fusion/motion.ts`, `fusion/motion.css` và `tests/test_studio_motion.py`.

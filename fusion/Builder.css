@@ -1,0 +1,508 @@
+/* Shared text hierarchy for the builder, preview, and agent dialogs. */
+.redFrame,
+.agentRuntime,
+.decisionCard {
+  --reading: 14px;
+  --caption: 12px;
+  --section: clamp(16px, 1.1vw, 18px);
+  --heading: clamp(20px, 1.55vw, 26px);
+  --secondary: #b7d2d9;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+.redFrame .screen-builder {
+  --studio-ink: #063344;
+  --studio-surface: #08485e;
+  --line: #214552;
+}
+.redFrame .screen-builder .canvasColumn .bar {
+  border: none;
+  padding-block: 13px 9px;
+}
+.redFrame .screen-builder .appTitle strong,
+.redFrame .viewer .runtimeHeading h1 {
+  font-size: var(--heading);
+  letter-spacing: -0.025em;
+  font-weight: 650;
+  line-height: 1.28;
+}
+.redFrame .screen-builder .appTitle .badge:not(.success) {
+  display: none;
+}
+.redFrame .screen-builder .canvasColumn > .panelTitle {
+  height: 44px;
+  flex: none;
+  background: transparent;
+  border: 0;
+  gap: 10px;
+}
+.screen-builder .canvasColumn > .panelTitle h3 {
+  display: none;
+}
+.screen-builder .canvasColumn > .panelTitle .viewSwitch {
+  margin-inline: 0 auto;
+}
+.redFrame .screen-builder .canvasColumn > .panelTitle .btn {
+  font-size: 13px;
+  height: 32px;
+}
+.redFrame .screen-builder .canvasHost > .assistantDock:not(.floatingChat) {
+  width: clamp(254px, 32cqi, 480px);
+  background: linear-gradient(114deg, #06232e 30%, #123643 85%, #0d2f3b);
+  border-color: #214957;
+}
+@container workspace (width < 620px) {
+  .redFrame .screen-builder .canvasHost > .assistantDock:not(.floatingChat) {
+    width: 100%;
+  }
+}
+.redFrame .assistantDock .panelTitle,
+.redFrame .screen-builder .middle > .panelTitle,
+.redFrame .screen-builder .inspector > .panelTitle {
+  background: transparent;
+  border-color: transparent;
+}
+.redFrame .screen-builder :is(.assistantDock, .middle, .inspector) .panelTitle h3 {
+  font-size: var(--section);
+  font-weight: 570;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.redFrame .screen-builder .canvasColumn .fixedCanvas {
+  gap: 16px;
+  padding-inline: clamp(14px, 2.8cqi, 32px);
+}
+.redFrame .screen-builder .canvasAsk,
+.redFrame .screen-builder .canvas :is(.ask, .summary, .tile) {
+  background: var(--studio-surface);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: none;
+  color: #f5fafb;
+}
+.redFrame .screen-builder .canvasAsk {
+  min-height: clamp(60px, 8.3dvh, 90px);
+  font-size: var(--section);
+  padding-inline: 22px;
+  gap: 14px;
+  font-weight: 620;
+}
+.screen-builder .canvasAsk > svg {
+  margin-inline-start: auto;
+  opacity: 0.58;
+}
+.redFrame .screen-builder .canvas .summary {
+  border-inline-start: 3px solid #e5a58d;
+  border-start-start-radius: 7px;
+  border-end-start-radius: 7px;
+}
+.screen-builder .canvas .summary svg,
+.screen-builder .canvas .tileHead > svg {
+  display: none;
+}
+.redFrame .screen-builder .canvas .summary p {
+  font-size: var(--reading);
+  line-height: 1.5;
+  color: #c5dfe5;
+}
+.redFrame .screen-builder .canvas .summary h3,
+.redFrame .screen-builder .blueprint .canvas .tileHead h3 {
+  font-size: var(--section);
+  font-weight: 640;
+  letter-spacing: -0.015em;
+}
+.redFrame .screen-builder .canvas .tile:is(:hover, .selected),
+.redFrame .screen-builder .canvas .ask:focus-within,
+.redFrame .screen-builder .canvasAsk:hover {
+  border-color: #80bbca;
+}
+.redFrame .screen-builder .canvas .tile.selected {
+  border-color: #edc687;
+}
+.redFrame .screen-builder .canvas .shortRule {
+  background: linear-gradient(90deg, #cb9eb0 34%, #9abad0 34% 64%, #e4a272 64%);
+  height: 2px;
+  width: 32px;
+}
+.redFrame .screen-builder .blueprint .agentTag {
+  border-radius: 5px;
+  background: #053243;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.redFrame .screen-builder .agentTag strong,
+.redFrame .screen-builder .middle :is(.stepItem, .lineItem) strong {
+  font-size: var(--reading);
+  font-weight: 560;
+}
+.redFrame .screen-builder :is(.agentTag, .lineItem, .stepItem) small,
+.redFrame .screen-builder .assistantDock .workerMatch small {
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.screen-builder .blueprint .handle {
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  .screen-builder .blueprint .tile:not(:hover, :focus-within) .handle {
+    opacity: 0;
+  }
+}
+.redFrame .screen-builder .middle {
+  background: #05232d;
+}
+.redFrame .screen-builder .inspector {
+  background: #031d26;
+}
+.redFrame .screen-builder .middle .lineItem {
+  background: #073445;
+  border-color: transparent;
+  border-radius: 6px;
+}
+.redFrame .screen-builder .middle .lineItem:hover {
+  border-color: #618896;
+}
+.redFrame .screen-builder :is(.canvas, .middle) .dashed {
+  background: transparent;
+  border: 1px dashed #41636e;
+  border-radius: 7px;
+  font-size: var(--reading);
+}
+.redFrame .screen-builder :is(.canvas, .middle) .dashed:hover {
+  background: #0a4353;
+}
+.redFrame .screen-builder .inspector :is(input, select, textarea) {
+  font-size: var(--reading);
+}
+.redFrame .screen-builder .inspector label {
+  font-size: 13px;
+}
+.redFrame .assistantDock .chatLog {
+  gap: 18px;
+  padding: 18px clamp(14px, 1.2vw, 26px);
+  scrollbar-width: thin;
+  overflow-anchor: none;
+}
+.redFrame .assistantDock :is(.userBubble, .chatBubble),
+.agentRuntime .arQuestion,
+.partialReply {
+  font-size: var(--reading);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.redFrame .assistantDock .userBubble {
+  align-self: flex-end;
+  width: fit-content;
+  max-width: 90%;
+  border-radius: 12px 12px 3px 12px;
+  padding: 10px 14px;
+  background: #11566f;
+}
+.redFrame .assistantDock .chatBubble {
+  background: #031b24;
+  border: 0;
+  padding: 15px;
+  border-radius: 5px 12px 12px;
+}
+.redFrame .assistantDock .chatBubble .workerMatch {
+  font-size: var(--reading);
+  line-height: 1.4;
+  font-weight: 540;
+  padding-block: 8px;
+}
+.redFrame .assistantDock .chips {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.redFrame .assistantDock .chips button,
+.redFrame .assistantDock .financeChoices button {
+  font-size: 13px;
+  text-align: start;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 4px;
+  line-height: 1.45;
+}
+.redFrame .assistantDock .chips button:hover,
+.redFrame .assistantDock .financeChoices button:hover {
+  background: #134756;
+}
+.redFrame .assistantDock .ask {
+  padding: 6px 9px;
+  gap: 6px;
+  border: 1px solid #668790;
+  border-radius: 10px;
+  margin: 12px;
+  min-height: 48px;
+  background: #031f29;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
+}
+.redFrame .assistantDock .ask:focus-within {
+  border-color: #ecc878;
+  box-shadow: 0 0 0 2px #e9be7424;
+}
+.redFrame .assistantDock .ask input {
+  font-size: 14px;
+  min-width: 0;
+}
+.redFrame .assistantDock .ask button {
+  background: transparent;
+  color: #d1e6e7;
+  flex: none;
+}
+.redFrame .assistantDock .ask .composerMode {
+  background: transparent;
+  border: 0;
+  width: auto;
+  max-width: 30%;
+  min-width: 0;
+  padding: 0;
+  font-size: 12px;
+  field-sizing: content;
+}
+.composerMode option {
+  background: #062533;
+}
+.agentRuntime .arThread {
+  overflow-anchor: none;
+}
+.agentRuntime .arThread .arQuestion {
+  background: #0c5167;
+}
+.agentRuntime .arThread article > strong {
+  color: #e6f2f3;
+  font-size: 14px;
+}
+.agentRuntime .arThread article p {
+  font-size: var(--reading);
+}
+.runStep,
+.decisionCard > strong,
+.decisionButtons,
+.chatFailure {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--reading);
+  line-height: 1.5;
+}
+.runStep {
+  color: #bae2ea;
+  min-height: 30px;
+}
+.runStep svg,
+.decisionCard svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.partialReply {
+  color: #e0eff2;
+}
+.chatFailure {
+  color: #ffbdaa;
+  flex-wrap: wrap;
+}
+.decisionCard {
+  margin-block: 12px;
+  padding: 16px;
+  background: #082c39;
+  border: 1px solid #436573;
+  border-inline-start: 3px solid #dfb66d;
+  border-radius: 10px;
+  font-size: var(--reading);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.decisionCard > strong {
+  font-size: 16px;
+}
+.decisionCard dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  margin-block: 12px;
+}
+.decisionCard dt {
+  color: var(--secondary);
+}
+.decisionCard dd {
+  margin: 0;
+  font-weight: 540;
+}
+.decisionCard p {
+  font-size: 13px;
+  color: #c5d9df;
+}
+.decisionButtons {
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.decisionCard code {
+  font-size: 12px;
+}
+@container canvas-column (width < 590px) {
+  .redFrame .screen-builder .blueprint .canvas .tileHead h3 {
+    font-size: 14px;
+  }
+  .redFrame .screen-builder .blueprint .agentTag {
+    padding: 7px 9px;
+  }
+  .redFrame .screen-builder .agentTag strong {
+    font-size: 13px;
+  }
+}
+@container canvas-column (width < 410px) {
+  .redFrame .screen-builder .canvasColumn > .panelTitle {
+    gap: 5px;
+  }
+  .redFrame .screen-builder .appTitle strong {
+    font-size: 17px;
+  }
+  .redFrame .screen-builder .blueprint .canvas .tileHead h3 {
+    font-size: 13px;
+  }
+  .redFrame .screen-builder .canvas .summary p {
+    font-size: 13px;
+  }
+}
+@media (max-height: 760px) {
+  .redFrame .screen-builder .canvasColumn .fixedCanvas {
+    gap: 9px;
+  }
+  .redFrame .screen-builder .canvas .summary p {
+    -webkit-line-clamp: 1;
+  }
+  .redFrame .screen-builder .canvasColumn .bar {
+    padding-block: 4px;
+  }
+  .redFrame .screen-builder .blueprint .agentTag {
+    padding-block: 5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .runStep svg:not(.opsWorking) {
+    animation: stepPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes stepPulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+.redFrame .screen-builder .assistantDock .panelTitle h3 {
+  white-space: nowrap;
+  line-height: 1.3;
+  font-size: 14px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.screen-builder .assistantDock {
+  container: chat / inline-size;
+}
+@container chat (width < 315px) {
+  .redFrame .assistantDock .ask {
+    margin: 10px;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .redFrame .assistantDock .ask .composerMode {
+    max-width: 32%;
+    font-size: 12px;
+  }
+  .redFrame .assistantDock .ask input {
+    font-size: 13px;
+  }
+  .redFrame .assistantDock .ask button {
+    width: 24px;
+  }
+  .redFrame .assistantDock .chatLog {
+    padding-inline: 12px;
+  }
+  .redFrame .assistantDock .decisionCard {
+    padding: 12px;
+  }
+  .redFrame .assistantDock .decisionCard dl {
+    gap: 6px 10px;
+  }
+}
+.redFrame .screen-builder .assistantDock .chatBubble p {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.redFrame .assistantDock .financeNotes strong {
+  display: block;
+  font-weight: 600;
+}
+.redFrame .assistantDock .financeNotes p {
+  color: #c5dbe1;
+  margin: 2px 0 14px;
+}
+.redFrame .assistantDock .financeNotes p:last-child {
+  margin-bottom: 0;
+}
+.redFrame .assistantDock .financeNotes {
+  margin-bottom: 12px;
+}
+.redFrame .screen-builder .assistantDock .chatLog > * {
+  flex-shrink: 0;
+}
+.redFrame .screen-builder .inspector .framePages textarea {
+  height: 82px;
+}
+.redFrame .screen-builder .inspector .framePages :is(input:not([type='range']), select) {
+  padding-block: 5px;
+  line-height: 1.35;
+}
+.redFrame .screen-builder .groupList .actionToggle,
+.screen-builder .actionToggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font: inherit;
+}
+.screen-builder .actionToggle svg {
+  width: 16px;
+  transition: transform 150ms ease-out;
+}
+.screen-builder .actionToggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.decisionResult svg {
+  display: inline;
+  vertical-align: middle;
+  color: #9de4b3;
+}
+.redFrame .screen-builder .canvas .summary p {
+  margin-bottom: 0;
+}
+@media (min-width: 1181px) {
+  .screen-builder [data-guided] .canvasHost > .assistantDock:not(.floatingChat) {
+    width: 31cqi;
+  }
+  .redFrame .screen-builder [data-guided] .canvasColumn .fixedCanvas {
+    padding-inline: 3.5cqi;
+    gap: clamp(14px, 2dvh, 26px);
+  }
+  .redFrame .screen-builder [data-guided] .blueprint .fixedCanvas .unit {
+    height: clamp(112px, 17dvh, 190px) !important;
+  }
+  .redFrame .screen-builder [data-guided] .blueprint .fixedCanvas .tile {
+    padding: clamp(12px, 2dvh, 22px);
+  }
+  .redFrame .screen-builder [data-guided] .middle .lineItem {
+    border-radius: 3px;
+  }
+  .redFrame .screen-builder [data-guided] .middle .dashed {
+    min-height: 48px;
+  }
+}

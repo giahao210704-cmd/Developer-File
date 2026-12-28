@@ -3,7 +3,8 @@ import { reason } from './framework'
 import { PageFrame } from './PageFrame'
 import { useConversationScroll } from './Conversation'
 import { isWorkerRequest, workerNumber } from './worker-intent'
-import { tr, phrase } from './locale'
+import { DecisionCard, RunProgress, useRunEvents, type RunReceipt } from './RunEvents'
+import { tr, phrase, locale } from './locale'
 import {
   useEffect,
   useRef,
@@ -67,7 +68,6 @@ import {
   defaultBinding,
   check,
   label,
-  domainOf,
 } from './schema'
 import {
   evaluate,
@@ -689,10 +689,9 @@ function Tile({
                 <small>
                   {w.table
                     ? w.table.snapshot.provider + ' · ' + w.table.snapshot.rows.length + ' rows'
-                    : tr(w.kind) + ' · ' + tr(w.binding)}
+                    : tr(w.kind)}
                 </small>
               </span>
-              <small>{domainOf(w.agent)}</small>
             </button>
           </>
         ) : (
@@ -767,24 +766,73 @@ function Ask({
   const slot = app.widgets.find((w) => w.id === scope)
   const team = route?.team ?? app.teams?.find((t) => t.id === scope)?.release
   const record = (data.rows ?? records).find((r) => r[0] === scope)
-  const [messages, saveChat] = useState<string[][]>([])
+  const [messages, saveChat] = useState<[string, string, RunReceipt?][]>([])
+  const [mode, setMode] = useState('build')
+  const [pending, submitted] = useState('')
+  const [failure, fail] = useState('')
+  const live = useRunEvents()
+  const controller = useRef<AbortController | null>(null)
+  useEffect(() => () => controller.current?.abort(), [])
   const conversation = useConversationScroll()
   const [input, type] = useState(''),
     [reply, setReply] = useState('')
-  const respond = (answer: string) => {
-    setReply(answer)
-    if (answer && dock) saveChat((items) => [...items.slice(-19), [input, answer]])
-  }
   const role = useStudio((s) => s.role)
-  async function submit() {
+  async function submit(inputValue = input) {
+    const input = inputValue
     if (!input.trim() || loading) return
+    const respond = (answer: string, receipt?: RunReceipt) => {
+      setReply(answer)
+      if (answer && dock) {
+        saveChat((items) => [...items.slice(-19), [input, answer, receipt]])
+        submitted('')
+      }
+    }
+    if (dock) {
+      submitted(input)
+      fail('')
+    }
     mark(false)
     share(false)
     setReply('')
     try {
       if (isWorkerRequest(input)) {
+        submitted('')
         modal('team-management:' + workerNumber(input))
         type('')
+        return
+      }
+      if (dock && mode !== 'build') {
+        const agent = app.agents.find(
+          (a) =>
+            a.id === 'Inventory' && a.roles.includes(role) && a.tools.includes('Read retail snapshot'),
+        )
+        if (!agent) throw Error(tr('Access restricted'))
+        const task = new AbortController()
+        controller.current = task
+        wait(true)
+        type('')
+        const { result, receipt } = await live.request(
+          '/v1/responses',
+          JSON.stringify({
+            model: 'local-policy',
+            input: input.trim(),
+            source: data.source,
+            revision: data.revision ?? null,
+            app: app.id,
+            agent: agent.id,
+            block: mode,
+            locale: locale(),
+            store: false,
+            tools: ['retail_metrics'],
+            tool_choice: 'required',
+          }),
+          '',
+          task.signal,
+        )
+        if (typeof result?.output_text !== 'string') throw Error('No verified model response')
+        const lines = result.output_text.split('\n')
+        if (lines[0] === data.source) lines[0] = tr(data.source)
+        respond(lines.join('\n'), receipt)
         return
       }
       if (scope === 'retail-insights') {
@@ -920,7 +968,11 @@ function Ask({
       } else respond(ask(input, app, role, data))
       type('')
     } catch (e) {
-      respond(String(e))
+      const message = tr(e instanceof Error ? e.message : String(e))
+      if (dock) {
+        type(input)
+        fail(message)
+      } else respond(message)
     } finally {
       wait(false)
     }
@@ -934,8 +986,8 @@ function Ask({
           className="chatLog auto stack"
           aria-live="polite"
         >
-          <div className="userBubble">{app.description}</div>
-          <div className="chatBubble">
+          {app.description && <div className="userBubble">{tr(app.description)}</div>}
+          <div className="chatBubble agentList">
             <p>
               {app.widgets.length
                 ? tr('I matched your brief with these agents. Select one to adjust its settings.')
@@ -946,9 +998,7 @@ function Ask({
                 <Bot />
                 <span>
                   {tr(w.title)}
-                  <small>
-                    {tr(w.agent)} · {tr(w.kind)}
-                  </small>
+                  <small>{tr(w.kind)}</small>
                 </span>
               </button>
             ))}
@@ -957,24 +1007,90 @@ function Ask({
               {tr('Review dependencies')}
             </button>
           </div>
-          {!messages.length && (
+          {!messages.length && !pending && (
             <div className="chips">
               <button onClick={() => modal('team-management')}>{tr('Team Management Agent')}</button>
+              {data.storage && (
+                <button
+                  onClick={() => {
+                    setMode('actions')
+                    type(tr('Review inventory risks'))
+                  }}
+                >
+                  {tr('Review inventory risks')}
+                </button>
+              )}
               {[examples[3], examples[0], 'Add a budget bar chart'].map((t) => (
-                <button key={t} onClick={() => type(tr(t))}>
+                <button
+                  key={t}
+                  onClick={() => {
+                    setMode('build')
+                    type(tr(t))
+                  }}
+                >
                   {tr(t)}
                 </button>
               ))}
             </div>
           )}
-          {messages.map(([q, a], i) => (
-            <div className="stack" key={i}>
+          {messages.map(([q, a, receipt], i) => (
+            <div className="stack chatExchange" key={receipt?.ticket.id ?? i}>
               {q && <div className="userBubble">{q}</div>}
               <div className="chatBubble">{a}</div>
+              {receipt?.snapshot.review && <DecisionCard receipt={receipt} access={() => ''} />}
             </div>
           ))}
+          {pending && (
+            <div className="stack chatExchange">
+              <div className="userBubble">{pending}</div>
+              {loading && <RunProgress progress={live.progress} />}
+              {failure && (
+                <div className="chatFailure" role="alert">
+                  {failure}
+                  <button
+                    className="link"
+                    onClick={() => {
+                      type(pending)
+                      void submit(pending)
+                    }}
+                  >
+                    {tr(live.unconfirmed ? 'Check status' : 'Retry')}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {finance && (
             <div className="financeChoices">
+              <div className="chatBubble financeNotes">
+                <strong>{tr('Financial Planning')}</strong>
+                <p>
+                  {phrase(
+                    'Compare forecasts with actual spending and flag shortfalls.',
+                    'So sánh dự báo với chi tiêu thực tế và phát hiện thiếu hụt.',
+                    '実績と予測を比較し、不足を検出します。',
+                    'قارن التوقعات بالإنفاق الفعلي وحدد النقص.',
+                  )}
+                </p>
+                <strong>{tr('Budget')}</strong>
+                <p>
+                  {phrase(
+                    'Find teams that are approaching their budget limits.',
+                    'Xác định bộ phận sắp vượt ngân sách.',
+                    '予算の上限に近い部門を特定します。',
+                    'حدد الفرق التي تقترب من حدود الميزانية.',
+                  )}
+                </p>
+                <strong>{tr('Cash Flow')}</strong>
+                <p>
+                  {phrase(
+                    'Check upcoming payments against expected receipts.',
+                    'Đối chiếu các khoản sắp thanh toán với dòng tiền dự kiến.',
+                    '今後の支払いと入金予定を照合します。',
+                    'قارن الدفعات المقبلة بالمقبوضات المتوقعة.',
+                  )}
+                </p>
+              </div>
               {(['Financial', 'Budget', 'Cash Flow'] as const).map((id) => (
                 <button
                   key={id}
@@ -1044,13 +1160,17 @@ function Ask({
         <span className="oracleRing" aria-hidden />
         <input
           value={input}
+          disabled={loading}
+          readOnly={live.unconfirmed}
           onChange={(e) => type(e.target.value)}
           aria-label={tr('Ask AI')}
           placeholder={
             runtime
               ? (app.askPrompt || 'Ask Oracle') + '…'
               : dock
-                ? 'Ask Oracle…'
+                ? mode === 'build'
+                  ? 'Ask Oracle'
+                  : tr('Ask')
                 : app.askPrompt || 'Ask Oracle'
           }
         />
@@ -1121,13 +1241,30 @@ function Ask({
             {data.storage && <option value="retail-insights">{tr('Retail intelligence')}</option>}
           </select>
         )}
+        {dock && data.storage && (
+          <select
+            className="composerMode"
+            aria-label={tr('Chat mode')}
+            value={mode}
+            disabled={loading || live.unconfirmed}
+            onChange={(e) => {
+              setMode(e.target.value)
+              fail('')
+              submitted('')
+            }}
+          >
+            <option value="build">{tr('Build')}</option>
+            <option value="ask_oracle">{tr('Ask')}</option>
+            <option value="actions">{tr('Actions')}</option>
+          </select>
+        )}
         <Icon name="Agent runtime" i={Bot} on={() => modal('agent-runtime:' + scope)} />
         <button type="submit" aria-label={tr('Ask')} disabled={!input.trim() || loading}>
           <SendHorizontal />
         </button>
       </form>
-      {loading && (
-        <div role="status" className={dock || runtime ? 'skeleton' : 'response'}>
+      {loading && !dock && (
+        <div role="status" className={runtime ? 'skeleton' : 'response'}>
           {!dock && !runtime && tr('Preparing an answer')}
         </div>
       )}
@@ -1195,9 +1332,11 @@ export function Canvas({
   runtime = false,
   initialized = true,
   heading,
+  settings,
   controls,
 }: {
   heading: ReactNode
+  settings: (show?: boolean) => void
   controls: ReactNode
   app: App
   data: Snapshot
@@ -1213,6 +1352,10 @@ export function Canvas({
   useEffect(() => {
     if (selected && !runtime && host.current && host.current.clientWidth < 620) chat(false)
   }, [selected, runtime])
+  function closeChat() {
+    chat(false)
+    if (guided && !floating && window.innerWidth >= 1181) settings(true)
+  }
   const [floating, float] = useState(false)
   const risk = app.widgets.some((w) => !w.table && w.binding === 'Inventory') && data.risk > 0
   const sensors = useSensors(
@@ -1232,10 +1375,9 @@ export function Canvas({
           transition={{ duration: timing.panel, ease: timing.ease }}
         >
           <div className="panelTitle">
-            <Sparkles />
             <h3>{tr('Build chat')}</h3>
             <Icon i={PanelLeft} name="Toggle floating chat" on={() => float(!floating)} />
-            <Icon i={X} name="Close build chat" on={() => chat(false)} />
+            <Icon i={X} name="Close build chat" on={closeChat} />
           </div>
           <Ask app={app} data={data} runtime={false} dock />
         </motion.aside>
@@ -1249,7 +1391,8 @@ export function Canvas({
               name="Build chat"
               on={() => {
                 set({ selected: '' })
-                chat(!dock)
+                if (dock) closeChat()
+                else chat(true)
               }}
               active={dock}
             />
@@ -1262,14 +1405,12 @@ export function Canvas({
                 {tr('Data')}
               </button>
             </div>
-            <button className="link" onClick={() => modal('section')}>
-              <Plus />
-              {tr('Section')}
-            </button>
+
             <button className="btn mini" onClick={() => modal('widget')}>
               <Plus />
               {tr('Add widget')}
             </button>
+            <Icon name="Application settings" i={Settings2} on={() => settings()} />
           </div>
         )}
         <div className={'canvas ' + (runtime ? 'auto' : 'fixedCanvas')}>
@@ -1292,7 +1433,7 @@ export function Canvas({
             </div>
           )}
           {dock && app.askEnabled !== false && (
-            <button className="canvasAsk" onClick={() => chat(false)}>
+            <button className="canvasAsk" onClick={closeChat}>
               <span className="oracleRing" />
               {tr('Ask Oracle')}
               <ArrowUpRight />

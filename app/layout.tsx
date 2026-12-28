@@ -9,6 +9,7 @@ import '../fusion/operations.css'
 import '../fusion/delivery.css'
 import '../fusion/runtime.css'
 import '../fusion/motion.css'
+import '../fusion/Builder.css'
 export const metadata = {
   icons: { icon: '/oracle.svg' },
   title: 'Oracle Fusion Applications · AI Agent Studio · Agentic Application Builder',

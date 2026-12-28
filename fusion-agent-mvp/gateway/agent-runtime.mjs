@@ -1,3 +1,4 @@
+import { readProviderStream } from './run-events.mjs'
 import { randomUUID } from 'node:crypto'
 import {
   RuntimeError,
@@ -185,7 +186,7 @@ function outputText(result, chat) {
 
 // Only the gateway defines tools and executes a bounded read-only plan. The
 // provider never receives the workspace, attachment or original Fusion headers.
-async function infer(config, transport, input, chat, execute, trace) {
+async function infer(config, transport, input, chat, execute, trace, progress) {
   const { provider, model, locale, block, tools } = input
   const target = config.models[provider]
   const useChat = chat || provider === 'glm'
@@ -223,6 +224,10 @@ async function infer(config, transport, input, chat, execute, trace) {
       request.tools = specs
       request.tool_choice = round === 0 ? input.choice : 'auto'
     }
+    if (progress) {
+      request.stream = true
+      progress({ tool: mcp ? 'mcp' : 'model' })
+    }
     const res = await transport(endpoint, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + target.key, 'Content-Type': 'application/json' },
@@ -234,7 +239,12 @@ async function infer(config, transport, input, chat, execute, trace) {
       await res.body?.cancel()
       throw new RuntimeError(502, 'Provider unavailable')
     }
-    const result = await res.json()
+    const result =
+      progress && res.headers?.get('content-type')?.includes('text/event-stream')
+        ? await readProviderStream(res, useChat, (event) => {
+            if (input.choice !== 'required' || trace.length) progress(event)
+          })
+        : await res.json()
     const u = result.usage
     if (u) {
       const a = u.input_tokens ?? u.prompt_tokens,
@@ -286,7 +296,7 @@ async function infer(config, transport, input, chat, execute, trace) {
 
 export function createRuntime() {
   const memory = new Map()
-  return async function run(body, chat, config, transport, session) {
+  return async function run(body, chat, config, transport, session, progress) {
     const input = normalize(body, chat, config)
     const { model, provider, source, locale, block, revision, agent, app } = input
     const local = model === 'local-policy'
@@ -305,6 +315,14 @@ export function createRuntime() {
     let evidence
     const trace = []
     const execute = async (name) => {
+      progress?.({
+        tool: name,
+        source: name === 'retail_metrics' ? source : undefined,
+        metric:
+          name === 'retail_metrics' && /inventory|stock|sku|kho|在庫|مخزون/i.test(question)
+            ? 'inventory'
+            : undefined,
+      })
       let value
       if (name === 'file_search') value = fileSearch(body.document, question, locale)
       else if (name === 'calculate') value = calculate(question)
@@ -335,7 +353,7 @@ export function createRuntime() {
       const parts = []
       for (const name of chosen) parts.push((await execute(name)).text)
       text = parts.join('\n\n')
-    } else ({ text, usage } = await infer(config, transport, input, chat, execute, trace))
+    } else ({ text, usage } = await infer(config, transport, input, chat, execute, trace, progress))
     const id = (chat ? 'chatcmpl-' : 'resp_') + randomUUID()
     const stored = !chat && body.store !== false
     if (stored) {

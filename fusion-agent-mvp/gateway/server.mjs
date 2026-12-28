@@ -4,6 +4,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { capabilities, createRuntime, services } from './agent-runtime.mjs'
+import { runRegistry } from './run-events.mjs'
 import { RuntimeError, requireInput } from './runtime-tools.mjs'
 
 const design = JSON.parse(readFileSync(new URL('./Thiết kế.json', import.meta.url), 'utf8'))
@@ -285,6 +286,7 @@ async function jsonBody(req, max = 64000) {
 export function gateway(env = process.env, transport = fetch, log = console.log) {
   const config = configuration(env)
   const runRuntime = createRuntime()
+  const runs = runRegistry()
   const models = Object.fromEntries(providers.map((id) => [id, { ok: 0, error: 0 }]))
   const counters = { requests: 0, errors: 0, seconds: 0 }
   const buckets = levels.map(() => 0)
@@ -372,8 +374,9 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
       return send(res, 200, capabilities(config))
     }
     const oci = path === '/api/devops/oci'
-    if (oci || path === '/v1/responses' || path === '/v1/chat/completions') {
-      if (req.method !== 'POST') return send(res, 405, {})
+    const status = path.match(/^\/v1\/runs\/([a-f0-9-]{36})(\/decision)?$/)
+    if (oci || status || path === '/v1/responses' || path === '/v1/chat/completions') {
+      if (req.method !== (status && !status[2] ? 'GET' : 'POST')) return send(res, 405, {})
       if (!config.token && (oci || !config.local))
         return send(res, 503, { error: 'Gateway authentication is not configured' })
       if (config.token && !authorized(req, config.token))
@@ -383,13 +386,17 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
         (config.proxySecret && !identity['x-studio-subject'])
       )
         return send(res, 403, { error: 'Access denied' })
-      if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(res, 415, {})
-      if (limited()) return send(res, 429, { error: 'Rate limit' })
+      if (req.method === 'POST' && req.headers['content-type']?.split(';')[0] !== 'application/json')
+        return send(res, 415, {})
+      if (req.method === 'POST' && limited()) return send(res, 429, { error: 'Rate limit' })
       let provider
       try {
-        const input = await jsonBody(req, oci ? 4200000 : 64000).catch((e) => {
-          throw new RuntimeError(e.message === 'Payload too large' ? 413 : 400, 'Invalid payload')
-        })
+        const input =
+          req.method === 'GET'
+            ? {}
+            : await jsonBody(req, oci ? 4200000 : 64000).catch((e) => {
+                throw new RuntimeError(e.message === 'Payload too large' ? 413 : 400, 'Invalid payload')
+              })
         if (oci) return send(res, 200, await ociRequest(config, input, transport))
         const session =
           req.headers['x-studio-session'] ||
@@ -410,17 +417,53 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
           identity['x-studio-actor'],
           identity['x-studio-trigger'],
         ]
-        const result = await runRuntime(
-          input,
-          path === '/v1/chat/completions',
-          { ...config, identity },
-          transport,
-          scope,
-        )
-        if (provider) models[provider].ok++
-        return send(res, 200, result)
+        const owner = JSON.stringify(scope)
+        // Only the local fixture has an implicit reviewer. A gateway token
+        // alone never grants a reviewer role on a connected deployment.
+        const canReview =
+          (config.local && !config.token) ||
+          Boolean(
+            identity['x-studio-subject'] && identity['x-studio-roles']?.split(/[, ]+/).includes('COO'),
+          )
+        if (status) {
+          if (status[2])
+            requireInput(input && Object.keys(input).length === 1 && typeof input.decision === 'string')
+          return send(
+            res,
+            200,
+            runs.state(status[1], owner, canReview, status[2] ? input.decision : undefined),
+          )
+        }
+        const execute = async (progress) => {
+          try {
+            const result = await runRuntime(
+              input,
+              path === '/v1/chat/completions',
+              { ...config, identity },
+              transport,
+              scope,
+              progress,
+            )
+            if (provider) models[provider].ok++
+            return result
+          } catch (error) {
+            if (provider) models[provider].error++
+            throw error
+          }
+        }
+        if (req.headers.accept === 'text/event-stream') {
+          return await runs.stream(
+            res,
+            req.headers['x-studio-run-id'],
+            owner,
+            canReview,
+            input,
+            path,
+            execute,
+          )
+        }
+        return send(res, 200, await execute())
       } catch (error) {
-        if (provider) models[provider].error++
         if (error instanceof RuntimeError) return send(res, error.status, { error: error.message })
         return send(res, 502, { error: 'Runtime unavailable' })
       }

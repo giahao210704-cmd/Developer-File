@@ -384,6 +384,8 @@ export function Middle({
   runtime?: boolean
   outreach?: boolean
 }) {
+  const guided = useStudio((s) => s.guided)
+  const [expanded, expandActions] = useState(!guided || runtime)
   const approvals = useStudio((s) => s.approvals)
   const logs = useStudio((s) => s.logs)
   const tasks = priorities(app, data)
@@ -503,7 +505,20 @@ export function Middle({
         )}
         <div className="panelTitle">
           <Workflow />
-          <h3>{tr('Actions')}</h3>
+          {guided && !runtime ? (
+            <h3>
+              <button
+                className="actionToggle"
+                aria-expanded={expanded}
+                onClick={() => expandActions(!expanded)}
+              >
+                {tr('Actions')}
+                <ChevronRight />
+              </button>
+            </h3>
+          ) : (
+            <h3>{tr('Actions')}</h3>
+          )}
           {!runtime && (
             <Icon
               name="Add workflow node"
@@ -515,46 +530,48 @@ export function Middle({
             />
           )}
         </div>
-        <div className="groupList">
-          {!runtime &&
-            app.nodes.map((n, i) => (
-              <button
-                key={n.id}
-                className="stepItem"
-                onClick={() => {
-                  set({ selected: n.id })
-                  go('actions')
-                }}
-              >
-                <span className={'glyph ' + n.type.split(' ')[0]}>{createElement(glyph[n.type])}</span>
-                <span>
-                  <strong>{tr(n.title)}</strong>
-                  <small>{tr(n.type)}</small>
-                </span>
-                {i < app.nodes.length - 1 && <i />}
-                <ChevronRight />
+        {expanded && (
+          <div className="groupList">
+            {!runtime &&
+              app.nodes.map((n, i) => (
+                <button
+                  key={n.id}
+                  className="stepItem"
+                  onClick={() => {
+                    set({ selected: n.id })
+                    go('actions')
+                  }}
+                >
+                  <span className={'glyph ' + n.type.split(' ')[0]}>{createElement(glyph[n.type])}</span>
+                  <span>
+                    <strong>{tr(n.title)}</strong>
+                    <small>{tr(n.type)}</small>
+                  </span>
+                  {i < app.nodes.length - 1 && <i />}
+                  <ChevronRight />
+                </button>
+              ))}
+            <button className="btn" onClick={() => (runtime ? runWorkflow(false, app) : go('actions'))}>
+              {runtime ? <Play /> : <Workflow />}
+              {tr(runtime ? 'Run workflow' : 'Edit workflow')}
+            </button>
+            {app.actions?.map((a) => (
+              <button className="record" key={a.id} onClick={() => runWorkflow(false, app, a.id)}>
+                <Play />
+                {tr(a.name)}
               </button>
             ))}
-          <button className="btn" onClick={() => (runtime ? runWorkflow(false, app) : go('actions'))}>
-            {runtime ? <Play /> : <Workflow />}
-            {tr(runtime ? 'Run workflow' : 'Edit workflow')}
-          </button>
-          {app.actions?.map((a) => (
-            <button className="record" key={a.id} onClick={() => runWorkflow(false, app, a.id)}>
-              <Play />
-              {tr(a.name)}
+            <button className="row muted" onClick={() => modal('history')}>
+              <History />
+              {tr('Execution history')} <span>{logs.filter((l) => l.appId === app.id).length}</span>
             </button>
-          ))}
-          <button className="row muted" onClick={() => modal('history')}>
-            <History />
-            {tr('Execution history')} <span>{logs.filter((l) => l.appId === app.id).length}</span>
-          </button>
-          {run?.appId === app.id && (
-            <button className="link" onClick={() => modal('run')}>
-              Last run · {run.status}
-            </button>
-          )}
-        </div>{' '}
+            {run?.appId === app.id && (
+              <button className="link" onClick={() => modal('run')}>
+                Last run · {run.status}
+              </button>
+            )}
+          </div>
+        )}
       </PanelContents>
     </div>
   )
@@ -961,7 +978,10 @@ export function RunPanel() {
       </div>
       <div className="stageList">
         {run.flow.map((n, i) => (
-          <div className={'stage ' + (run.index === i ? 'running' : '')} key={n.id}>
+          <div
+            className={'stage ' + (run.index === i && run.status === 'Running' ? 'running' : '')}
+            key={n.id}
+          >
             {i < run.index ? <Check /> : <Clock3 />}
             {tr(n.title)}
           </div>
@@ -985,6 +1005,17 @@ export function RunPanel() {
               <p>{run.preserved?.recommendation}</p>
             </div>
           )}
+          <div className="decisionCard">
+            <strong>{tr(current.title)}</strong>
+            <dl>
+              <dt>{tr('Scope')}</dt>
+              <dd>{tr(run.source)}</dd>
+              <dt>{tr('Quantity')}</dt>
+              <dd>{run.pending ? run.pending.recipients.length + ' ' + tr('Recipients') : run.value}</dd>
+              <dt>{tr('Approver')}</dt>
+              <dd>{current.role}</dd>
+            </dl>
+          </div>
           <Select
             title="Reviewer role · simulation"
             options={roles}

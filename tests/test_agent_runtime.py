@@ -137,6 +137,118 @@ class AgentRuntime(unittest.TestCase):
         expect(field).to_have_value("")
         self.assertEqual(calls, ["Check inventory"] * 2)
 
+    def test_stream_preserves_reader_and_tracks_only_current_step(self):
+        p = self.start()
+        # Explicitly advance the stream to inspect intermediate frames without
+        # relying on provider latency, then end on a verified snapshot.
+        p.evaluate("""() => {
+          const fetch = window.fetch.bind(window)
+          window.fetch = (url, options) => {
+            if (url !== '/v1/responses') return fetch(url, options)
+            const runId = options.headers['X-Studio-Run-Id']
+            const body = new ReadableStream({ start(stream) {
+              window.frame = event => {
+                if(event.type === 'snapshot') event.snapshot.runId=runId
+                const line='data: '+JSON.stringify({runId, ...event})+'\\n\\n'
+                const bytes = new TextEncoder().encode(line)
+                stream.enqueue(bytes.slice(0, 15))
+                stream.enqueue(bytes.slice(15))
+                if(event.type==='snapshot') stream.close()
+              }
+            }})
+            return Promise.resolve(new Response(body,{headers:{'Content-Type':'text/event-stream'}}))
+          }
+        }""")
+        field = p.locator(".arCompose textarea")
+        field.fill("What is the stock risk?")
+        field.press("Enter")
+        expect(p.locator(".arQuestion")).to_have_text("What is the stock risk?")
+        step = p.locator(".runStep")
+        expect(step).to_have_text("Preparing an answer")
+
+        def frame(**event):
+            p.evaluate("e => window.frame(e)", event)
+
+        frame(type="step", step={"tool": "file_search"})
+        expect(step).to_have_text("Searching document")
+        frame(type="step", step={"tool": "retail_metrics", "source": "Hà Nội", "metric": "inventory"})
+        expect(step).to_have_count(1)
+        expect(step).to_contain_text("Checking inventory Hà Nội")
+        frame(type="delta", text="Hà Nội")
+        expect(step).to_have_count(0)
+        expect(p.locator(".partialReply")).to_have_text("Hà Nội")
+        answer = "Hà Nội" + "\nStock" * 75
+        frame(type="delta", text=answer[6:])
+        feed = p.locator(".arThread")
+        expect(p.locator(".partialReply")).to_have_text(answer)
+        feed.evaluate("el=>el.scrollTop=20")
+        jump = p.locator(".jumpReply")
+        expect(jump).to_be_visible()
+        frame(type="delta", text=" updated")
+        expect(p.locator(".partialReply")).to_contain_text("updated")
+        self.assertAlmostEqual(feed.evaluate("el=>el.scrollTop"),20,delta=1)
+        frame(type="snapshot", snapshot={
+            "status":"completed","result":{
+                "model":"local-policy","id":"run-test","output_text":answer+" updated",
+                "metadata":{"trace":["retail_metrics"],"stored":True,"block":"ask_oracle"}
+            }
+        })
+        expect(p.locator(".partialReply")).to_have_count(0)
+        self.assertAlmostEqual(feed.evaluate("el=>el.scrollTop"),20,delta=1)
+        jump.click()
+        expect(jump).to_be_hidden()
+        self.assertLessEqual(feed.evaluate("el=>el.scrollHeight-el.scrollTop-el.clientHeight"),1)
+
+    def test_snapshot_recovery_and_one_decision(self):
+        p = self.start("vi-VN")
+        p.locator(".agentRuntime aside nav button").nth(4).click()
+        calls = []
+        reads = []
+
+        def lose_response(route):
+            calls.append(route.request.method)
+            upstream = route.fetch()
+            self.assertTrue(upstream.ok)
+            route.abort("connectionreset")
+
+        p.route("**/v1/responses", lose_response)
+        p.route("**/v1/runs/*/decision", lose_response)
+        p.on("request", lambda r: reads.append(r.url) if "/v1/runs/" in r.url and r.method=="GET" else None)
+        field = p.locator(".arCompose textarea")
+        field.fill("Kiểm tra tồn kho")
+        field.press("Enter")
+        expect(p.locator(".arQuestion")).to_have_text("Kiểm tra tồn kho")
+        card = p.locator(".decisionCard")
+        expect(card).to_contain_text("24 SKU")
+        expect(card).to_contain_text("COO")
+        expect(card).to_contain_text("Mạng lưới bán lẻ Việt Nam")
+        expect(p.locator(".runStep")).to_have_count(0)
+        card.get_by_role("button",name="Duyệt",exact=True).click()
+        expect(card).to_contain_text("Mã giao dịch")
+        expect(card.locator("code")).to_be_visible()
+        expect(card.get_by_role("button")).to_have_count(0)
+        self.assertEqual(calls,["POST","POST"])
+        self.assertEqual(len(reads),2)
+        self.assertEqual(reads[0],reads[1])
+
+    def test_builder_chat_inventory_review(self):
+        page = self.browser.new_page(viewport={"width":1536,"height":944})
+        self.addCleanup(page.close)
+        page.set_default_timeout(6000)
+        page.goto(self.base+"/applications/")
+        page.get_by_role("button",name="Build chat",exact=True).click()
+        chat = page.locator(".assistantDock")
+        chat.get_by_role("button",name="Review inventory risks").click()
+        chat.locator(".ask input").press("Enter")
+        card=chat.locator(".decisionCard")
+        expect(card).to_contain_text("24 SKU")
+        card.get_by_role("button",name="Reject").click()
+        expect(card).to_contain_text("Rejected")
+        expect(card.locator("code")).to_be_visible()
+        expect(card.get_by_role("button")).to_have_count(0)
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(card.locator("code")).to_be_in_viewport(ratio=0.99)
+
     def test_blocks_and_services(self):
         p = self.start("vi-VN")
         for i in range(6):

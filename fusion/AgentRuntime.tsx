@@ -2,17 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { timing, useQuietMotion } from './motion'
+import { DecisionCard, RunProgress, useRunEvents, type RunReceipt } from './RunEvents'
 import { useConversationScroll } from './Conversation'
 import {
   ArrowUp,
   Bot,
   ChartNoAxesCombined,
-  Check,
   ChevronRight,
   Database,
   FileText,
   Layers,
-  LoaderCircle,
+  Square,
   Mail,
   MessageCircle,
   Plus,
@@ -54,7 +54,7 @@ const answer = z.object({
     .optional(),
   usage: z.object({ total_tokens: z.number() }).optional(),
 })
-type Turn = { question: string; text: string; result: z.infer<typeof answer> }
+type Turn = { receipt?: RunReceipt; question: string; text: string; result: z.infer<typeof answer> }
 const blocks = [
   ['ask_oracle', 'Ask Oracle', MessageCircle],
   ['summary', 'Executive Summary', FileText],
@@ -100,6 +100,7 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
   const [file, attach] = useState<File>()
   const controller = useRef<AbortController | null>(null)
   const conversation = useConversationScroll()
+  const live = useRunEvents()
   const [submitted, remember] = useState('')
   const {
     data: info,
@@ -128,6 +129,7 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
   const getToken = () => token.current?.value.trim() ?? ''
   useEffect(() => () => controller.current?.abort(), [])
   function reset(clearInput = true) {
+    live.reset()
     conversation.follow()
     remember('')
     save([])
@@ -182,38 +184,27 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
         messages.splice(0, 2)
         body = requestBody()
       }
-      const result = await fetch(chat ? '/v1/chat/completions' : '/v1/responses', {
-        method: 'POST',
-        signal: task.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(info?.tokenRequired ? { Authorization: 'Bearer ' + access } : {}),
-        },
+      const { result, receipt } = await live.request(
+        chat ? '/v1/chat/completions' : '/v1/responses',
         body,
-      })
-      if (!result.ok)
-        throw Error(
-          (
-            {
-              400: chosen === 'calculate' ? 'Enter a single arithmetic expression' : 'Invalid request',
-              401: 'Access denied',
-              403: 'Access restricted',
-              404: 'Conversation expired. Start a new chat.',
-              409: 'Refresh the workspace',
-              429: 'Rate limit',
-              503: 'Gateway offline',
-            } as Record<number, string>
-          )[result.status] ?? 'No verified model response',
-        )
-      const payload = answer.parse(await result.json())
+        access,
+        task.signal,
+      )
+      const payload = answer.parse(result)
       const text = chat ? payload.choices?.[0]?.message.content : payload.output_text
       if (!text) throw Error('No verified model response')
-      save((old) => [...old.slice(-19), { question, text, result: payload }])
+      save((old) => [...old.slice(-19), { question, text, result: payload, receipt }])
       remember('')
     } catch (e) {
       if (!task.signal.aborted) {
         write(question)
-        fail(e instanceof Error && !(e instanceof z.ZodError) ? e.message : 'No verified model response')
+        const detail =
+          e instanceof Error && !(e instanceof z.ZodError) ? e.message : 'No verified model response'
+        fail(
+          chosen === 'calculate' && detail === 'Invalid request'
+            ? 'Enter a single arithmetic expression'
+            : detail,
+        )
       }
     } finally {
       wait(false)
@@ -348,14 +339,19 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
               {turns.length === 0 ? (
                 <p>{tr('No runs yet')}</p>
               ) : (
-                turns.map(({ result }, i) => (
+                turns.map(({ result, receipt }, i) => (
                   <details key={result.id} open={result === last?.result}>
                     <summary>
                       {i + 1} · {result.model} · {result.metadata.trace.join(' → ') || tr('No tools')}
                     </summary>
                     <pre>
                       {JSON.stringify(
-                        { id: result.id, ...result.metadata, usage: result.usage },
+                        {
+                          runId: receipt?.ticket.id,
+                          id: result.id,
+                          ...result.metadata,
+                          usage: result.usage,
+                        },
                         null,
                         2,
                       )}
@@ -399,7 +395,6 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                     </option>
                   ))}
                 </select>
-                <small>{tr(chat ? 'Stateless' : 'Session memory · 15 min')}</small>
               </div>
               {info.tokenRequired && access}
               <div
@@ -413,7 +408,7 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                 ) : (
                   !turns.length && !submitted && <BlockContext {...{ app, data, slot, block }} />
                 )}
-                {turns.map(({ question, text, result }) => (
+                {turns.map(({ question, text, result, receipt }) => (
                   <article key={result.id}>
                     <div className="arQuestion">{question}</div>
                     <strong>
@@ -441,19 +436,11 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                     ) : (
                       <p>{text}</p>
                     )}
-                    <small>
-                      <Check />
-                      {result.metadata.trace.map((t) => tr(names[t] ?? t)).join(' · ')}{' '}
-                      {result.usage && ' · ' + result.usage.total_tokens + ' tokens'}
-                    </small>
+                    {receipt?.snapshot.review && <DecisionCard receipt={receipt} access={getToken} />}
                   </article>
                 ))}
                 {submitted && <div className="arQuestion">{submitted}</div>}
-                {busy && (
-                  <div role="status">
-                    <LoaderCircle className="opsWorking" /> {tr('Preparing an answer')}
-                  </div>
-                )}
+                {busy && <RunProgress progress={live.progress} />}
                 {last && !busy && !submitted && slot && (
                   <div className="arFollow">
                     <button onClick={() => set({ modal: 'message:answer', replyDraft: last.text })}>
@@ -471,7 +458,7 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
               <div className="arCompose">
                 {submitted && error && !busy && !disabled && draft.trim() === submitted && (
                   <button type="button" className="link" onClick={() => void run()}>
-                    {tr('Retry')}
+                    {tr(live.unconfirmed ? 'Check status' : 'Retry')}
                   </button>
                 )}
                 {(error || disabled) && (
@@ -483,7 +470,7 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                     {tr('The selected provider receives the chat and tool results.')}
                   </small>
                 )}
-                {!last && chosen !== 'none' && (
+                {!last && !submitted && chosen !== 'none' && (
                   <button className="arPrompt" disabled={busy} onClick={() => write(tr(prompt))}>
                     {tr(prompt)}
                     <ChevronRight />
@@ -502,6 +489,7 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                       chosen === 'calculate' ? 'Enter a single arithmetic expression' : 'Ask AI',
                     )}
                     disabled={busy}
+                    readOnly={live.unconfirmed}
                     value={draft}
                     maxLength={4000}
                     onChange={(e) => write(e.target.value)}
@@ -549,7 +537,7 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                       onClick={busy ? () => controller.current?.abort() : undefined}
                       aria-label={tr(busy ? 'Cancel' : 'Send message')}
                     >
-                      {busy ? '■' : <ArrowUp />}
+                      {busy ? <Square /> : <ArrowUp />}
                     </button>
                   </div>
                 </form>

@@ -512,7 +512,8 @@ function Boards({
     return () => window.clearTimeout(id)
   }, [phase, quiet])
   const [widths, size] = useState(runtime ? [75, 25] : [55, 22])
-  const [hide, collapse] = useState([false, false])
+  const guided = useStudio((s) => s.guided)
+  const [hide, collapse] = useState(() => [false, !!guided && !runtime && window.innerWidth >= 1181])
   const [mobile, drawer] = useState('')
   const selected = useStudio((s) => s.selected)
   const destination = useStudio((s) => s.destination)
@@ -588,9 +589,9 @@ function Boards({
       onDoubleClick={() => size(runtime ? [75, 25] : [55, 22])}
     />
   )
-  const right = runtime ? 0 : hide[1] ? 42 : 100 - widths[0] - widths[1]
+  const right = runtime ? 0 : hide[1] ? 0 : 100 - widths[0] - widths[1]
   const column2 = hide[0] ? '42px' : widths[1] + '%'
-  const column3 = runtime ? '0px' : hide[1] ? '42px' : right + '%'
+  const column3 = runtime ? '0px' : hide[1] ? (guided ? '0px' : '42px') : right + '%'
   const compressed = (i: number, title: string) => (
     <button className="compressed" onClick={() => collapse((h) => h.map((v, j) => (i === j ? !v : v)))}>
       <PanelRight />
@@ -600,6 +601,7 @@ function Boards({
   return (
     <div
       className="boardsWrap"
+      data-guided={(guided && !runtime && hide[1]) || undefined}
       data-phase={
         [
           'Summary overview',
@@ -619,7 +621,13 @@ function Boards({
           {tr(runtime ? 'Priority Actions' : 'Actions')}
         </button>
         {!runtime && (
-          <button aria-pressed={mobile === 'settings'} onClick={() => drawer('settings')}>
+          <button
+            aria-pressed={mobile === 'settings'}
+            onClick={() => {
+              drawer('settings')
+              collapse((h) => [h[0], false])
+            }}
+          >
             <Settings2 />
             {tr('Properties')}
           </button>
@@ -637,6 +645,12 @@ function Boards({
           runtime={runtime}
           initialized={phase >= 1}
           heading={heading}
+          settings={(show) => {
+            if (window.innerWidth <= 950) {
+              drawer('settings')
+              collapse((h) => [h[0], false])
+            } else collapse((h) => [h[0], show === undefined ? !h[1] : !show])
+          }}
           controls={controls}
         />
         <div className="column second">
@@ -660,7 +674,7 @@ function Boards({
             </>
           )}
         </div>
-        {!runtime && (
+        {!runtime && !(guided && hide[1]) && (
           <div className="column third">
             {!hide[1] && !hide[0] && splitter(1)}
             {hide[1] ? (

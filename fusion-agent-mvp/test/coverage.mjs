@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import instrument from 'istanbul-lib-instrument'
 import coverage from 'istanbul-lib-coverage'
 const targets = new Map(
-  ['server.mjs', 'agent-runtime.mjs', 'runtime-tools.mjs'].map((name) => [
+  ['server.mjs', 'agent-runtime.mjs', 'runtime-tools.mjs', 'run-events.mjs'].map((name) => [
     new URL('../gateway/' + name, import.meta.url).href,
     name,
   ]),
