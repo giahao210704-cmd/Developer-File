@@ -38,6 +38,18 @@ def verify():
                 headers["X-Studio-Release"] != key, "Rollback did not evict old pin"
             )
             continue
+        # Sessions can still be pinned to a version from before app installation was supported.
+        if b'/fusion.webmanifest' in html:
+            h, data = fetch("/fusion.webmanifest", cookie)
+            require(h["X-Studio-Release"] == key and
+                    h["Content-Type"].startswith("application/manifest+json"), "Wrong app manifest")
+            manifest = json.loads(data)
+            icons = {i["src"] for i in manifest["icons"]}
+            expected = {"/fusion-192.png", "/fusion-512.png", "/fusion-maskable.png"}
+            require(expected <= icons and manifest["start_url"] == "/systems/", "Invalid app metadata")
+            for path in sorted(expected | {"/fusion-32.png", "/fusion-180.png"}):
+                h, icon = fetch(path, cookie)
+                require(h["X-Studio-Release"] == key and icon.startswith(b"\x89PNG"), "Wrong app icon")
         parser = Assets()
         parser.feed(html.decode())
         require(parser.paths, "No application bundles found")

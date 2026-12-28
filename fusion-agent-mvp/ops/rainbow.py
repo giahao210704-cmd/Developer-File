@@ -35,7 +35,8 @@ def inspect_site(source):
         if path.is_dir():
             continue
         require(
-            path.is_file() and path.suffix in PUBLIC, "Expected a static dist directory"
+            path.is_file() and (path.suffix in PUBLIC or name.as_posix() == "fusion.webmanifest"),
+            "Expected a static dist directory",
         )
         files[name.as_posix()] = path.read_bytes()
     for page in PAGES:

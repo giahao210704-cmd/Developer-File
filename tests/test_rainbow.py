@@ -79,7 +79,10 @@ class RainbowTests(unittest.TestCase):
             folder = build / page[1:]
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "index.html").write_text("AI Agent Studio")
+        (build / "fusion.webmanifest").write_text('{"start_url":"/systems/"}')
         first = rainbow.stage(self.root, build)
+        self.assertEqual((self.root / "sites" / first / "fusion.webmanifest").read_bytes(),
+                         (build / "fusion.webmanifest").read_bytes())
         self.assertEqual(first, rainbow.stage(self.root, build))
         folder = self.root / "sites" / first
         self.assertEqual(folder.stat().st_mode & 0o777, 0o755)
@@ -91,7 +94,7 @@ class RainbowTests(unittest.TestCase):
         self.assertNotEqual(first, rainbow.inspect_site(folder)[0])
 
     def test_forbidden_build_inputs(self):
-        for name in (".env", "secret.pem", "wallet.sso", "db.sqlite3", "link.js"):
+        for name in (".env", "secret.pem", "wallet.sso", "db.sqlite3", "extra.webmanifest", "link.js"):
             build = self.root / ("build-" + name)
             build.mkdir()
             if name == "link.js":
