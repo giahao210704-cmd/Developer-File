@@ -1270,7 +1270,7 @@ function Ask({
       )}
       {reply && !dock && (
         <div className="response">
-          <Icon i={X} on={() => respond('')} name="Dismiss answer" />
+          <Icon i={X} on={() => setReply('')} name="Dismiss answer" />
 
           <p>{reply}</p>
           {team && review && (
