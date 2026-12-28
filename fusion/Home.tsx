@@ -1,9 +1,8 @@
+import { AskBrand, PromptTools } from './PromptTools'
 import { isWorkerRequest, workerNumber } from './worker-intent'
 import { useState, useRef, useEffect } from 'react'
 import {
   ArrowUp,
-  ChevronDown,
-  X,
   Users,
   Headset,
   Check,
@@ -16,7 +15,6 @@ import {
 import { useQuietMotion, usePaperMotion, revealStage } from './motion'
 import { activate, go, modal, set, useStudio } from './store'
 import { check, definition, sources } from './schema'
-import { Logo } from './ui'
 import { modules } from './Navigation'
 import { ModuleDirectory } from './ModuleLayer'
 import { Backdrop } from './Backdrop'
@@ -33,8 +31,7 @@ export function Home() {
     [choice, choose] = useState(''),
     [step, progress] = useState(-1),
     [error, fail] = useState('')
-  const [context, scope] = useState<string>(contexts[0]),
-    [menu, show] = useState(false)
+  const [context, scope] = useState<string>(contexts[0])
   const field = useRef<HTMLTextAreaElement>(null)
   const reduced = useQuietMotion()
   const scene = useRef<HTMLElement>(null)
@@ -66,7 +63,7 @@ export function Home() {
     abort.current = controller
     progress(0)
     fail('')
-    show(false)
+
     try {
       const workflow =
         context === 'Workflows' ||
@@ -162,7 +159,6 @@ export function Home() {
       }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
-          show(false)
           edit(false)
         }
       }}
@@ -237,18 +233,42 @@ export function Home() {
           }}
         >
           <div className="composerInput">
-            <label className="askLine" htmlFor="intent">
-              <Logo />
-            </label>
+            <div className="askLine">
+              <AskBrand name="Choose context" current={context || 'Context'}>
+                <div className="scopeMenu">
+                  {contexts.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        scope(c)
+                        type('')
+                        choose('')
+                        field.current?.focus()
+                      }}
+                    >
+                      {tr(c)}
+                      {context === c && <Check />}
+                    </button>
+                  ))}
+                  {context && (
+                    <button type="button" onClick={() => scope('')}>
+                      {tr('Clear context')}
+                    </button>
+                  )}
+                </div>
+              </AskBrand>
+            </div>
             <textarea
               ref={field}
               aria-label={tr('Build request')}
               disabled={busy}
               id="intent"
               value={input}
-              rows={2}
+              rows={1}
               maxLength={2000}
-              placeholder={tr(
+              title={tr(
                 context === 'Workflows'
                   ? 'Describe an invoice inquiry workflow…'
                   : context === 'Agent Teams'
@@ -269,60 +289,16 @@ export function Home() {
             />
           </div>
           <div className="composerTools">
-            <div className="scopeBox">
-              <button
-                type="button"
-                disabled={busy}
-                className="scopeButton"
-                aria-label={tr('Choose context')}
-                aria-expanded={menu}
-                onClick={() => show(!menu)}
-              >
-                {context === 'Workflows' ? (
-                  <Workflow />
-                ) : context === 'Agent Teams' ? (
-                  <Users />
-                ) : (
-                  <LayoutGrid />
-                )}
-                {tr(context || 'Context')}
-                <ChevronDown />
-              </button>
-              {context && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-label={tr('Clear context')}
-                  onClick={() => {
-                    scope('')
-                    show(false)
-                  }}
-                >
-                  <X />
-                </button>
-              )}
-              {menu && (
-                <div className="scopeMenu">
-                  {contexts.map((c) => (
-                    <button
-                      type="button"
-                      key={c}
-                      onClick={() => {
-                        scope(c)
-                        show(false)
-                        type('')
-                        choose('')
-                        field.current?.focus()
-                      }}
-                    >
-                      {tr(c)}
-                      {context === c && <Check />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
+            <PromptTools
+              value={input}
+              disabled={busy}
+              max={2000}
+              change={(v) => {
+                type(v)
+                choose('')
+                fail('')
+              }}
+            />
             {busy ? (
               <button
                 type="button"

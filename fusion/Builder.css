@@ -748,3 +748,289 @@
     justify-self: start;
   }
 }
+
+/* Prompt controls keep their hit targets as the editor narrows. */
+.redFrame .cleanPrompt,
+.cleanPrompt,
+.chatBottom form,
+.promptStack {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.redFrame .cleanPrompt input:not([type='file']),
+.cleanPrompt input:not([type='file']),
+.chatBottom form textarea,
+.promptStack textarea {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.cleanPrompt input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+.cleanPrompt > .logo,
+.chatBottom form > .logo {
+  color: #e25242;
+  flex: none;
+  width: 20px;
+  height: 14px;
+}
+.redFrame .composerTools {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.redFrame .composer .composerTools .sendIntent {
+  margin: 0;
+}
+.redFrame .introBody .composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 15px;
+}
+.redFrame .introBody .composerInput {
+  min-width: 0;
+  flex: 1;
+}
+.redFrame .introBody .composerInput textarea {
+  height: auto;
+  field-sizing: content;
+  min-height: 1lh;
+  max-height: 5lh;
+  margin: 0;
+}
+.redFrame .screen-generate .newPrompt.naturalPrompt {
+  display: flex;
+  align-items: center;
+  padding: 12px 15px;
+  gap: 10px;
+}
+.redFrame .naturalPrompt textarea {
+  min-width: 0;
+  flex: 1;
+  min-height: 1lh;
+  height: auto;
+  max-height: 5lh;
+}
+.redFrame .screen-generate .naturalPrompt > .logo {
+  margin: 0;
+  flex: none;
+  align-self: center;
+}
+.redFrame .promptBrand,
+.window .promptBrand,
+.promptBrand,
+.redFrame .cleanPrompt > .promptBrand,
+.window .promptStack > .promptBrand {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  color: #e75040;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  margin: 0;
+  flex: none;
+}
+.redFrame .composer .promptBrand {
+  height: 1lh;
+  width: 23px;
+  min-width: 23px;
+  font: inherit;
+}
+.promptBrand .logo,
+.redFrame .promptBrand .logo,
+.window .promptBrand .logo {
+  width: 20px;
+  height: auto;
+  color: #e75040;
+  display: block;
+  margin: 0;
+}
+.redFrame .promptBrand:hover,
+.window .promptBrand:hover {
+  background: #42819233;
+}
+.actionPair {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+}
+.redFrame .actionPair .auxTool,
+.window .actionPair .auxTool,
+.redFrame .promptSend,
+.window .promptSend,
+.redFrame .screen-generate .naturalPrompt .briefActions .auxTool {
+  width: 29px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  color: inherit;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.redFrame .actionPair .auxTool:hover,
+.window .actionPair .auxTool:hover,
+.promptSend:hover {
+  background: #478bad38;
+}
+.redFrame .actionPair .auxTool svg,
+.actionPair .auxTool svg,
+.promptSend svg {
+  width: 17px;
+  height: 17px;
+}
+.redFrame .promptSend:disabled,
+.window .promptSend:disabled {
+  opacity: 0.58;
+}
+.redFrame .assistantDock .ask.cleanPrompt {
+  padding-inline: 9px;
+  gap: 5px;
+}
+.redFrame .assistantDock .actionPair .auxTool {
+  width: 24px;
+}
+.promptStack > div:last-child {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.promptStack textarea {
+  min-height: 1.5em;
+  field-sizing: content;
+  max-height: 6em;
+  height: auto;
+}
+.promptPopover:not(:popover-open) {
+  display: none !important;
+}
+.promptPopover:popover-open {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  max-height: 46dvh;
+  overflow: auto;
+  background: #062732;
+  color: white;
+  border: 1px solid #3c6573;
+  box-shadow: 0 12px 38px #00101666;
+  border-radius: 10px;
+  font:
+    400 14px/1.45 'Inter Variable',
+    sans-serif;
+}
+.promptPopover strong {
+  font-size: 13px;
+  color: #bad4de;
+}
+.promptPopover:popover-open .scopeMenu {
+  display: grid;
+  position: static;
+  box-shadow: none;
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  width: auto;
+  padding: 0;
+}
+.promptPopover:popover-open .scopeMenu button {
+  min-height: 35px;
+  justify-content: space-between;
+  padding-inline: 9px;
+}
+.redFrame .promptPopover:popover-open .scope,
+.redFrame .assistantDock .ask .promptPopover .composerMode,
+.window .promptPopover:popover-open :is(select, input) {
+  font: inherit;
+  display: block;
+  padding: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  background: #0b3846;
+  border: 1px solid #507482;
+  border-radius: 5px;
+  color: white;
+}
+.redFrame .promptPopover:popover-open .icon {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 9px;
+}
+.redFrame .promptPopover:popover-open .icon::after {
+  content: attr(title);
+  font-size: 14px;
+}
+.mediaShade {
+  z-index: 1400;
+}
+.window.sourceDialog {
+  z-index: 1401;
+  max-width: min(450px, calc(100vw - 24px));
+  min-width: 0;
+  line-height: 1.5;
+}
+.sourceDialog :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.sourceDialog textarea {
+  resize: vertical;
+}
+.sourceDialog .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sourceDialog .row button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.sourceDialog [role='alert'] {
+  color: #ffbdb0;
+}
+.sourceDialog input::file-selector-button {
+  background: #204d5e;
+  color: #fff;
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+@media (max-width: 540px) {
+  .redFrame .introBody .composer,
+  .redFrame .screen-generate .newPrompt.naturalPrompt {
+    padding-inline: 9px;
+    gap: 7px;
+  }
+  .redFrame .actionPair .auxTool,
+  .window .actionPair .auxTool {
+    width: 25px;
+  }
+  .redFrame .cleanPrompt,
+  .promptStack {
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .actionPair,
+  .promptPopover:popover-open {
+    animation: studioRow 140ms cubic-bezier(0.2, 0.7, 0.25, 1) backwards;
+  }
+}

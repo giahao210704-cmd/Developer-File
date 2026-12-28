@@ -1,3 +1,4 @@
+import { AskBrand, PromptTools } from './PromptTools'
 import { examples, planChange } from './BusinessIntent'
 import { reason } from './framework'
 import { PageFrame } from './PageFrame'
@@ -49,7 +50,6 @@ import {
   Landmark,
   Package,
   Plus,
-  SendHorizontal,
   Settings2,
   Trash2,
   Truck,
@@ -1167,117 +1167,115 @@ function Ask({
       )}
       {dock && conversation.jump}
       <form
-        className="ask"
+        className="ask cleanPrompt"
         data-block={runtime ? 'ask' : undefined}
         onSubmit={(e) => {
           e.preventDefault()
           submit()
         }}
       >
-        <span className="oracleRing" aria-hidden />
-        <input
-          value={input}
-          disabled={loading}
-          readOnly={live.unconfirmed}
-          onChange={(e) => type(e.target.value)}
-          aria-label={tr('Ask AI')}
-          placeholder={
-            runtime
-              ? (app.askPrompt || 'Ask Oracle') + '…'
-              : dock
-                ? mode === 'build'
-                  ? 'Ask Oracle'
-                  : tr('Ask')
-                : app.askPrompt || 'Ask Oracle'
-          }
-        />
-        {!dock && (
-          <select
-            className="scope"
-            aria-label={tr('Ask Oracle scope')}
-            value={scope}
-            disabled={loading}
-            onChange={(e) => {
-              if (e.target.value === 'models') {
-                modal('operations:agent')
-                return
-              }
-              if (e.target.value === 'team-management') {
-                modal('team-management')
-                return
-              }
-              focus(e.target.value)
-              setReply('')
-              mark(false)
-            }}
-          >
-            <option value="">{tr('All records')}</option>
-            {app.teams?.some((t) => t.release) && (
-              <optgroup label={tr('Agent teams')}>
-                {app.teams
-                  .filter((t) => t.release)
-                  .map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.release!.name}
+        <AskBrand
+          name={dock ? 'Chat options' : 'Ask Oracle options'}
+          current={dock ? mode : scope || app.askPrompt || 'Ask Oracle'}
+        >
+          {!dock && (
+            <select
+              className="scope"
+              aria-label={tr('Ask Oracle scope')}
+              value={scope}
+              disabled={loading}
+              onChange={(e) => {
+                if (e.target.value === 'models') {
+                  modal('operations:agent')
+                  return
+                }
+                if (e.target.value === 'team-management') {
+                  modal('team-management')
+                  return
+                }
+                focus(e.target.value)
+                setReply('')
+                mark(false)
+              }}
+            >
+              <option value="">{tr('All records')}</option>
+              {app.teams?.some((t) => t.release) && (
+                <optgroup label={tr('Agent teams')}>
+                  {app.teams
+                    .filter((t) => t.release)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.release!.name}
+                      </option>
+                    ))}
+                </optgroup>
+              )}
+              {routes.length > 0 && (
+                <optgroup label={tr('Team workers')}>
+                  {routes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.team.name} · {r.worker.name}
                     </option>
                   ))}
-              </optgroup>
-            )}
-            {routes.length > 0 && (
-              <optgroup label={tr('Team workers')}>
-                {routes.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.team.name} · {r.worker.name}
+                </optgroup>
+              )}
+              {app.control && (
+                <optgroup label={tr('Workflow agents')}>
+                  <option value="payables-flow">
+                    {tr('Payables Agent')} · {tr(app.control.name)}
+                  </option>
+                </optgroup>
+              )}
+              <optgroup label={tr('Agent slots')}>
+                {app.widgets.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {tr(w.title)}
                   </option>
                 ))}
               </optgroup>
-            )}
-            {app.control && (
-              <optgroup label={tr('Workflow agents')}>
-                <option value="payables-flow">
-                  {tr('Payables Agent')} · {tr(app.control.name)}
-                </option>
+              <optgroup label={tr('Selected records')}>
+                {(data.rows ?? records)
+                  .filter((r) => data.source === 'Vietnam retail network' || r[1] === data.source)
+                  .map((r) => (
+                    <option key={r[0]}>{r[0]}</option>
+                  ))}
               </optgroup>
-            )}
-            <optgroup label={tr('Agent slots')}>
-              {app.widgets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {tr(w.title)}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label={tr('Selected records')}>
-              {(data.rows ?? records)
-                .filter((r) => data.source === 'Vietnam retail network' || r[1] === data.source)
-                .map((r) => (
-                  <option key={r[0]}>{r[0]}</option>
-                ))}
-            </optgroup>
-            <option value="models">OpenAI · GLM</option>
-            <option value="team-management">HCM · {tr('Team Management Agent')}</option>
-            {data.storage && <option value="retail-insights">{tr('Retail intelligence')}</option>}
-          </select>
-        )}
-        {dock && data.storage && (
-          <select
-            className="composerMode"
-            aria-label={tr('Chat mode')}
-            value={mode}
-            disabled={loading || live.unconfirmed}
-            onChange={(e) => {
-              setMode(e.target.value)
-              fail('')
-              submitted('')
-            }}
-          >
-            <option value="build">{tr('Build')}</option>
-            <option value="ask_oracle">{tr('Ask')}</option>
-            <option value="actions">{tr('Actions')}</option>
-          </select>
-        )}
-        <Icon name="Agent runtime" i={Bot} on={() => modal('agent-runtime:' + scope)} />
+              <option value="models">OpenAI · GLM</option>
+              <option value="team-management">HCM · {tr('Team Management Agent')}</option>
+              {data.storage && <option value="retail-insights">{tr('Retail intelligence')}</option>}
+            </select>
+          )}
+          {dock && data.storage && (
+            <select
+              className="composerMode"
+              aria-label={tr('Chat mode')}
+              value={mode}
+              disabled={loading || live.unconfirmed}
+              onChange={(e) => {
+                setMode(e.target.value)
+                fail('')
+                submitted('')
+              }}
+            >
+              <option value="build">{tr('Build')}</option>
+              <option value="ask_oracle">{tr('Ask')}</option>
+              <option value="actions">{tr('Actions')}</option>
+            </select>
+          )}
+          <Icon name="Agent runtime" i={Bot} on={() => modal('agent-runtime:' + scope)} />
+        </AskBrand>
+        <input
+          value={input}
+          disabled={loading}
+          maxLength={4000}
+          readOnly={live.unconfirmed}
+          onChange={(e) => type(e.target.value)}
+          aria-label={tr('Ask AI')}
+          title={app.askPrompt || 'Ask Oracle'}
+        />
+        <PromptTools value={input} change={type} disabled={loading || live.unconfirmed} />
         <button type="submit" aria-label={tr('Ask')} disabled={!input.trim() || loading || memory.busy}>
-          <SendHorizontal />
+          <ArrowUp />
         </button>
       </form>
       {loading && !dock && (

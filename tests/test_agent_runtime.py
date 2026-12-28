@@ -61,6 +61,7 @@ class AgentRuntime(unittest.TestCase):
             "localStorage.setItem('fusion.studio.locale','" + lang + "')"
         )
         page.goto(self.base + "/applications/")
+        page.locator(".ask .promptBrand").first.click()
         page.locator(".ask .lucide-bot").first.click()
         expect(page.locator(".arToolbar")).to_be_visible()
         return page
@@ -93,9 +94,11 @@ class AgentRuntime(unittest.TestCase):
         p.get_by_label("API", exact=True).select_option("1")
         submit("revenue")
         expect(p.locator(".arFacts")).to_contain_text("48,600,000,000")
+        p.locator(".arCompose .promptBrand").click()
         p.locator(".arCompose select").select_option("calculate")
         submit("2 + 7")
         expect(p.locator(".arThread")).to_contain_text("2 + 7 = 9")
+        p.locator(".arCompose .promptBrand").click()
         p.locator(".arCompose select").select_option("file_search")
         p.locator(".arCompose input").set_input_files(
             {
@@ -276,6 +279,7 @@ class AgentRuntime(unittest.TestCase):
             self.assertTrue(r.value.ok)
 
         enable()
+        p.locator(".assistantDock .promptBrand").click()
         p.locator(".assistantDock .composerMode").select_option("ask_oracle")
         field.fill("How is inventory?")
         with p.expect_response("**/applications?memory=1") as r:
@@ -285,6 +289,7 @@ class AgentRuntime(unittest.TestCase):
         button("Build chat").click()
         enable()
         expect(p.locator(".chatLog")).to_contain_text("How is inventory?")
+        p.locator(".assistantDock .promptBrand").click()
         p.locator(".assistantDock .composerMode").select_option("ask_oracle")
         field.fill("What about now?")
         field.press("Enter")
@@ -292,6 +297,57 @@ class AgentRuntime(unittest.TestCase):
         button("Conversation options").click()
         p.get_by_role("menuitem", name="Delete saved conversation").click()
         expect(p.locator(".chatExchange")).to_have_count(0)
+
+    def test_prompt_tools_are_contextual(self):
+        p = self.browser.new_page(viewport={"width":1440,"height":940})
+        self.addCleanup(p.close)
+        p.set_default_timeout(8500)
+        p.goto(self.base + "/applications/")
+        bar = p.locator(".canvas .ask")
+        field = bar.locator("input")
+        field.fill("   ")
+        expect(bar.locator("button:visible")).to_have_count(2)
+        expect(bar.locator(".actionPair")).to_have_count(0)
+        bar.locator(".promptBrand").press("Enter")
+        expect(bar.locator(".scope")).to_be_visible()
+        p.keyboard.press("Escape")
+        field.fill("Summarize")
+        expect(bar.locator("button:visible")).to_have_count(4)
+        bar.get_by_role("button", name="Attach file").click()
+        panel = p.locator(".sourceDialog")
+        panel.locator("input").set_input_files(
+            {"name":"brief.txt","mimeType":"text/plain","buffer":b"retail sales"}
+        )
+        expect(field).to_have_value("Summarize")
+        panel.get_by_role("button", name="Add to prompt").click()
+        expect(field).to_have_value("Summarize retail sales")
+        bar.get_by_role("button", name="OCI Speech").click()
+        expect(panel).to_contain_text("No file was uploaded.")
+        expect(panel.get_by_role("button", name="Transcribe", exact=True)).to_be_disabled()
+        panel.get_by_role("button", name="Close").click()
+        field.fill("")
+        expect(bar.locator("button:visible")).to_have_count(2)
+        requests = []
+        def speech(route):
+            key = route.request.url.split("speech=")[1]
+            requests.append(key)
+            responses = {"capabilities":{"enabled":True}, "start":{"ticket":"a"*32},
+                         "a"*32:{"status":"completed","text":"inventory"}}
+            route.fulfill(json=responses[key])
+        p.route("**/applications?speech=*", speech)
+        field.fill("Check")
+        bar.get_by_role("button", name="OCI Speech").click()
+        panel.locator("input").set_input_files(
+            {"name":"note.mp4","mimeType":"video/mp4","buffer":b"1234ftypisom1234"}
+        )
+        expect(panel.get_by_role("button", name="Transcribe",exact=True)).to_be_enabled()
+        self.assertEqual(requests, ["capabilities"])
+        panel.get_by_role("button", name="Transcribe", exact=True).click()
+        expect(panel.locator("textarea")).to_have_value("inventory")
+        expect(field).to_have_value("Check")
+        panel.get_by_role("button", name="Add to prompt").click()
+        expect(field).to_have_value("Check inventory")
+        self.assertEqual(requests, ["capabilities","start","a"*32])
 
     def test_blocks_and_services(self):
         p = self.start("vi-VN")

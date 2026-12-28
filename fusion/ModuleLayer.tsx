@@ -1,5 +1,6 @@
+import { PromptTools } from './PromptTools'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, LayoutTemplate, Search, X } from 'lucide-react'
+import { ArrowUp, ArrowRight, LayoutTemplate, Search, X } from 'lucide-react'
 import { tr, LanguagePicker } from './locale'
 import { Logo } from './ui'
 import { modal } from './store'
@@ -19,16 +20,27 @@ export function SearchBar({
   placeholder: string
 }) {
   return (
-    <label className="fusionSearch">
+    <form
+      className="fusionSearch cleanPrompt"
+      onSubmit={(e) => {
+        e.preventDefault()
+        change(value.trim())
+        e.currentTarget.querySelector('input')?.focus()
+      }}
+    >
       <Logo />
       <input
         type="search"
         aria-label={tr(placeholder)}
         value={value}
         onChange={(e) => change(e.target.value)}
-        placeholder={tr(placeholder)}
+        title={tr(placeholder)}
       />
-    </label>
+      <PromptTools value={value} change={change} />
+      <button className="promptSend" type="submit" aria-label={tr('Search')} disabled={!value.trim()}>
+        <ArrowUp />
+      </button>
+    </form>
   )
 }
 

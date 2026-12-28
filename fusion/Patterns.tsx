@@ -1,3 +1,5 @@
+import { PromptTools } from './PromptTools'
+import { ArrowUp as SubmitArrow } from 'lucide-react'
 import { useState } from 'react'
 import { LayoutGrid, List, Users, X } from 'lucide-react'
 import { createApp, domains, models, type Agent } from './schema'
@@ -247,15 +249,28 @@ export function Patterns({
   const contents = (
     <section className="patterns">
       {!marketplace && (
-        <div className="patternQuery">
+        <div className="patternQuery cleanPrompt">
           <Logo />
           <input
             type="search"
             aria-label={tr('Search templates')}
-            placeholder={tr('Ask Oracle')}
+            title={tr('Ask Oracle')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') search(query.trim())
+            }}
             value={query}
             onChange={(e) => search(e.target.value)}
           />
+          <PromptTools value={query} change={search} />
+          <button
+            className="promptSend"
+            type="button"
+            aria-label={tr('Search')}
+            onClick={() => search(query.trim())}
+            disabled={!query.trim()}
+          >
+            <SubmitArrow />
+          </button>
         </div>
       )}
       <div className="patternFilters">

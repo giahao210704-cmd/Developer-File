@@ -1,3 +1,4 @@
+import { AskBrand, PromptTools } from './PromptTools'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
@@ -229,27 +230,13 @@ export function Operations({
           </div>
           {error && <p role="alert">{error}</p>}
           <form
-            className="opsCompose"
+            className="opsCompose promptStack"
             onSubmit={(e) => {
               e.preventDefault()
               void run()
             }}
           >
-            <textarea
-              aria-label={tr('Ask AI')}
-              maxLength={4000}
-              rows={3}
-              placeholder={tr('Ask AI')}
-              value={prompt}
-              onChange={(e) => type(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault()
-                  void run()
-                }
-              }}
-            />
-            <div>
+            <AskBrand name="Context" current={labels[topic]}>
               <select
                 aria-label={tr('Context')}
                 value={topic}
@@ -261,6 +248,22 @@ export function Operations({
                   </option>
                 ))}
               </select>
+            </AskBrand>
+            <textarea
+              aria-label={tr('Ask AI')}
+              maxLength={4000}
+              rows={3}
+              value={prompt}
+              onChange={(e) => type(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  void run()
+                }
+              }}
+            />
+            <div>
+              <PromptTools value={prompt} change={type} disabled={busy} />
               <button aria-label={tr('Ask')} disabled={busy || blocked || !prompt.trim()}>
                 <ArrowUp />
               </button>

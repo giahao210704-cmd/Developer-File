@@ -1,3 +1,4 @@
+import { PromptTools } from './PromptTools'
 import { DockMenu } from './Dock'
 import { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react'
 import { useQuietMotion } from './motion'
@@ -34,7 +35,7 @@ import {
   Settings2,
   ZoomIn,
   ZoomOut,
-  SendHorizontal,
+  ArrowUp as SubmitArrow,
   ListChecks,
   Mail,
   Maximize2,
@@ -618,13 +619,12 @@ function DesignerCanvas({ app }: { app: App }) {
                   void execute('run', true)
                 }}
               >
-                <MessageSquare />
+                <Logo />
                 <textarea
                   dir="auto"
                   value={question}
                   rows={2}
                   maxLength={1000}
-                  placeholder={tr('Ask me anything')}
                   aria-label={tr('Ask me anything')}
                   disabled={busy || active}
                   onKeyDown={(e) => {
@@ -635,11 +635,12 @@ function DesignerCanvas({ app }: { app: App }) {
                   }}
                   onChange={(e) => ask(e.target.value)}
                 />
+                <PromptTools value={question} change={ask} max={1000} disabled={busy || active} />
                 <button
                   disabled={busy || !question.trim() || run?.status === 'Approval'}
                   aria-label={tr('Send')}
                 >
-                  <SendHorizontal />
+                  <SubmitArrow />
                 </button>
               </form>
             </div>

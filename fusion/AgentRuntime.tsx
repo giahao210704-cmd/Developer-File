@@ -1,3 +1,4 @@
+import { AskBrand, PromptTools } from './PromptTools'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
@@ -477,30 +478,13 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                   </button>
                 )}
                 <form
+                  className="promptStack"
                   onSubmit={(e) => {
                     e.preventDefault()
                     void run()
                   }}
                 >
-                  <textarea
-                    rows={2}
-                    aria-label={tr('Message')}
-                    placeholder={tr(
-                      chosen === 'calculate' ? 'Enter a single arithmetic expression' : 'Ask AI',
-                    )}
-                    disabled={busy}
-                    readOnly={live.unconfirmed}
-                    value={draft}
-                    maxLength={4000}
-                    onChange={(e) => write(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                        e.preventDefault()
-                        void run()
-                      }
-                    }}
-                  />
-                  <div>
+                  <AskBrand name="Tool options" current={names[chosen]}>
                     <select
                       aria-label={tr('Tools')}
                       disabled={busy}
@@ -531,6 +515,27 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                         }}
                       />
                     )}
+                  </AskBrand>
+                  <textarea
+                    rows={2}
+                    aria-label={tr('Message')}
+                    title={tr(
+                      chosen === 'calculate' ? 'Enter a single arithmetic expression' : 'Ask AI',
+                    )}
+                    disabled={busy}
+                    readOnly={live.unconfirmed}
+                    value={draft}
+                    maxLength={4000}
+                    onChange={(e) => write(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault()
+                        void run()
+                      }
+                    }}
+                  />
+                  <div>
+                    <PromptTools value={draft} change={write} disabled={busy || live.unconfirmed} />
                     <button
                       disabled={!busy && (disabled || !draft.trim())}
                       type={busy ? 'button' : 'submit'}

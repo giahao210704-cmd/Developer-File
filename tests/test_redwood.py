@@ -180,6 +180,7 @@ class RedwoodUI(unittest.TestCase):
         expect(p.locator(".designTitle")).to_contain_text("Invoice Inquiry")
         self.click("Applications")
         self.click("Edit")
+        p.locator(".canvas .ask .promptBrand").first.click()
         p.get_by_label("Ask Oracle scope").select_option("payables-flow")
         p.get_by_label("Ask AI").fill("Invoice INV-1042")
         self.click("Ask")
@@ -706,6 +707,7 @@ class RedwoodUI(unittest.TestCase):
     def test_ask_retail_intelligence(self):
         p = self.p
         p.goto(self.url + "applications/")
+        p.locator(".canvas .ask .promptBrand").first.click()
         p.locator(".ask select").first.select_option("retail-insights")
         p.locator(".ask input").first.fill("Doanh thu?")
         self.click("Ask")

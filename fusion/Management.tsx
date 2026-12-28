@@ -1,3 +1,4 @@
+import { PromptTools } from './PromptTools'
 import { workerNumber } from './worker-intent'
 import { useEffect, useState, useRef } from 'react'
 import { z } from 'zod'
@@ -346,7 +347,7 @@ export function Management({
             </div>
           )}
           <form
-            className="ask"
+            className="ask cleanPrompt"
             onSubmit={(e) => {
               e.preventDefault()
               ask(question)
@@ -359,9 +360,9 @@ export function Management({
               disabled={!context || busy}
               value={question}
               onChange={(e) => type(e.target.value)}
-              placeholder={tr('Worker number')}
               aria-label={tr('Worker number')}
             />
+            <PromptTools value={question} change={type} max={100} disabled={busy || !context} />
             <button aria-label={tr('Send')} disabled={!context || busy || !question.trim()}>
               <ArrowUp />
             </button>

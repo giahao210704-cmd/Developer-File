@@ -141,3 +141,13 @@ Ví dụ định dạng với timestamp là số giây Unix. Mỗi tệp có t�
 ```json
 {"timestamp":1780000000,"units":[{"id":"AMR-01","zone":"A1","battery":87,"state":"Ready"}]}
 ```
+
+## Ask Oracle và OCI Speech
+
+Chọn logo Oracle để đổi phạm vi hoặc công cụ. Khi nhập văn bản, hai nút hiện ra cạnh mũi tên gửi. Nút kẹp giấy đọc tệp UTF-8 dạng TXT, MD, CSV hoặc JSON tối đa 64 KB ngay trên thiết bị. Bạn có thể sửa nội dung trước khi chèn. Nội dung đã chèn trở thành một phần của yêu cầu khi bạn bấm gửi.
+
+OCI Speech nhận MP3, WAV, FLAC, M4A, MP4 hoặc MOV tối đa 32 MB mỗi lần. Chỉ nút Chép lời mới tải tệp lên. Một tệp tạo một yêu cầu nhận dạng với mô hình WHISPER_MEDIUM và tự phát hiện ngôn ngữ. Thao tác kiểm tra lại sử dụng cùng mã công việc. Đóng hộp thoại ngừng chờ trên trình duyệt. Tác vụ đã gửi lên OCI vẫn có thể tiếp tục chạy và phát sinh phí.
+
+Để kích hoạt, dùng image có OCI SDK sau proxy IAM của Fusion, xác thực người dùng Studio Designer thuộc nhóm Studio. Thêm file_transcribe vào STUDIO_OCI_OPERATIONS. Cấu hình OCI_REGION, OCI_AI_COMPARTMENT_ID, OCI_STORAGE_NAMESPACE, OCI_MEDIA_BUCKET và OCI_RESULT_BUCKET. Cấp quyền tối thiểu cho instance principal để tạo và đọc tác vụ Speech, tạo đối tượng trong studio-input/ và liệt kê, đọc kết quả trong studio-results/. Cấp quyền dịch vụ Speech đọc đầu vào và ghi đầu ra. Dùng bucket riêng, cấu hình chính sách tự xóa tệp theo yêu cầu bảo mật trước khi bật. Chỉ dùng vùng hỗ trợ mô hình và loại tệp cần thiết.
+
+Mã tra cứu gắn với người dùng trên một tiến trình trong tối đa một giờ. Dùng định tuyến theo phiên nếu triển khai nhiều bản sao. Bản DEV độc lập không gửi tệp ra dịch vụ ngoài.

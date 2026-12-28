@@ -1,5 +1,6 @@
+import { PromptTools } from './PromptTools'
 import { useRef, useState, useEffect } from 'react'
-import { ArrowUp, Mic, MicOff, Paperclip } from 'lucide-react'
+import { ArrowUp, Mic, MicOff } from 'lucide-react'
 import { tr, locale } from './locale'
 import { Logo } from './ui'
 
@@ -21,7 +22,6 @@ export function PromptInput({
   change: (s: string) => void
   submit: () => void
 }) {
-  const file = useRef<HTMLInputElement>(null)
   const voice = useRef<Speech | null>(null)
   const [recording, listen] = useState(false)
   const [problem, fail] = useState('')
@@ -68,10 +68,10 @@ export function PromptInput({
         <Logo />
         <textarea
           aria-label={tr('Describe your application')}
-          placeholder={tr('Describe your application')}
+          title={tr('Describe your application')}
           maxLength={4000}
           value={prompt}
-          rows={2}
+          rows={1}
           onChange={(e) => {
             fail('')
             change(e.target.value)
@@ -83,53 +83,23 @@ export function PromptInput({
             }
           }}
         />
-        <input
-          hidden
-          ref={file}
-          type="file"
-          accept=".txt,.md"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (!f) return
-            try {
-              if (f.size > 16000 || !/[.](txt|md)$/i.test(f.name)) throw Error()
-              const value = [prompt, await f.text()].filter(Boolean).join('\n')
-              if (value.length > 4000) throw Error()
-              change(value)
-              fail('')
-            } catch {
-              fail(tr('Choose a TXT or Markdown brief of up to 4,000 characters.'))
-            }
-          }}
-        />
         <div className="briefActions">
-          {recording && (
-            <span className="dictationWave" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-          )}
-          <button
-            type="button"
-            title={tr('Attach a brief')}
-            aria-label={tr('Attach a brief')}
-            onClick={() => file.current?.click()}
-          >
-            <Paperclip />
-          </button>
-          <button
-            type="button"
-            title={tr('Dictate')}
-            aria-label={tr('Dictate')}
-            aria-pressed={recording}
-            onClick={microphone}
-          >
-            {recording ? <MicOff /> : <Mic />}
-          </button>
+          <PromptTools
+            value={prompt}
+            change={change}
+            dictation={
+              <button
+                type="button"
+                title={tr('Dictate')}
+                aria-label={tr('Dictate')}
+                aria-pressed={recording}
+                onClick={microphone}
+              >
+                {recording ? <MicOff /> : <Mic />}
+                {tr('Dictate')}
+              </button>
+            }
+          />
           <button title={tr('Generate application')} aria-label={tr('Generate application')}>
             <ArrowUp />
           </button>
