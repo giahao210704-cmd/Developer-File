@@ -117,3 +117,27 @@ python -m unittest discover -s tests
 ```
 
 Cài thêm `oci==2.195.1` trong môi trường kiểm thử để chạy cả kiểm tra kiểu yêu cầu cho 17 thao tác. Bộ kiểm thử sử dụng SDK ngoại tuyến, máy chủ thử cho mô hình và dữ liệu tổng hợp. Kiểm tra kết nối dịch vụ thật riêng trên tenant được cấp quyền.
+
+## Không gian làm việc và bộ nhớ hội thoại
+
+Trong Applications, mở Build chat và chọn dấu ba chấm. Bộ nhớ ngắn hạn giữ tối đa 12 lượt trong khung hiện tại. Khi chọn bộ nhớ dài hạn, ứng dụng đọc các lượt đã lưu trong phạm vi tài khoản, ứng dụng, vai trò, nguồn dữ liệu, phiên bản dữ liệu và ngôn ngữ hiện tại. Câu tiếp theo sử dụng tối đa ba lượt trước cùng chế độ. Đóng khung rồi chọn lại bộ nhớ dài hạn để tiếp tục. Chuyển về ngắn hạn ngừng lưu. Chọn xóa hội thoại đã lưu để xóa bản trên máy chủ.
+
+Máy chủ lưu các cặp văn bản đã hoàn tất. Lịch sử không khôi phục quyền duyệt, mã phiên hoặc yêu cầu chạy công cụ. Đừng nhập bí mật hoặc dữ liệu nhạy cảm. Mỗi tài khoản có tối đa 64 phạm vi. Bản ghi hết hạn sau 7 ngày kể từ lần lưu gần nhất và được dọn khi có yêu cầu bộ nhớ tiếp theo. Trong DEV, quyền truy cập dựa trên cookie 8 giờ của trình duyệt. Token và trạng thái chạy của gateway hết hạn sau 15 phút và được dọn mỗi phút. Tắt container gateway sẽ mất trạng thái chạy đang giữ trong RAM.
+
+## Lưu phiên bản và kết nối riêng
+
+Mở Workspace storage từ thanh điều hướng hoặc Application versions từ menu ứng dụng. SQLite dùng volume DEV. Tệp SQLite mới được tạo với quyền 0600. Máy chủ chỉ báo loại ổ đĩa khi Linux cung cấp thông tin, nên mục Volume có thể xuất hiện khi lớp ảo hóa che thiết bị. CPU hiển thị trong hộp thoại là CPU mà máy chủ nhận diện. Trên máy Mac Intel và Apple Silicon, chạy lệnh Docker Compose từ README.txt để Docker chọn kiến trúc của image nền. Không dùng thư mục .wheels của x86 trên ARM.
+
+Với ADB, dùng tài khoản schema owner áp dụng control/schema.sql một lần khi tạo mới. Khi nâng cấp, chạy python -m control.migrate bằng job được phê duyệt với STUDIO_ADB_MIGRATE=approved. Cấp quyền cần thiết cho tài khoản runtime trên STUDIO_CHAT_MEMORY. Đặt WORKFLOW_STORE=adb, ADB_DSN, ADB_USER, ADB_PASSWORD, ADB_WALLET_PASSWORD và ADB_WALLET_DIR qua kho bí mật và mount wallet chỉ đọc. Bật proxy IAM tin cậy với STUDIO_PROXY_SECRET. Giới hạn STUDIO_ADB_POOL_MAX từ 1 đến 8 kết nối mỗi tiến trình. Cấu hình compose.adb.yaml dùng 4, tự thu hồi kết nối nhàn rỗi sau 60 giây theo cơ chế của driver. Không có kết nối dự phòng sang SQLite khi ADB lỗi.
+
+Để sao lưu bản đã chọn sang Object Storage, build image studio với INSTALL_OCI=true, cấp instance principal quyền tạo và đọc object trong tiền tố workspaces/ của bucket riêng. Cấu hình OCI_REGION, STUDIO_OBJECT_NAMESPACE, STUDIO_OBJECT_BUCKET và proxy IAM. Chọn Save version trước khi nhấn biểu tượng lưu bản sao. Máy chủ tạo object một lần và đọc lại để xác minh. Khi mở bản sao, máy chủ kiểm tra quyền hiện tại và đối chiếu bản lưu với phiên bản gốc trong cơ sở dữ liệu. Chat, wallet và token không thuộc nội dung sao lưu. Chỉ lưu cấu hình ứng dụng không chứa bí mật. Thiết lập chính sách vòng đời và lưu giữ của bucket theo yêu cầu tổ chức.
+
+## Robotics
+
+Mở Robotics từ thanh điều hướng để xem đội robot minh họa hoặc tải JSON trạng thái. Với nguồn thật, dùng compose.robotics.yaml làm lớp bổ sung cho triển khai có IAM. Đặt ROBOTICS_FEED_DIR thành thư mục riêng chỉ chứa status.json trên VM. Dịch vụ thu thập của VM ghi tệp bằng thao tác thay thế nguyên tử. Máy chủ chỉ đọc tệp, không nhận lệnh điều khiển thiết bị. Tài khoản cần cả quyền thiết kế Studio và nhóm Robotics. Trình duyệt cập nhật mỗi 15 giây khi mở màn hình, đánh dấu ngoại tuyến khi dữ liệu cũ hơn 60 giây.
+
+Ví dụ định dạng với timestamp là số giây Unix. Mỗi tệp có tối đa 64 thiết bị và 32 KiB.
+
+```json
+{"timestamp":1780000000,"units":[{"id":"AMR-01","zone":"A1","battery":87,"state":"Ready"}]}
+```

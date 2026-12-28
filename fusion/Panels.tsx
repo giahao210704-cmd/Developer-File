@@ -407,6 +407,7 @@ export function Middle({
                 tasks.map((t) => (
                   <button
                     className="task"
+                    data-block="actions"
                     key={t.binding}
                     onClick={() => modal('priority:' + t.binding)}
                   >
@@ -455,6 +456,7 @@ export function Middle({
                   .map((t) => (
                     <button
                       className="lineItem"
+                      data-block="communications"
                       key={t.binding}
                       onClick={() => modal('message:suggest-' + t.binding)}
                     >
@@ -471,7 +473,12 @@ export function Middle({
               {app.comms.map((c) => {
                 const I = channelIcons[c.channel]
                 return (
-                  <button key={c.id} className="lineItem" onClick={() => modal('message:' + c.id)}>
+                  <button
+                    key={c.id}
+                    className="lineItem"
+                    data-block="communications"
+                    onClick={() => modal('message:' + c.id)}
+                  >
                     <span className={'glyph ' + c.channel.split(' ')[0]}>
                       <I />
                     </span>
@@ -537,6 +544,7 @@ export function Middle({
                 <button
                   key={n.id}
                   className="stepItem"
+                  data-block="actions"
                   onClick={() => {
                     set({ selected: n.id })
                     go('actions')

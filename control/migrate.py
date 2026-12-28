@@ -9,6 +9,17 @@ def migrate(store):
     with store.transaction() as cur:
         check_schema(cur)
         if store.backend == "adb":
+            cur.execute("SELECT 1 FROM user_tables WHERE table_name='STUDIO_CHAT_MEMORY'")
+            if not cur.fetchone():
+                cur.execute(
+                    "CREATE TABLE studio_chat_memory (owner_id VARCHAR2(64 CHAR) NOT NULL,"
+                    "scope_id VARCHAR2(64 CHAR) NOT NULL, payload CLOB NOT NULL CHECK (payload IS JSON),"
+                    "expires_at NUMBER(12) NOT NULL, revision NUMBER(12) NOT NULL,"
+                    "PRIMARY KEY(owner_id,scope_id))"
+                )
+            cur.execute("SELECT 1 FROM user_indexes WHERE index_name='STUDIO_CHAT_TTL'")
+            if not cur.fetchone():
+                cur.execute("CREATE INDEX studio_chat_ttl ON studio_chat_memory(expires_at)")
             cur.execute(
                 "SELECT 1 FROM user_indexes WHERE index_name='STUDIO_RUN_APP_REV'"
             )

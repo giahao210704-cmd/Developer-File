@@ -1,4 +1,6 @@
 'use client'
+import { Robotics } from './Robotics'
+import { FullScreen } from './WorkspaceControls'
 import { useEffect, useState, useRef, type PointerEvent, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQueryClient, useQuery } from '@tanstack/react-query'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
@@ -251,6 +253,7 @@ function Shell() {
           {release ? tr('Published') + ' v' + project.version : tr(runtime ? 'Preview' : 'Draft')}
         </span>
       </div>
+      <FullScreen />
       <OperationsLauncher />
     </div>
   )
@@ -454,6 +457,8 @@ function Shell() {
               {q.isError ? <button onClick={() => void q.refetch()}>{tr('Retry')}</button> : <Busy />}
             </Window>
           )
+        ) : dialog === 'robotics' ? (
+          <Robotics />
         ) : dialog === 'versions' ? (
           <Versions />
         ) : dialog === 'patterns' || dialog === 'workflow-patterns' ? (

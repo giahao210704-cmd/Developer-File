@@ -249,6 +249,50 @@ class AgentRuntime(unittest.TestCase):
         page.set_viewport_size({"width": 390, "height": 844})
         expect(card.locator("code")).to_be_in_viewport(ratio=0.99)
 
+    def test_chat_memory_and_fullscreen(self):
+        p = self.browser.new_page(viewport={"width": 1500, "height": 940})
+        self.addCleanup(p.close)
+        p.set_default_timeout(8500)
+        p.goto(self.base + "/applications/")
+        button = lambda label: p.get_by_role("button", name=label, exact=True)
+        p.locator(".canvasColumn .expandStudio").click()
+        expect(p.locator(".canvasColumn .expandStudio")).to_have_attribute("aria-pressed", "true")
+        p.locator(".canvasColumn .expandStudio").click()
+        button("Build chat").click()
+        expect(p.locator(".assistantDock .panelTitle button")).to_have_count(2)
+        expect(p.locator(".edgeTab:visible")).to_have_count(0)
+        field = p.locator(".assistantDock .ask input")
+        field.fill("How are sales today?")
+        field.press("Enter")
+        expect(p.locator(".chatLog")).to_contain_text("How are sales today?")
+        button("Close build chat").click()
+        button("Build chat").click()
+        expect(p.locator(".chatLog")).not_to_contain_text("How are sales today?")
+
+        def enable():
+            button("Conversation options").click()
+            with p.expect_response("**/applications?memory=1") as r:
+                p.get_by_role("menuitemradio", name="Long-term memory").click()
+            self.assertTrue(r.value.ok)
+
+        enable()
+        p.locator(".assistantDock .composerMode").select_option("ask_oracle")
+        field.fill("How is inventory?")
+        with p.expect_response("**/applications?memory=1") as r:
+            field.press("Enter")
+        self.assertTrue(r.value.ok)
+        button("Close build chat").click()
+        button("Build chat").click()
+        enable()
+        expect(p.locator(".chatLog")).to_contain_text("How is inventory?")
+        p.locator(".assistantDock .composerMode").select_option("ask_oracle")
+        field.fill("What about now?")
+        field.press("Enter")
+        expect(p.locator(".chatExchange .chatBubble").last).to_contain_text("24")
+        button("Conversation options").click()
+        p.get_by_role("menuitem", name="Delete saved conversation").click()
+        expect(p.locator(".chatExchange")).to_have_count(0)
+
     def test_blocks_and_services(self):
         p = self.start("vi-VN")
         for i in range(6):

@@ -45,8 +45,7 @@
   top: 15px;
   flex-direction: row;
 }
-.redFrame[data-immersive='true'] .canvasHost:not(:has(> .assistantDock:not(.floatingChat))) .bar,
-.redFrame[data-immersive='true'] .assistantDock:not(.floatingChat) > .panelTitle {
+.redFrame[data-immersive='true'] .canvasHost:not(:has(> .assistantDock:not(.floatingChat))) .bar {
   padding-inline-start: 60px;
 }
 .edgeName {

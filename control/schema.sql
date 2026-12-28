@@ -19,6 +19,17 @@ CREATE TABLE STUDIO_APPLICATION (
 );
 CREATE INDEX STUDIO_APP_OWNER ON STUDIO_APPLICATION(owner_id,created_at,snapshot_id);
 
+-- Add this table and index to existing schemas before enabling long-term memory.
+CREATE TABLE STUDIO_CHAT_MEMORY (
+  owner_id VARCHAR2(64 CHAR) NOT NULL,
+  scope_id VARCHAR2(64 CHAR) NOT NULL,
+  payload CLOB NOT NULL CHECK (payload IS JSON),
+  expires_at NUMBER(12) NOT NULL,
+  revision NUMBER(12) NOT NULL,
+  PRIMARY KEY (owner_id, scope_id)
+);
+CREATE INDEX STUDIO_CHAT_TTL ON STUDIO_CHAT_MEMORY(expires_at);
+
 -- Synthetic retail fixture only. Never substitute HCM records in this table.
 CREATE TABLE STUDIO_RETAIL_SAMPLE (
   district VARCHAR2(80 CHAR) PRIMARY KEY,

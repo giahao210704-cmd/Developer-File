@@ -5,6 +5,9 @@ import {
   ChevronsDown,
   ChevronsUp,
   Database,
+  HardDrive,
+  CloudUpload,
+  CloudDownload,
   Ellipsis,
   FileDiff,
   FileText,
@@ -251,6 +254,16 @@ export function PublishDock({
 const endpoint = '/api/fusion/applications'
 type HistoryResult = {
   storage: 'sqlite' | 'adb'
+  volume?: {
+    cpu?: string
+    partition?: string
+    fs?: string
+    archive: boolean
+    media?: string
+    folder?: string
+    file?: string
+    mode?: string
+  }
   more: boolean
   versions: { snapshot: string; id: string; name: string; created: string }[]
 }
@@ -293,6 +306,28 @@ export function Versions() {
       }
     },
   })
+  const archive = useMutation({
+    mutationFn: async ({ id, upload }: { id: string; upload: boolean }) => {
+      const url = endpoint + '?archive=' + encodeURIComponent(id)
+      if (upload) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        })
+        if (!res.ok || (await res.json()).verified !== id) throw Error()
+        return
+      }
+      const result = await request<{ app: App }>('?archive=' + encodeURIComponent(id))
+      const copy = definition.parse(result.app)
+      if (check(copy).length) throw Error()
+      return copy
+    },
+    onSuccess: (copy) => {
+      if (copy) activate({ ...copy, id: uid() })
+    },
+  })
+  const volume = history.data?.volume
   const invalid = check(app).length > 0
   return (
     <Window title="Application versions">
@@ -307,6 +342,29 @@ export function Versions() {
             <Database /> {history.data.storage === 'adb' ? 'Autonomous Database · mTLS' : 'SQLite · DEV'}{' '}
             · {tr('Open a version as a new copy.')}
           </p>
+          {volume && (
+            <>
+              {volume.cpu && <div className="volumeLine">CPU · {volume.cpu}</div>}
+              {volume.media && (
+                <div className="volumeLine">
+                  <HardDrive />
+                  {[volume.media, volume.partition, volume.fs].filter(Boolean).join(' → ')}{' '}
+                  {volume.file && (
+                    <bdi dir="ltr">
+                      /{volume.folder}/{volume.file}
+                    </bdi>
+                  )}{' '}
+                  {volume.mode && <code>{volume.mode}</code>}
+                </div>
+              )}
+              <div className="volumeLine">
+                <CloudUpload />
+                OCI Object Storage · {tr(volume.archive ? 'Configured' : 'Not configured')}
+              </div>
+            </>
+          )}
+          {archive.isSuccess && <p role="status">{tr('Archive verified')}</p>}
+          {archive.isError && <p role="alert">{tr('Unable to verify archive')}</p>}
           <button
             className="btn primary"
             disabled={invalid || op.isPending}
@@ -325,16 +383,29 @@ export function Versions() {
             <p role="status">{tr('Version saved')}</p>
           ) : null}
           {history.data.versions.map((v) => (
-            <button
-              className="record"
-              key={v.snapshot}
-              disabled={op.isPending}
-              onClick={() => op.mutate(v.snapshot)}
-            >
-              <FolderOpen />
-              <strong>{v.name}</strong>
-              <small>{v.created}</small>
-            </button>
+            <div className="archiveItem" key={v.snapshot}>
+              <button className="record" disabled={op.isPending} onClick={() => op.mutate(v.snapshot)}>
+                <FolderOpen />
+                <strong>{v.name}</strong>
+                <small>{v.created}</small>
+              </button>
+              {volume?.archive && (
+                <>
+                  <Icon
+                    i={CloudUpload}
+                    name="Archive to OCI"
+                    disabled={archive.isPending}
+                    on={() => archive.mutate({ id: v.snapshot, upload: true })}
+                  />
+                  <Icon
+                    i={CloudDownload}
+                    name="Open OCI copy"
+                    disabled={archive.isPending}
+                    on={() => archive.mutate({ id: v.snapshot, upload: false })}
+                  />
+                </>
+              )}
+            </div>
           ))}
           {!history.data.versions.length && <p>{tr('No saved versions')}</p>}
           {(offset > 0 || history.data.more) && (
@@ -349,7 +420,7 @@ export function Versions() {
           )}
         </>
       ) : null}
-      {(history.isFetching || op.isPending) && <div className="skeleton" />}
+      {(history.isFetching || op.isPending || archive.isPending) && <div className="skeleton" />}
     </Window>
   )
 }

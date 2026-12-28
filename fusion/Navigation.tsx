@@ -7,10 +7,8 @@ import {
   Network,
   LayoutDashboard,
   LayoutTemplate,
-  Sparkles,
   Users,
   Bot,
-  Grid2X2,
   GitBranch,
   Blocks,
   ArrowUpRight,
@@ -31,6 +29,7 @@ import {
 import { activate, go, modal, useStudio } from './store'
 import { LanguagePicker, tr } from './locale'
 import { Logo } from './ui'
+import { FullScreen } from './WorkspaceControls'
 import type { Screen } from './schema'
 
 export const modules = [
@@ -61,8 +60,8 @@ const layers = [
   ['systems', 'Oracle Fusion Business Systems', Network],
   ['management', 'Team Management Agent', Users],
   ['models', 'Models', BrainCircuit],
-  ['generate', 'Generate', Sparkles],
-  ['builder', 'Builder', Grid2X2],
+  ['generate', 'Generate', Logo],
+  ['builder', 'Builder', Logo],
   ['workspace', 'Workspace', LayoutDashboard],
   ['teams', 'Agent Teams', Users],
   ['agents', 'Agents', Bot],
@@ -101,7 +100,7 @@ export function Navigation({
   const entry =
     [...layers, ...modules].find(([id]) => id === screen) ??
     modules.find(([id]) => id === parents[screen])
-  const Emblem = entry?.[2] ?? ServerCog
+  const Emblem = ['builder', 'preview', 'workspace'].includes(screen) ? Logo : (entry?.[2] ?? ServerCog)
   const title = ['builder', 'preview', 'workspace'].includes(screen)
     ? app.name
     : (entry?.[1] ?? 'AI Agent Studio')
@@ -171,6 +170,28 @@ export function Navigation({
           </button>
         ))}
         <div className="railLayers">
+          <FullScreen nav />
+          <button
+            title={tr('Robotics')}
+            onClick={() => {
+              drawer(false)
+              modal('robotics')
+            }}
+          >
+            <Bot />
+            <span>{tr('Robotics')}</span>
+          </button>
+          <button
+            title={tr('Application versions')}
+            aria-label={tr('Workspace storage')}
+            onClick={() => {
+              drawer(false)
+              modal('versions')
+            }}
+          >
+            <Files />
+            <span>{tr('Workspace storage')}</span>
+          </button>
           <button
             aria-label={tr('Application delivery')}
             title={tr('Application delivery')}

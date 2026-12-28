@@ -1,0 +1,13 @@
+# Add only behind authenticated Fusion ingress. Telemetry is never a command channel.
+services:
+  studio:
+    environment:
+      STUDIO_ROBOTICS_SOURCE: mount
+      STUDIO_PROXY_SECRET: ${STUDIO_PROXY_SECRET:?Configure authenticated ingress}
+    volumes:
+      - type: bind
+        source: ${ROBOTICS_FEED_DIR:?Point to the dedicated status directory}
+        target: /run/robotics
+        read_only: true
+        bind:
+          create_host_path: false

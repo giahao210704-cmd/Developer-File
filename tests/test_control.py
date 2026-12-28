@@ -215,6 +215,12 @@ class PayablesTest(unittest.TestCase):
             self.assertEqual(kw["params"].wallet_location, wallet)
             self.assertTrue(kw["params"].ssl_server_dn_match)
             self.assertEqual(kw["params"].protocol, "tcps")
+            with patch("oracledb.create_pool") as pool:
+                adb_connect(4)
+                self.assertEqual(pool.call_args.kwargs["max"], 4)
+                self.assertTrue(pool.call_args.kwargs["params"].ssl_server_dn_match)
+                with self.assertRaises(RuntimeError):
+                    adb_connect(9)
             connect.side_effect = RuntimeError("offline")
             with self.assertRaises(RuntimeError):
                 RunStore().latest("unavailable")

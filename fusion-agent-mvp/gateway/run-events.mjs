@@ -5,8 +5,11 @@ import { RuntimeError, requireInput } from './runtime-tools.mjs'
 // never cancels the request and a GET never calls a model or business tool.
 export function runRegistry() {
   const runs = new Map()
+  function prune() {
+    for (const [key, run] of runs) if (run.until <= Date.now()) runs.delete(key)
+  }
   function lookup(id, owner) {
-    for (const [key, run] of runs) if (run.until < Date.now()) runs.delete(key)
+    prune()
     const current = runs.get(id)
     if (!current || current.owner !== owner) throw new RuntimeError(404, 'Run not found')
     return current
@@ -31,7 +34,7 @@ export function runRegistry() {
     const fingerprint = createHash('sha256')
       .update(JSON.stringify([path, input]))
       .digest('hex')
-    for (const [key, item] of runs) if (item.until < Date.now()) runs.delete(key)
+    prune()
     const previous = runs.get(id)
     if (previous && (previous.owner !== owner || previous.fingerprint !== fingerprint))
       throw new RuntimeError(409, 'Run ID already in use')
@@ -89,7 +92,7 @@ export function runRegistry() {
     emit({ type: 'snapshot', snapshot: run.view })
     res.end()
   }
-  return { stream, state }
+  return { stream, state, prune }
 }
 
 // Consume native Responses or Chat Completions frames. The provider's

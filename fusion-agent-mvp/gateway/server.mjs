@@ -555,6 +555,12 @@ export function gateway(env = process.env, transport = fetch, log = console.log)
       send(res, 502, { error: 'No verified model response' })
     }
   })
+  const sweep = setInterval(() => {
+    runs.prune()
+    runRuntime.prune()
+  }, 60000)
+  sweep.unref()
+  publicServer.once('close', () => clearInterval(sweep))
   return { publicServer, metrics }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

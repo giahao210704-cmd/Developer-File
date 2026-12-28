@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import oracledb
 
 from .personas import app_access
+from . import workspace
 
 PATH = "/api/fusion/applications"
 MAX_SIZE = 2_000_000
@@ -157,6 +158,13 @@ def validate(app):
 
 
 def applications(handler, owner, store):
+    query = parse_qs(urlsplit(handler.path).query)
+    if "robotics" in query:
+        return workspace.robotics(handler)
+    if "memory" in query:
+        return workspace.memory(handler, owner, store)
+    if "archive" in query:
+        return workspace.archive(handler, owner, store, query["archive"][0], validate)
     params = {"owner": owner}
     if handler.command == "POST":
         size = int(handler.headers.get("Content-Length", 0))
@@ -183,7 +191,7 @@ def applications(handler, owner, store):
                 params,
             )
         return {"storage": store.backend, "snapshot": params["sid"]}
-    query = parse_qs(urlsplit(handler.path).query)
+    volume = workspace.volume(store)
     with store.transaction() as cur:
         if "snapshot" in query:
             sid = query["snapshot"][0]
@@ -216,6 +224,7 @@ def applications(handler, owner, store):
         return {
             "storage": store.backend,
             "more": len(rows) > 20,
+            "volume": volume,
             "versions": [
                 {"snapshot": sid, "id": aid, "name": name, "created": str(created)}
                 for sid, aid, name, created in rows[:20]

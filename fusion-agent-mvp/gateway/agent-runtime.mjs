@@ -296,7 +296,10 @@ async function infer(config, transport, input, chat, execute, trace, progress) {
 
 export function createRuntime() {
   const memory = new Map()
-  return async function run(body, chat, config, transport, session, progress) {
+  function prune() {
+    for (const [id, row] of memory) if (row.expires <= Date.now()) memory.delete(id)
+  }
+  async function run(body, chat, config, transport, session, progress) {
     const input = normalize(body, chat, config)
     const { model, provider, source, locale, block, revision, agent, app } = input
     const local = model === 'local-policy'
@@ -305,7 +308,7 @@ export function createRuntime() {
     if (!local && input.tools.includes('retail_metrics') && !config.share)
       throw new RuntimeError(403, 'Aggregate sharing disabled')
     const scope = JSON.stringify([session, model, source, locale, revision, app, agent, block])
-    for (const [id, row] of memory) if (row.expires <= Date.now()) memory.delete(id)
+    prune()
     if (body.previous_response_id) {
       const previous = memory.get(body.previous_response_id)
       if (!previous || previous.scope !== scope) throw new RuntimeError(404, 'Conversation expired')
@@ -387,4 +390,5 @@ export function createRuntime() {
       output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] }],
     }
   }
+  return Object.assign(run, { prune })
 }

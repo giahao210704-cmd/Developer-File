@@ -4,6 +4,10 @@ services:
   studio:
     environment:
       WORKFLOW_STORE: adb
+      STUDIO_OBJECT_NAMESPACE:
+      STUDIO_ADB_POOL_MAX: ${STUDIO_ADB_POOL_MAX:-4}
+      STUDIO_OBJECT_BUCKET:
+      OCI_REGION:
       STUDIO_RETAIL_SOURCE: ${STUDIO_RETAIL_SOURCE:-sample}
       STUDIO_PROXY_SECRET: ${STUDIO_PROXY_SECRET:?Set proxy secret}
       ADB_DSN: ${ADB_DSN:?Set TNS alias}

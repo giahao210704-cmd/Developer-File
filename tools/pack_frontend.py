@@ -66,7 +66,8 @@ def package_runtime():
         "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json",
         "allocation/*.py", "allocation/demo.json", "allocation/definition.json",
         "control/*.py", "control/*.sql", "control/personas.json",
-        "fusion-agent-mvp/compose.runtime.yaml", "fusion-agent-mvp/RUNTIME.md",
+        "fusion-agent-mvp/compose.runtime.yaml", "fusion-agent-mvp/compose.robotics.yaml",
+        "fusion-agent-mvp/RUNTIME.md",
         f"{gateway}/.dockerignore", f"{gateway}/Dockerfile",
         f"{gateway}/*.mjs", f"{gateway}/Thiết kế.json",
     ]

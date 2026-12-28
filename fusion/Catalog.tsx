@@ -17,7 +17,6 @@ import {
   Database,
   Layers,
   ArrowRight,
-  Sparkles,
 } from 'lucide-react'
 import { type App, domains, domainOf, uid, saveFile, type Agent } from './schema'
 import { invoiceGraph, graphSchema, inspectGraph, type Graph } from './control'
@@ -301,7 +300,7 @@ export function Systems({ app, data }: { app: App; data: Snapshot }) {
         </div>
         <div className="archLinks">
           <button onClick={() => go('models')}>
-            <Sparkles />
+            <Logo />
             {tr('Models')}
             <small>{[...new Set(agents.map((a) => a.model))].join(' · ')}</small>
           </button>
@@ -359,7 +358,7 @@ export function ModelCatalog({
               {provider} · {tr(id ? 'DEV preset' : 'Reference')}
             </small>
             <h3>{name}</h3>
-            <i>{provider === 'Google' ? <Sparkles /> : provider === 'Oracle' ? <Logo /> : <Layers />}</i>
+            <i>{provider === 'Oracle' ? <Logo /> : <Layers />}</i>
             <span>
               {tr('Input')}
               <b>{tr(input)}</b>
@@ -445,7 +444,7 @@ export function Resources({ app }: { app: App }) {
             ))}
           </div>
           <button onClick={() => go('models')}>
-            <Sparkles />
+            <Logo />
             {tr('Models')}
           </button>
           <label className="sortFlow">

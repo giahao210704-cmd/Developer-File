@@ -16,7 +16,7 @@ class Conflict(Exception):
     pass
 
 
-def adb_connect():
+def adb_connect(pool_max=0):
     import oracledb
 
     if any(not os.getenv(key) for key in ADB_SETTINGS):
@@ -29,7 +29,7 @@ def adb_connect():
     alias = os.environ["ADB_DSN"]
     if not re.fullmatch(r"[a-zA-Z0-9_.-]+", alias):
         raise RuntimeError("ADB_DSN must be a local TNS alias.")
-    params = oracledb.ConnectParams(config_dir=directory)
+    params = (oracledb.PoolParams if pool_max else oracledb.ConnectParams)(config_dir=directory)
     params.parse_connect_string(alias)
     protocols = params.protocol
     if isinstance(protocols, str):
@@ -45,6 +45,15 @@ def adb_connect():
         tcp_connect_timeout=8,
         retry_count=0,
     )
+    if pool_max:
+        if not 1 <= pool_max <= 8:
+            raise RuntimeError("Invalid pool limit")
+        return oracledb.create_pool(
+            user=os.environ["ADB_USER"], password=os.environ["ADB_PASSWORD"],
+            params=params, min=0, max=pool_max, increment=1, timeout=60,
+            getmode=oracledb.POOL_GETMODE_TIMEDWAIT, wait_timeout=5000,
+            max_lifetime_session=1800, stmtcachesize=30,
+        )
     return oracledb.connect(
         user=os.environ["ADB_USER"],
         password=os.environ["ADB_PASSWORD"],
@@ -85,7 +94,18 @@ class RunStore:
         if self.backend not in ("sqlite", "adb"):
             raise ValueError("Unknown workflow store.")
         self.lock = threading.RLock()
+        self.pool = None
+        if self.backend == "adb" and os.getenv("STUDIO_ADB_POOL_MAX"):
+            self.pool = adb_connect(int(os.environ["STUDIO_ADB_POOL_MAX"]))
         if self.backend == "sqlite":
+            if path and str(path) != ":memory:":
+                # Create new workspaces privately without changing existing operator ACLs.
+                try:
+                    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                except FileExistsError:
+                    pass
+                else:
+                    os.close(fd)
             self.db = sqlite3.connect(path or ":memory:", check_same_thread=False)
             self.db.execute(
                 "CREATE TABLE IF NOT EXISTS studio_workflow_run (run_id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,revision INTEGER NOT NULL,payload TEXT NOT NULL, updated_at DEFAULT CURRENT_TIMESTAMP)"
@@ -100,6 +120,14 @@ class RunStore:
                 "CREATE INDEX IF NOT EXISTS studio_app_owner ON studio_application(owner_id,created_at,snapshot_id)"
             )
 
+            self.db.execute(
+                "CREATE TABLE IF NOT EXISTS studio_chat_memory (owner_id TEXT NOT NULL,"
+                "scope_id TEXT NOT NULL, payload TEXT NOT NULL, expires_at INTEGER NOT NULL,"
+                "revision INTEGER NOT NULL, PRIMARY KEY(owner_id,scope_id))"
+            )
+            self.db.execute(
+                "CREATE INDEX IF NOT EXISTS studio_chat_ttl ON studio_chat_memory(expires_at)"
+            )
             # Share the same synthetic dataset between DEV and the ADB migration.
             with self.db:
                 self.db.execute(
@@ -135,7 +163,7 @@ class RunStore:
     @contextmanager
     def transaction(self):
         if self.backend == "adb":
-            with adb_connect() as db, db.cursor() as cur:
+            with (self.pool.acquire() if self.pool else adb_connect()) as db, db.cursor() as cur:
                 yield cur
                 db.commit()
         else:

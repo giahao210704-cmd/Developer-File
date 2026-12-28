@@ -1,6 +1,7 @@
 import { examples, planChange } from './BusinessIntent'
 import { reason } from './framework'
 import { PageFrame } from './PageFrame'
+import { ChatHeader, useChatMemory } from './WorkspaceControls'
 import { useConversationScroll } from './Conversation'
 import { isWorkerRequest, workerNumber } from './worker-intent'
 import { DecisionCard, RunProgress, useRunEvents, type RunReceipt } from './RunEvents'
@@ -50,7 +51,6 @@ import {
   Plus,
   SendHorizontal,
   Settings2,
-  Sparkles,
   Trash2,
   Truck,
   Headset,
@@ -82,7 +82,7 @@ import {
 } from './retail'
 import { runControl, inspectGraph } from './control'
 import { audit, go, edit, set, modal, notify, runWorkflow, useStudio } from './store'
-import { Empty, Field, Icon, Pop, Select, Window } from './ui'
+import { Empty, Field, Icon, Pop, Select, Window, Logo } from './ui'
 import { testTeam, templates } from './teams'
 import { Corner } from './Art'
 import { BoundTable } from './Sources'
@@ -123,7 +123,7 @@ export function bindAgent(app: App, w: Widget, id: string) {
 }
 export function Summary({ app, data }: { app: App; data: Snapshot }) {
   return (
-    <motion.section layout="position" className="summary">
+    <motion.section layout="position" className="summary" data-block="summary">
       <svg viewBox="0 0 240 132" preserveAspectRatio="none" aria-hidden>
         {Array.from({ length: 19 }, (_, i) => (
           <path
@@ -137,7 +137,7 @@ export function Summary({ app, data }: { app: App; data: Snapshot }) {
         ))}
       </svg>
       <div className="flex items-center gap-2">
-        <Sparkles />
+        <Logo />
         <h3>{tr('Executive Summary')}</h3>
       </div>
       <p>{summary(app, data)}</p>
@@ -515,7 +515,7 @@ export function RenderWidget({ w, data: d, app }: { w: Widget; data: Snapshot; a
     case 'Insight Card':
       return (
         <div className="fill stack">
-          <Sparkles />
+          <Logo />
           <p>{text}</p>
           <small>
             {tr(agent.name)} · {tr('Simulated')}
@@ -596,6 +596,7 @@ function Tile({
     <div
       ref={setNodeRef}
       data-slot={w.id}
+      data-block={layout ? 'agent' : 'widget'}
       className={'unit ' + (isDragging ? 'dragging' : '')}
       style={{
         gridColumn: 'span ' + span,
@@ -734,7 +735,9 @@ function Ask({
   data,
   runtime,
   dock = false,
+  header,
 }: {
+  header?: { close: () => void; toggle: () => void; scope: string }
   app: App
   data: Snapshot
   runtime: boolean
@@ -766,7 +769,8 @@ function Ask({
   const slot = app.widgets.find((w) => w.id === scope)
   const team = route?.team ?? app.teams?.find((t) => t.id === scope)?.release
   const record = (data.rows ?? records).find((r) => r[0] === scope)
-  const [messages, saveChat] = useState<[string, string, RunReceipt?][]>([])
+  const memory = useChatMemory(header?.scope ?? '')
+  const { messages } = memory
   const [mode, setMode] = useState('build')
   const [pending, submitted] = useState('')
   const [failure, fail] = useState('')
@@ -779,11 +783,11 @@ function Ask({
   const role = useStudio((s) => s.role)
   async function submit(inputValue = input) {
     const input = inputValue
-    if (!input.trim() || loading) return
+    if (!input.trim() || loading || memory.busy) return
     const respond = (answer: string, receipt?: RunReceipt) => {
       setReply(answer)
       if (answer && dock) {
-        saveChat((items) => [...items.slice(-19), [input, answer, receipt]])
+        memory.append([input, answer, mode, receipt])
         submitted('')
       }
     }
@@ -811,11 +815,18 @@ function Ask({
         controller.current = task
         wait(true)
         type('')
+        const prior = messages
+          .filter(([, , context]) => context === mode)
+          .slice(-3)
+          .flatMap(([q, a]) => [
+            { role: 'user', content: q.slice(0, 1500) },
+            { role: 'assistant', content: a.slice(0, 1500) },
+          ])
         const { result, receipt } = await live.request(
           '/v1/responses',
           JSON.stringify({
             model: 'local-policy',
-            input: input.trim(),
+            input: prior.length ? [...prior, { role: 'user', content: input.trim() }] : input.trim(),
             source: data.source,
             revision: data.revision ?? null,
             app: app.id,
@@ -979,6 +990,14 @@ function Ask({
   }
   return (
     <>
+      {header && (
+        <ChatHeader
+          memory={memory}
+          locked={loading || live.unconfirmed}
+          close={header.close}
+          toggle={header.toggle}
+        />
+      )}
       {dock && (
         <div
           ref={conversation.feed}
@@ -1033,7 +1052,7 @@ function Ask({
               ))}
             </div>
           )}
-          {messages.map(([q, a, receipt], i) => (
+          {messages.map(([q, a, , receipt], i) => (
             <div className="stack chatExchange" key={receipt?.ticket.id ?? i}>
               {q && <div className="userBubble">{q}</div>}
               <div className="chatBubble">{a}</div>
@@ -1135,10 +1154,7 @@ function Ask({
                     edit(proposal.patch)
                     audit(tr('Applied changes'), proposal.changes.join(' · '))
                     propose(undefined)
-                    saveChat((old) => [
-                      ...old,
-                      ['', tr('Applied changes') + ' · ' + proposal.changes.length],
-                    ])
+                    memory.append(['', tr('Applied changes') + ' · ' + proposal.changes.length, 'build'])
                   }}
                 >
                   {tr('Apply changes')}
@@ -1152,6 +1168,7 @@ function Ask({
       {dock && conversation.jump}
       <form
         className="ask"
+        data-block={runtime ? 'ask' : undefined}
         onSubmit={(e) => {
           e.preventDefault()
           submit()
@@ -1259,7 +1276,7 @@ function Ask({
           </select>
         )}
         <Icon name="Agent runtime" i={Bot} on={() => modal('agent-runtime:' + scope)} />
-        <button type="submit" aria-label={tr('Ask')} disabled={!input.trim() || loading}>
+        <button type="submit" aria-label={tr('Ask')} disabled={!input.trim() || loading || memory.busy}>
           <SendHorizontal />
         </button>
       </form>
@@ -1357,6 +1374,8 @@ export function Canvas({
     if (guided && !floating && window.innerWidth >= 1181) settings(true)
   }
   const [floating, float] = useState(false)
+  const role = useStudio((s) => s.role)
+  const scope = JSON.stringify([app.id, role, data.source, data.revision ?? null, locale()])
   const risk = app.widgets.some((w) => !w.table && w.binding === 'Inventory') && data.risk > 0
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -1374,12 +1393,14 @@ export function Canvas({
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: timing.panel, ease: timing.ease }}
         >
-          <div className="panelTitle">
-            <h3>{tr('Build chat')}</h3>
-            <Icon i={PanelLeft} name="Toggle floating chat" on={() => float(!floating)} />
-            <Icon i={X} name="Close build chat" on={closeChat} />
-          </div>
-          <Ask app={app} data={data} runtime={false} dock />
+          <Ask
+            key={scope}
+            app={app}
+            data={data}
+            runtime={false}
+            dock
+            header={{ scope, close: closeChat, toggle: () => float(!floating) }}
+          />
         </motion.aside>
       )}
       <div className="canvasColumn">
@@ -1433,14 +1454,14 @@ export function Canvas({
             </div>
           )}
           {dock && app.askEnabled !== false && (
-            <button className="canvasAsk" onClick={closeChat}>
+            <button data-block="ask" className="canvasAsk" onClick={closeChat}>
               <span className="oracleRing" />
               {tr('Ask Oracle')}
               <ArrowUpRight />
             </button>
           )}
           {!dock && !runtime && (
-            <div className="canvasPrompt">
+            <div className="canvasPrompt" data-block="ask">
               <Ask app={app} data={data} runtime={false} />
             </div>
           )}
@@ -1448,6 +1469,7 @@ export function Canvas({
           {app.summary &&
             (runtime ? (
               <motion.section
+                data-block="summary"
                 className={'execInsight ' + (risk ? 'atRisk' : '')}
                 initial={quiet ? false : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
