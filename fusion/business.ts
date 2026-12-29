@@ -25,7 +25,24 @@ export function t(en: string, vi: string) {
 }
 export const id = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
+const proposal = z.object({
+  kind: z.enum(['post', 'requisition', 'talentReview', 'followUp']),
+  memberships: z.array(z.string()).optional(),
+  groups: z.array(z.number()).optional(),
+  assignee: z.string().optional(),
+  amount: z.number().optional(),
+  stage: z.string().optional(),
+  ordered: z.number().optional(),
+  processed: z.number().optional(),
+})
 const item = z.object({
+  transactionId: z.string().optional(),
+  runId: z.string().optional(),
+  ordered: z.number().optional(),
+  processed: z.number().optional(),
+  memberships: z.array(z.string()).optional(),
+  assignee: z.string().optional(),
+  followUp: z.string().optional(),
   id: z.string(),
   name: z.string(),
   vi: z.string().optional(),
@@ -43,6 +60,7 @@ const item = z.object({
 export type RecordItem = z.infer<typeof item>
 export const label = (r: RecordItem) => t(r.name, r.vi || r.name)
 export const runSchema = z.object({
+  proposal: proposal.optional(),
   runId: z.string(),
   domain: z.enum(businessRoutes),
   site: z.number().int().nonnegative(),
@@ -93,13 +111,45 @@ const projection = z.object({
   }),
 })
 const schema = z.object({
+  stateRevision: z.number().int().nonnegative(),
+  talent: z
+    .object({
+      grids: z.record(z.string(), z.array(z.number().int().min(0).max(9))),
+      plans: z.record(z.string(), z.array(z.string())),
+    })
+    .optional(),
   records: z.array(item),
   patternId: z.string(),
   canApprove: z.boolean(),
   canStart: z.boolean(),
 })
+type BusinessSnapshot = z.infer<typeof schema>
+export type TalentChange = { people: string[] } & (
+  | { command: 'place'; tab: number; group: number }
+  | { command: 'assignPlan' | 'createPlan'; name: string }
+)
+const current = new Map<string, BusinessSnapshot>()
+function remember(d: Domain, site: number, raw: unknown) {
+  const data = schema.parse(raw)
+  if (data.patternId !== d + '.records' || !data.records.length) throw Error('Invalid business data')
+  current.set(d + '.' + site, data)
+  return data
+}
+export async function loadSnapshot(d: Domain, site: number, signal: AbortSignal) {
+  const response = await fetch('/api/fusion/applications?business=' + d, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ command: 'load', site }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    cache: 'no-store',
+  })
+  if (!response.ok) throw Error(String(response.status))
+  return remember(d, site, await response.json())
+}
 export const offline = () => !location.protocol.startsWith('http')
 export function rows(d: Domain, site: number): RecordItem[] {
+  const cached = current.get(d + '.' + site)
+  if (cached) return cached.records
   if (d === 'erp') return fixture.exceptions
   if (d === 'scm')
     return fixture.products.map((r, i) => {
@@ -134,7 +184,8 @@ export function useSaved<T>(key: string, initial: T) {
 }
 export function useBusiness(d: Domain, site: number, app: App, version: number, allowed: boolean) {
   const appId = app.id
-  const [snapshot, set] = useState({
+  const [snapshot, set] = useState<BusinessSnapshot>({
+    stateRevision: 0,
     records: rows(d, site),
     patternId: d + '.records',
     canStart: false,
@@ -156,7 +207,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
   const scope = useRef(new AbortController())
   const [retrying, reconnect] = useState(false)
   async function call(body: object, signal?: AbortSignal) {
-    const req = await fetch('/api/fusion/applications?business=' + d, {
+    const req = await fetch('/api/fusion/applications?business=' + d + (signal ? '&view=blocks' : ''), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...body, site }),
@@ -186,7 +237,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
     return data
   }
   const projectionQuery = useQuery({
-    queryKey: ['business-blocks', d, site, selected.id, buffer, app.id, version],
+    queryKey: ['business-blocks', d, site, selected.id, buffer, app.id, version, snapshot.stateRevision],
     queryFn: ({ signal }) => readBlocks(selected.id, signal),
     enabled: allowed && !offline() && !loading,
     retry: false,
@@ -194,6 +245,34 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
+  async function editTalent(change: TalentChange) {
+    if (lock.current || !allowed || !snapshot.canStart || d !== 'talent' || offline()) return false
+    lock.current = true
+    wait(true)
+    warn('')
+    try {
+      const next = remember(d, site, await call({ ...change, stateRevision: snapshot.stateRevision }))
+      set(next)
+      return true
+    } catch (e) {
+      if (scope.current.signal.aborted) return false
+      warn(
+        (e as Error).message === '409'
+          ? t(
+              'Review changed. Refresh and check the selection.',
+              'Dữ liệu đã thay đổi. Tải lại và kiểm tra lựa chọn.',
+            )
+          : t(
+              'Unable to save this change. Check the selection and refresh.',
+              'Không lưu được. Kiểm tra lựa chọn rồi tải lại.',
+            ),
+      )
+      return false
+    } finally {
+      lock.current = false
+      wait(false)
+    }
+  }
   async function send(cmd: string, record = selected, sectionId?: string) {
     if (!allowed && cmd === 'start') return
     if (lock.current || offline() || (cmd === 'start' && !!error)) return
@@ -202,7 +281,9 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
       return
     }
     const stored = sessionStorage.getItem(runKey) ?? sessionStorage.getItem(key + '.runId')
-    const rid = cmd === 'start' ? id() : stored
+    const receipt = cmd === 'start' && record.runId
+    if (receipt) cmd = 'status'
+    const rid = receipt || (cmd === 'start' ? id() : stored)
     if (cmd !== 'load' && !rid) return
     lock.current = true
     wait(true)
@@ -210,8 +291,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
     reconnect(false)
     try {
       if (cmd === 'load') {
-        const result = schema.parse(await call({ command: 'load' }))
-        if (result.patternId !== d + '.records') throw Error()
+        const result = await loadSnapshot(d, site, scope.current.signal)
         set(result)
         load(false)
         if (!rid) return
@@ -230,11 +310,14 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
           version,
         }),
       )
-      if (result.runId !== rid) throw Error()
+      if (result.runId !== rid || result.domain !== d || result.site !== site) throw Error()
+      if (cmd === 'approve' && result.status === 'approved')
+        set(await loadSnapshot(d, site, scope.current.signal))
       sessionStorage.setItem(runKey, result.runId)
       sessionStorage.removeItem(key + '.runId')
       update(result)
       if (
+        receipt ||
         cmd === 'start' ||
         !['approved', 'rejected'].includes(result.status) ||
         sessionStorage.getItem(key + '.reopen')
@@ -293,6 +376,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
   }, [retrying, busy])
   return {
     ...snapshot,
+    editTalent,
     blocks: allowed ? projectionQuery.data?.blocks : undefined,
     blockError: projectionQuery.isError,
     refreshBlocks: projectionQuery.refetch,

@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from .business_blocks import read_blocks
+from .business_state import Workspace
 from .storage import Conflict
 
 FIXTURE = json.loads((Path(__file__).resolve().parents[1] / "data" / "pillars.json").read_text())
@@ -46,7 +47,7 @@ def handle(handler, owner, store, domain):
     if not 0 < size <= 8192 or handler.headers.get("Sec-Fetch-Site") == "cross-site":
         raise PermissionError()
     data = json.loads(handler.rfile.read(size))
-    if not isinstance(data, dict) or data.get("command") not in ("load","blocks","ask","start","advance","status","approve","reject","history"):
+    if not isinstance(data, dict) or data.get("command") not in ("load","place","createPlan","assignPlan","blocks","ask","start","advance","status","approve","reject","history"):
         raise ValueError()
     if data["command"] == "history":
         # Scope every history read to the owner resolved by the authenticated request.
@@ -71,15 +72,27 @@ def handle(handler, owner, store, domain):
     if type(site) != int or not 0 <= site < (len(FIXTURE["sites"]) if domain == "scm" else 1):
         raise ValueError()
     rows = records(domain, site)
-    if data["command"] in ("blocks", "ask"):
-        return read_blocks(domain, site, rows, data, permission(handler.headers, "Operator"), approve)
-    if data["command"] == "load":
-        return {"patternId": domain + ".records", "records":rows, "canApprove":approve,
-                "canStart":permission(handler.headers,"Operator"), "storage":store.backend}
+    cmd = data["command"]
+    if cmd in ("load", "blocks", "ask", "place", "createPlan", "assignPlan"):
+        can_start = permission(handler.headers, "Operator")
+        with store.transaction() as cursor:
+            state = Workspace(cursor, owner, domain, site)
+            if cmd in ("place", "createPlan", "assignPlan"):
+                if not can_start or domain != "talent":
+                    raise PermissionError()
+                state.edit_talent(data, FIXTURE)
+            rows = state.apply(rows)
+            if cmd in ("blocks", "ask"):
+                result = read_blocks(domain, site, rows, data, can_start, approve)
+                return {**result, "stateRevision":state.revision}
+            result = {"patternId":domain+".records", "records":rows, "canApprove":approve,
+                      "stateRevision":state.revision, "canStart":can_start, "storage":store.backend}
+            if domain == "talent":
+                result["talent"] = state.talent()
+            return result
     rid = data.get("runId")
     if not isinstance(rid, str) or not re.fullmatch("[a-f0-9]{32}",rid):
         raise ValueError()
-    cmd = data["command"]
     if cmd == "start" and not isinstance(data.get("recordId"), str):
         raise ValueError()
     if cmd in ("advance","approve","reject") and type(data.get("revision")) != int:
@@ -120,7 +133,9 @@ def handle(handler, owner, store, domain):
             section_id = data.get("sectionId", "")
             if not isinstance(section_id, str) or not re.fullmatch("[A-Za-z0-9_-]{0,64}", section_id):
                 raise ValueError()
-            run = dict(sectionId=section_id,domain=domain,site=site,runId=rid,revision=1,record=item,buffer=buffer,
+            workspace = Workspace(cursor, owner, domain, site)
+            proposal = workspace.proposal(domain, item, buffer, FIXTURE)
+            run = dict(proposal=proposal,sectionId=section_id,domain=domain,site=site,runId=rid,revision=1,record=item,buffer=buffer,
                        appId=app_id, version=version,
                        patternId="business.approval",status="read",
                        approver="Business Approver",history=[["read",int(time.time())]])
@@ -153,6 +168,9 @@ def handle(handler, owner, store, domain):
             if cmd == "approve":
                 # Only the committed record is a receipt, never the browser request.
                 run["transactionId"] = "DEV-" + PREFIX[domain] + "-" + secrets.token_hex(6).upper()
+                workspace = Workspace(cursor, owner, domain, site)
+                run["effect"] = workspace.approve(run, rows, FIXTURE)
+                run["stateRevision"] = workspace.revision
         else:
             raise ValueError()
         run["revision"] += 1

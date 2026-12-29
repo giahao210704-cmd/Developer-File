@@ -4,6 +4,7 @@ import { ChevronRight, PackageOpen } from 'lucide-react'
 import data from '../data/pillars.json'
 import type { Context } from './BusinessWorkspace'
 import { label, t } from './business'
+import { locale } from './locale'
 export function Art() {
   return (
     <svg className="bizArt" aria-hidden viewBox="0 0 480 250">
@@ -116,13 +117,14 @@ function Comparison({ margin }: { margin?: boolean }) {
 }
 export function ERP({ b, review, extra, all, panel }: Context) {
   const [ledger, select] = useState('')
+  const open = b.records.filter((r) => !r.transactionId)
   return (
     <>
       <div className="bizSummary" hidden={!b.app.summary}>
-        {t(
-          'The February period-end validation for ZCST-Vision Ops shows pending inventory processing, cost processing, final accounting and transaction transfers. Review the exceptions before closing the period.',
-          'Kỳ tháng 2 của ZCST-Vision Ops còn các giao dịch tồn kho, chi phí, hạch toán và kết chuyển cần xử lý trước khi đóng sổ.',
-        )}
+        {t('Period close', 'Đóng kỳ')} · Feb-26 · {open.length}{' '}
+        {t('open categories', 'nhóm còn tồn đọng')} ·{' '}
+        <b>{open.reduce((sum, r) => sum + (r.count ?? 0), 0).toLocaleString(locale())}</b>{' '}
+        {t('pending transactions', 'giao dịch chờ xử lý')}.
       </div>
       {extra}
       <div className="bizGrid" hidden={all}>
@@ -155,7 +157,9 @@ export function ERP({ b, review, extra, all, panel }: Context) {
                     <strong>{label(r)}</strong>
                     <small>{r.id} · Feb-26</small>
                   </span>
-                  <em>{r.count?.toLocaleString()}</em>
+                  <em className={r.transactionId ? 'gain' : ''}>
+                    {r.transactionId ? t('Posted', 'Đã hạch toán') : r.count?.toLocaleString(locale())}
+                  </em>
                 </button>
               ))}
             </article>
@@ -200,7 +204,10 @@ export function ERP({ b, review, extra, all, panel }: Context) {
               </p>
               <Comparison />
               <button className="bizSolid" onClick={() => review(b.selected)}>
-                {t(b.selected.step!, b.selected.task!)} <ChevronRight />
+                {b.selected.transactionId
+                  ? t('Receipt', 'Biên nhận')
+                  : t(b.selected.step!, b.selected.task!)}{' '}
+                <ChevronRight />
               </button>
             </article>
           )}
@@ -233,6 +240,7 @@ export function SCM({ b, review, extra, all, panel }: Context) {
   const list = b.records.filter((r) =>
     (label(r) + ' ' + r.id).toLowerCase().includes(filter.toLowerCase()),
   )
+  const remaining = b.records.filter((r) => !r.transactionId)
   const current = list.find((r) => r.id === b.selected.id) ?? list[0] ?? b.selected
   return (
     <>
@@ -243,9 +251,11 @@ export function SCM({ b, review, extra, all, panel }: Context) {
             'Thiếu hàng và chậm luân chuyển thẻ Kanban',
           )}
         </h2>
-        {t('Three items are below their safety levels. ', 'Ba mặt hàng dưới mức an toàn. ')}
-        {b.records.map(label).join(', ')}. {t('Replenish', 'Cần bổ sung')}{' '}
-        <b>{b.records.reduce((n, r) => n + r.quantity! + b.buffer, 0)}</b>{' '}
+        {remaining.length
+          ? remaining.map(label).join(', ') + '. '
+          : t('All items have requisitions. ', 'Đã lập yêu cầu mua cho tất cả mặt hàng. ')}
+        {t('Replenish', 'Cần bổ sung')}{' '}
+        <b>{remaining.reduce((n, r) => n + r.quantity! + b.buffer, 0)}</b>{' '}
         {t('units at', 'sản phẩm tại kho')} {data.sites[b.site].name}.
       </div>
       {extra}
@@ -281,12 +291,17 @@ export function SCM({ b, review, extra, all, panel }: Context) {
                       {r.id} · {label(r)}
                     </strong>
                     <small>
-                      {t('Available', 'Tồn')} {r.stock} / {r.target} · {t('Order', 'Đề xuất')}{' '}
-                      {r.quantity! + b.buffer}
+                      {t('Available', 'Tồn')} {r.stock} / {r.target} ·{' '}
+                      {r.ordered ? t('Ordered', 'Đã đặt') : t('Order', 'Đề xuất')}{' '}
+                      {r.ordered ?? r.quantity! + b.buffer}
                     </small>
                   </span>
-                  <em className={r.stock ? 'caution' : ''}>
-                    {r.stock ? t('Partial shortage', 'Thiếu một phần') : t('Shortage', 'Hết hàng')}
+                  <em className={r.ordered ? 'gain' : r.stock ? 'caution' : ''}>
+                    {r.ordered
+                      ? t('Requested', 'Đã yêu cầu')
+                      : r.stock
+                        ? t('Partial shortage', 'Thiếu một phần')
+                        : t('Shortage', 'Hết hàng')}
                   </em>
                 </button>
               ))}
@@ -295,7 +310,10 @@ export function SCM({ b, review, extra, all, panel }: Context) {
               ) : (
                 <button className="bizSolid" onClick={() => review(current)}>
                   <PackageOpen />
-                  {t('Review requisition', 'Xem yêu cầu mua')} · {current.id}
+                  {current.transactionId
+                    ? t('Receipt', 'Biên nhận')
+                    : t('Review requisition', 'Xem yêu cầu mua')}{' '}
+                  · {current.id}
                 </button>
               )}
             </article>
@@ -352,8 +370,16 @@ export function SCM({ b, review, extra, all, panel }: Context) {
               </button>
               {mode && (
                 <p>
-                  {b.selected.id} · {b.selected.target} − {b.selected.stock} + {b.buffer} ={' '}
-                  {b.selected.quantity! + b.buffer} · {b.selected.supplier}
+                  {b.selected.id} ·{' '}
+                  {b.selected.ordered ? (
+                    t('Ordered', 'Đã đặt') + ' ' + b.selected.ordered
+                  ) : (
+                    <>
+                      {b.selected.target} − {b.selected.stock} + {b.buffer} ={' '}
+                      {b.selected.quantity! + b.buffer}
+                    </>
+                  )}{' '}
+                  · {b.selected.supplier}
                 </p>
               )}
             </article>

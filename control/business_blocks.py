@@ -39,7 +39,7 @@ def read_blocks(domain, site, rows, data, can_start, can_approve):
 
     def metric(row):
         if domain == "scm":
-            return row["quantity"] + buffer
+            return 0 if row.get("ordered") else row["quantity"] + buffer
         if domain == "erp":
             return row["count"]
         if domain == "cx":
@@ -72,7 +72,7 @@ def read_blocks(domain, site, rows, data, can_start, can_approve):
             "widgets": {"patternId": domain + ".metrics", "series": metrics},
             "actions": {"patternId": "business.approval", "workflow": operation,
                         "steps": ["read", "calculate", "waiting", "approved"],
-                        "canStart": can_start, "canApprove": can_approve},
+                        "canStart": can_start and "transactionId" not in selected, "canApprove": can_approve},
             "communications": {"patternId": "business.draft", "record": selected,
                                "value": metric(selected), "delivery": "review"},
         },

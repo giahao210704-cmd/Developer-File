@@ -289,16 +289,61 @@ class RedwoodUI(unittest.TestCase):
                 expect(panel.locator(".bizChat")).to_be_visible()
                 panel.locator("[data-block=tasks]").click()
                 expect(panel.locator(".bizTask").first).to_be_visible()
-                panel.get_by_role("button", name="Application versions").click()
+                panel.get_by_role("button", name="Application versions", exact=True).click()
+                dialog = p.get_by_role("dialog")
+                save_button = dialog.get_by_role("button", name="Save version", exact=True)
+                expect(save_button).to_be_enabled()
                 with p.expect_response(lambda r:r.request.method=="POST" and r.url.endswith("/api/fusion/applications")) as saved:
-                    self.click("Save version")
+                    save_button.click()
                 self.assertEqual(saved.value.status, 200)
+                expect(dialog).to_contain_text("Version saved")
+                expect(dialog.locator(".archiveItem").first).to_be_visible()
                 result = saved.value.json()
                 self.assertEqual(len(result["blocks"]), 6)
                 self.assertEqual(len(result["blocks"]["widgets"]), count)
                 snap = p.request.get(self.url + "api/fusion/applications?snapshot=" + result["snapshot"]).json()
                 self.assertEqual(result["blocks"], snap["blocks"])
                 self.assertEqual(snap["app"]["business"], domain)
+                dialog.get_by_role("button", name="Close", exact=True).first.click()
+                expect(dialog).to_have_count(0)
+
+    def test_committed_changes_survive_refresh(self):
+        p = self.p
+        for domain, prefix in [("erp", "GL"), ("scm", "PR"), ("talent", "TR"), ("cx", "SR")]:
+            with self.subTest(domain=domain):
+                p.goto(self.url + domain + "/")
+                panel = p.locator(".bizSide")
+                if domain == "talent":
+                    p.locator(".nineBox article button").first.click()
+                    p.locator(".peopleTools").get_by_role("button", name="Create plan").click()
+                    p.locator(".peopleTools input").fill("North region")
+                    p.locator(".peopleTools").get_by_role("button", name="Save", exact=True).click()
+                    expect(p.locator(".planLink").filter(has_text="North region")).to_contain_text("Lisa Fabian")
+                panel.locator("[data-block=sections]").click()
+                action = panel.locator(".blockDetails").get_by_role("button", name="Review action")
+                expect(action).to_be_enabled()
+                action.click()
+                card = panel.locator(".businessRun")
+                expect(card).to_contain_text("Await approval", timeout=10000)
+                if domain == "talent":
+                    expect(card).to_contain_text("North region")
+                card.get_by_role("button", name="Approve", exact=True).click()
+                code = card.locator(".receipt code")
+                expect(code).to_have_text(re.compile("^DEV-" + prefix + "-"))
+                transaction = code.text_content()
+                p.reload()
+                panel.locator("[data-block=draft]").click()
+                expect(panel.locator("textarea").first).to_have_value(re.compile(transaction))
+                panel.locator("[data-block=summary]").click()
+                if domain == "scm":
+                    expect(panel.locator(".blockRecords button strong").first).to_have_text("0")
+                    expect(p.locator(".bizRecord").first).to_contain_text("Ordered 24")
+                if domain == "erp":
+                    expect(p.locator(".bizRecord").first).to_contain_text("Posted")
+                if domain == "cx":
+                    expect(p.locator(".riskTable button").first).to_contain_text("Follow-up")
+                panel.locator(".blockFoot").get_by_role("button", name="Receipt").click()
+                expect(code).to_have_text(transaction)
 
     def test_requisition_recovery(self):
         p = self.p

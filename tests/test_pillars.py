@@ -114,6 +114,58 @@ class BusinessRuns(unittest.TestCase):
             self.call("start", recordId="CM65002", sectionId="forecast")
         self.assertEqual(self.call("history")["runs"][0]["sectionId"], "stock")
 
+    def test_effects_are_atomic_scoped_and_visible_in_all_blocks(self):
+        for domain, code in [("erp","COST"), ("scm","CM65061"), ("talent","2"), ("cx","0")]:
+            def call(command, **kw):
+                return self.call(command, domain=domain, owner=domain, **kw)
+            first = call("start", recordId=code, quantity=1000)
+            self.assertNotIn("effect", first)
+            call("advance", revision=1)
+            call("advance", revision=2)
+            decision = call("approve", role="Approver", revision=3)
+            self.assertEqual(decision, call("approve", role="Approver", revision=3))
+            blocks = call("blocks", recordId=code)["blocks"]
+            row = blocks["sections"]["record"]
+            self.assertEqual(row["transactionId"], decision["transactionId"])
+            self.assertEqual(row, blocks["communications"]["record"])
+            self.assertEqual(row, blocks["ask"]["records"][0])
+            self.assertFalse(blocks["actions"]["canStart"])
+            other = self.call("blocks", domain=domain, recordId=code, owner="other")
+            self.assertNotIn("transactionId", other["blocks"]["sections"]["record"])
+            if domain == "erp":
+                self.assertEqual((row["count"],row["processed"]), (0,57225))
+            if domain == "scm":
+                self.assertEqual((row["stock"],row["ordered"],row["quantity"]), (4,32,0))
+                self.assertEqual(call("blocks", recordId=code, site=1)["blocks"]["communications"]["value"],22)
+            if domain == "cx":
+                self.assertEqual((row["assignee"],row["followUp"]), ("Peter Branch","open"))
+            if domain == "talent":
+                self.assertEqual(row["groups"], [0]*5)
+                with self.assertRaises(Conflict):
+                    call("place", stateRevision=1, people=["2"], tab=0, group=1)
+
+    def test_people_revision_and_stale_review(self):
+        def call(command, **kw):
+            return self.call(command, domain="talent", **kw)
+        with self.assertRaises(PermissionError):
+            call("place", stateRevision=0, people=["1"], tab=1, group=1, role="Viewer")
+        with self.assertRaises(ValueError):
+            call("place", stateRevision=0, people=["900"], tab=1, group=1)
+        first = call("createPlan", stateRevision=0, people=["1"], name="Plan · Central")
+        self.assertEqual(first["talent"]["plans"]["Plan · Central"], ["1"])
+        with self.assertRaises(Conflict):
+            call("assignPlan", stateRevision=0, people=["2"], name="Plan · Central")
+        call("assignPlan", stateRevision=1, people=["1","2"], name="Plan · Central")
+        call("start", recordId="1")
+        call("advance", revision=1)
+        call("advance", revision=2)
+        call("place", stateRevision=2, people=["1"], tab=2, group=8)
+        self.assertEqual(call("load")["talent"]["grids"]["2"][1], 8)
+        with self.assertRaises(Conflict):
+            call("approve", revision=3, role="Approver")
+        self.assertEqual(call("status")["status"], "waiting")
+        self.assertNotIn("effect", call("reject", revision=3, role="Approver"))
+
     def test_reject(self):
         self.call("start", recordId="CM65002")
         self.call("advance", revision=1)

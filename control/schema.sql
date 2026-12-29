@@ -38,6 +38,14 @@ CREATE TABLE STUDIO_BUSINESS_RUN (
   PRIMARY KEY (owner_id, run_id)
 );
 
+CREATE TABLE STUDIO_BUSINESS_STATE (
+  owner_id VARCHAR2(64 CHAR) NOT NULL,
+  scope_id VARCHAR2(40 CHAR) NOT NULL,
+  revision NUMBER(12) NOT NULL,
+  payload CLOB NOT NULL CHECK (payload IS JSON),
+  PRIMARY KEY (owner_id, scope_id)
+);
+
 -- Synthetic retail fixture only. Never substitute HCM records in this table.
 CREATE TABLE STUDIO_RETAIL_SAMPLE (
   district VARCHAR2(80 CHAR) PRIMARY KEY,

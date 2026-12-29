@@ -29,6 +29,21 @@ API đọc dùng `POST /api/fusion/applications?business=scm` với nội dung `
 
 Khi bật xác thực proxy, thành viên nhóm Studio với vai trò **Business Viewer**, **Business Operator** hoặc **Business Approver** chỉ truy cập API nghiệp vụ trong phạm vi vai trò. Lưu và đọc phiên bản yêu cầu quyền **Studio Designer** và quyền tài nguyên tương ứng. Quyền thiết kế không cấp quyền tạo hoặc phê duyệt phiếu. DEV cục bộ sử dụng một phiên thử nghiệm với cả hai quyền nghiệp vụ.
 
+## Đồng bộ bản ghi DEV
+
+Dịch vụ lấy dữ liệu khởi tạo từ `data/pillars.json` và lưu phần thay đổi vào `studio_business_state` theo chủ phiên, phân hệ và kho. Lệnh `load` ghép hai nguồn cho workspace và Builder. Các lệnh `blocks` và `ask` đọc cùng bản ghi. Đóng trình duyệt hoặc đổi phiên DEV có thể làm thay đổi chủ phiên. Khi dùng proxy, chủ phiên là danh tính đã xác thực.
+
+| Hệ thống | Sau khi máy chủ chấp nhận phê duyệt |
+|---|---|
+| ERP | Lưu số giao dịch đã xử lý cho nhóm ngoại lệ trong kỳ, đưa số còn chờ của nhóm về 0. Các sổ vẫn mở. |
+| SCM | Lập yêu cầu mua, lưu số đã yêu cầu và giữ nguyên tồn kho thực tế. |
+| HCM | Ghi nhận đánh giá của người đang chọn và lưu các nhóm, kế hoạch liên quan. Không duyệt bản cũ khi kế hoạch đã đổi. |
+| CX | Tạo việc theo dõi cho người phụ trách cơ hội. Tệp CSV có trạng thái và mã giao dịch. |
+
+Kết quả và mã giao dịch được ghi cùng phiếu duyệt trong một giao dịch cơ sở dữ liệu. Mỗi bản ghi trong bộ dữ liệu DEV này được xử lý một lần theo phạm vi trên. Bấm **Receipt** để xem lại. Từ chối giữ nguyên dữ liệu. Lưu kế hoạch và bố trí nhân sự HCM qua `createPlan`, `assignPlan` và `place` cần quyền Operator và mã phiên bản hiện hành. Khi gặp xung đột, tải lại trước khi sửa. Nếu cần thay đổi một đề xuất chờ duyệt, từ chối đề xuất cũ rồi tạo lại.
+
+Dùng SQLite cho DEV cục bộ. Khi nâng cấp môi trường ADB đã cấp phép, chạy migration của dự án để tạo bảng trạng thái trước khi đổi lưu lượng. Định nghĩa cho cài mới nằm trong `control/schema.sql`. Không tự chạy lại các phiếu đã duyệt trước bản nâng cấp. Không có lệnh nào ở đây ghi vào sổ cái, kho, hồ sơ nhân sự hoặc CRM trên tenant Fusion thật.
+
 ## Chạy tác tử
 
 Mở **Applications → Retail Executive Workspace → biểu tượng robot cạnh Ask Oracle**. Có thể mở cùng hộp thoại từ App framework, Playground và Operations console. Chọn vị trí agent trước khi chọn tác vụ. Đổi vị trí, công cụ, API hay mô hình sẽ tách lịch sử để tránh lẫn dữ liệu.

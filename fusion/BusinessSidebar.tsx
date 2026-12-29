@@ -177,7 +177,11 @@ export function BusinessSummary({ b, review, open }: Context) {
           onClick={() => review(selection)}
         >
           <Workflow />
-          {b.pending ? tr('Priority Actions') : t('Review', 'Xem xét')}
+          {b.pending
+            ? tr('Priority Actions')
+            : selection.transactionId
+              ? t('Receipt', 'Biên nhận')
+              : t('Review', 'Xem xét')}
         </button>
       </div>
     </div>
@@ -260,7 +264,11 @@ export function SectionList({
             onClick={() => review(record, current.id)}
           >
             <Workflow />
-            {b.pending ? tr('Priority Actions') : t('Review action', 'Xem xét đề xuất')}
+            {b.pending
+              ? tr('Priority Actions')
+              : record.transactionId
+                ? t('Receipt', 'Biên nhận')
+                : t('Review action', 'Xem xét đề xuất')}
           </button>
         </div>
       )}

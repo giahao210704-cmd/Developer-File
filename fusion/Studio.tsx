@@ -1,5 +1,6 @@
 'use client'
-import { workspaceFacts } from './systemLink'
+import { workspaceFacts, selectedSite } from './systemLink'
+import { loadSnapshot } from './business'
 import { SystemMenu, SystemDialog } from './SystemMenu'
 import { BusinessWorkspace, isBusiness } from './BusinessWorkspace'
 import { Robotics } from './Robotics'
@@ -103,7 +104,26 @@ function Shell() {
     refetchInterval: app.refresh ? app.refresh * 60000 : false,
     enabled: ready,
   })
-  const data = q.data && app.business ? { ...q.data, business: workspaceFacts(app.business) } : q.data
+  const business = app.business
+  const site = business ? selectedSite(business) : 0
+  const businessQuery = useQuery({
+    queryKey: ['builder-business', business, site, screen],
+    queryFn: ({ signal }) => loadSnapshot(business!, site, signal),
+    enabled:
+      ready &&
+      !!business &&
+      !runtime &&
+      !isBusiness(screen) &&
+      typeof location !== 'undefined' &&
+      location.protocol.startsWith('http'),
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: true,
+  })
+  const data =
+    q.data && app.business
+      ? { ...q.data, business: workspaceFacts(app.business, businessQuery.data?.records) }
+      : q.data
   const client = useQueryClient()
   const refreshed = useStudio((s) => s.refreshed)
   useEffect(() => {

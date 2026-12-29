@@ -1,5 +1,5 @@
-import { isBusiness } from './business'
-import { workspaceDraft, lead, workspaceFacts, restorePanels } from './systemLink'
+import { isBusiness, loadSnapshot, offline } from './business'
+import { workspaceDraft, lead, workspaceFacts, restorePanels, selectedSite } from './systemLink'
 import { type Insight, reason, prepareOutreach, outreachFor, layers } from './framework'
 import { convertClassic, fusionBindings } from './fusion'
 import { create } from 'zustand'
@@ -340,7 +340,13 @@ function runScope(source: string, data: Snapshot) {
   return facts && source === facts.source ? source + ' · ' + facts.record.id : source
 }
 function contextKey(facts: ReturnType<typeof workspaceFacts>) {
-  return JSON.stringify([facts.domain, facts.source, facts.record.id, facts.buffer])
+  return JSON.stringify([
+    facts.domain,
+    facts.source,
+    facts.record.id,
+    facts.buffer,
+    facts.record.transactionId,
+  ])
 }
 export function runWorkflow(
   failure = false,
@@ -424,6 +430,8 @@ async function advance(start: Run) {
   try {
     data = await readRetail(run.source)
     if (run.app.business) {
+      if (!offline())
+        await loadSnapshot(run.app.business, selectedSite(run.app.business), AbortSignal.timeout(15000))
       const facts = workspaceFacts(run.app.business)
       if (start.businessContext !== contextKey(facts))
         throw Error('Business record changed. Restart the workflow.')

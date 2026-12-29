@@ -15,7 +15,7 @@ import { BarChart, FunnelChart, ScatterChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import data from '../data/pillars.json'
-import { t, useSaved, departments as jobs } from './business'
+import { t, useSaved, departments as jobs, offline } from './business'
 import { locale, tr } from './locale'
 import type { Context } from './BusinessWorkspace'
 import { useQuietMotion } from './motion'
@@ -33,16 +33,8 @@ const groups = [
   'Highly Effective',
   'Holding Area',
 ]
-const plans = [
-  'Executive General Manager · Maintenance',
-  'Associate Purchase Manager',
-  'Operations Manager',
-  'Regional Sales Director',
-]
-const assignment = [
-  0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 9, 9, 9, 9, 9,
-  9, 9,
-]
+const plans = data.talentPlans
+const assignment = data.talentGroups
 export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
   const [tab, select] = useState(2)
   const [list, table] = useState(false),
@@ -50,14 +42,17 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
   const [pool, setPool] = useState(false)
   const [query, find] = useState('')
   const [department, filter] = useState('')
-  const [grids, move] = useSaved<Record<number, number[]>>(b.key + 'grids', {})
+  const [localGrids, move] = useSaved<Record<number, number[]>>(b.key + 'grids', {})
+  const grids = offline() ? localGrids : (b.talent?.grids ?? {})
+  const locked = !offline() && (!b.canStart || b.busy || b.loading)
   const group = grids[tab] ?? assignment
-  const [saved, save] = useSaved<Record<string, string[]>>(b.key + 'plans', {})
+  const [localPlans, save] = useSaved<Record<string, string[]>>(b.key + 'plans', {})
+  const saved = offline() ? localPlans : (b.talent?.plans ?? {})
   const [newTitle, create] = useState(''),
     [adding, add] = useState(false)
   const [chosen, choose] = useState<string[]>([])
   const [holding, hold] = useState(true)
-  const names = pool ? ['Leadership', 'Field Operations', 'Digital Sales'] : plans
+  const names = pool ? data.talentPools : plans
   const choices = [
     ...names,
     ...Object.keys(saved).filter(
@@ -77,12 +72,16 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
     'Goals Vs Competencies',
   ]
   const key = (i: number) => group[i]
-  function place(index: number, ids: string[]) {
-    if (!ids.length) return
+  async function place(index: number, ids: string[]) {
+    if (!ids.length || locked) return
+    if (!offline()) {
+      if (await b.editTalent({ command: 'place', group: index, tab, people: ids })) choose([])
+      return
+    }
     move({ ...grids, [tab]: group.map((v, i) => (ids.includes(String(i)) ? index : v)) })
     choose([])
   }
-  const first = chosen[0] ?? b.selected.id
+  const first = b.selected.id
   const person = b.records.find((r) => r.id === first) ?? b.selected
   function toggle(id: string) {
     b.pick(id)
@@ -103,10 +102,20 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
         >
           {tr('Cancel')}
         </button>
-        <button className="submitPeople" onClick={() => review(person)}>
-          {t('Submit', 'Trình duyệt')}
+        <button
+          className="submitPeople"
+          title={person.name}
+          disabled={b.busy}
+          onClick={() => review(person)}
+        >
+          {person.transactionId ? t('Receipt', 'Biên nhận') : t('Submit', 'Trình duyệt')}
         </button>
       </div>
+      {b.error && (
+        <button className="bizSolid" onClick={() => void b.send('load')}>
+          {b.error} {tr('Retry')}
+        </button>
+      )}
       {extra}
       <div
         hidden={all}
@@ -144,7 +153,7 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
             <select
               aria-label={t('Move selection', 'Chuyển nhóm')}
               value=""
-              disabled={!chosen.length}
+              disabled={!chosen.length || locked}
               onChange={(e) => place(+e.target.value, chosen)}
             >
               <option value="">{t('Actions', 'Thao tác')}</option>
@@ -216,7 +225,7 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
                     <div>
                       {set.map((r) => (
                         <button
-                          draggable
+                          draggable={!locked && !r.transactionId}
                           title={r.name + ' · ' + tr(jobs[+r.id % 4])}
                           key={r.id}
                           onDragStart={(e) =>
@@ -233,6 +242,7 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
                           </b>
                           <span>
                             {r.name}
+                            {r.transactionId ? ' ✓' : ''}
                             <small>{tr(jobs[+r.id % 4])}</small>
                           </span>
                         </button>
@@ -263,28 +273,40 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
               </button>
             </nav>
             <div className="peopleTools">
-              <button onClick={() => add(!adding)}>
+              <button disabled={locked} onClick={() => add(!adding)}>
                 + {pool ? t('Create pool', 'Tạo nhóm') : t('Create plan', 'Tạo kế hoạch')}
               </button>
             </div>
             {adding && (
               <form
                 className="peopleTools"
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault()
                   const k = (pool ? 'Pool · ' : 'Plan · ') + newTitle.trim()
                   if (!newTitle.trim() || saved[k]) return
-                  save({ ...saved, [k]: chosen })
+                  if (offline()) save({ ...saved, [k]: chosen })
+                  else if (!(await b.editTalent({ command: 'createPlan', name: k, people: chosen })))
+                    return
+                  choose([])
                   create('')
                   add(false)
                 }}
               >
                 <input
                   aria-label={tr('Name')}
+                  maxLength={80}
                   value={newTitle}
                   onChange={(e) => create(e.target.value)}
                 />
-                <button>{tr('Save')}</button>
+                <button
+                  disabled={
+                    locked ||
+                    !newTitle.trim() ||
+                    !!saved[(pool ? 'Pool · ' : 'Plan · ') + newTitle.trim()]
+                  }
+                >
+                  {tr('Save')}
+                </button>
               </form>
             )}
             <p>
@@ -299,11 +321,18 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
               <button
                 className="planLink"
                 key={n}
-                onClick={() => {
+                disabled={!!chosen.length && locked}
+                onClick={async () => {
                   if (chosen.length) {
-                    save({ ...saved, [n]: [...new Set([...(saved[n] ?? []), ...chosen])] })
+                    if (offline())
+                      save({ ...saved, [n]: [...new Set([...(saved[n] ?? []), ...chosen])] })
+                    else if (!(await b.editTalent({ command: 'assignPlan', name: n, people: chosen })))
+                      return
                     choose([])
-                  } else choose(saved[n] ?? [])
+                  } else {
+                    choose(saved[n] ?? [])
+                    if (saved[n]?.length) b.pick(saved[n][0])
+                  }
                 }}
               >
                 <span>
@@ -400,8 +429,12 @@ export function Pipeline({ b, nav, tools, review, extra, all, panel }: Context) 
       'data:text/csv;charset=utf-8,' +
       encodeURIComponent(
         [
-          'Opportunity,Owner,Partner,Territory,Stage,USD millions,Days,Probability',
-          ...deals.map((d) => d.row.join(',')),
+          'Opportunity,Owner,Partner,Territory,Stage,USD millions,Days,Probability,Follow-up,Transaction',
+          ...deals.map(({ id, row }) =>
+            [...row, b.records[id]?.followUp ?? '', b.records[id]?.transactionId ?? '']
+              .map((v) => '"' + String(v).replaceAll('"', '""') + '"')
+              .join(','),
+          ),
         ].join('\n'),
       )
     a.click()
@@ -423,7 +456,10 @@ export function Pipeline({ b, nav, tools, review, extra, all, panel }: Context) 
               background: 'hsl(258 34% ' + (25 + (44 * i) / Math.max(1, deals.length - 1)) + '%)',
             }}
           >
-            <span>{row[0]}</span>
+            <span>
+              {row[0]}
+              {b.records[id]?.followUp && <small> · {t('Follow-up', 'Cần theo dõi')}</small>}
+            </span>
             <span>{row[1]}</span>
             <span>${row[5]}M</span>
           </button>
@@ -622,7 +658,7 @@ export function Pipeline({ b, nav, tools, review, extra, all, panel }: Context) 
             {selected.row[0]} · {selected.row[7]}%
           </strong>
           <button onClick={() => review(b.selected)}>
-            {t('Review deal', 'Xem xét cơ hội')}
+            {b.selected.transactionId ? t('Receipt', 'Biên nhận') : t('Review deal', 'Xem xét cơ hội')}
             <ArrowRight />
           </button>
           <button aria-label={tr('Close')} onClick={() => select(false)}>

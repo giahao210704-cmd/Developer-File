@@ -31,5 +31,8 @@
     ["Logistics Platform","Peter Branch","Saigon Retail","South","04 - Design",11.9,1980,41],
     ["Customer Data Migration","Trần Linh","An Phú","South","02 - Discovery",11.37,4440,32]
   ],
+  "talentGroups":[0,0,0,1,1,1,1,2,2,2,3,3,4,4,4,4,4,5,5,5,6,6,6,7,7,7,7,8,8,9,9,9,9,9,9,9],
+  "talentPlans":["Executive General Manager · Maintenance","Associate Purchase Manager","Operations Manager","Regional Sales Director"],
+  "talentPools":["Leadership","Field Operations","Digital Sales"],
   "people":["Lisa Fabian","Michael Lee","Maureen Lane","Peter Cao","Joylene Kim","Linda Jacobs","Zoe Duong","Jake West","Aarti Agarwal","Alan Wells","Misha Patel","Mai Trang","Joe Cole","Ashley Young","Selena Ly","Anh Phạm","William Ngo","Ann Smith","Sarah White","Như Lê","Joseph Lam","Walter Tan","Thanh Võ","Paula Lee","Frank Huang","Cengale Tran","Dwidz Li","Merri Kim","Tegan Poe","Emily Grindstaff","Jenny Lin","Joseph Lawrence","Jade Hayes","Patrick Brown","Preethi Tran","Richard Ford"]
 }

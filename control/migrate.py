@@ -18,6 +18,15 @@ def migrate(store):
   payload CLOB NOT NULL CHECK (payload IS JSON),
   PRIMARY KEY (owner_id, run_id)
 )""")
+            cur.execute("SELECT 1 FROM user_tables WHERE table_name='STUDIO_BUSINESS_STATE'")
+            if not cur.fetchone():
+                cur.execute("""CREATE TABLE STUDIO_BUSINESS_STATE (
+  owner_id VARCHAR2(64 CHAR) NOT NULL,
+  scope_id VARCHAR2(40 CHAR) NOT NULL,
+  revision NUMBER(12) NOT NULL,
+  payload CLOB NOT NULL CHECK (payload IS JSON),
+  PRIMARY KEY (owner_id, scope_id)
+)""")
             cur.execute("SELECT 1 FROM user_tables WHERE table_name='STUDIO_CHAT_MEMORY'")
             if not cur.fetchone():
                 cur.execute(

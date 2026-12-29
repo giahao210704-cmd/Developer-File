@@ -209,20 +209,24 @@ function saved<T>(key: string, fallback: T): T {
 export function businessValue(d: Domain, r: RecordItem, buffer = 0) {
   if (d === 'scm')
     return {
-      value: (r.quantity ?? 0) + buffer,
+      value: r.ordered ? 0 : (r.quantity ?? 0) + buffer,
       unit: phrase('units', 'sản phẩm', '個', 'وحدة'),
-      risk: true,
+      risk: !r.transactionId,
     }
   if (d === 'erp')
-    return { value: r.count ?? 0, unit: phrase('pending', 'đang chờ', '保留中', 'معلقة'), risk: true }
+    return {
+      value: r.count ?? 0,
+      unit: phrase('pending', 'đang chờ', '保留中', 'معلقة'),
+      risk: !r.transactionId,
+    }
   if (d === 'cx') return { value: r.amount ?? 0, unit: 'M USD', risk: (r.probability ?? 0) < 50 }
   return { value: 1, unit: phrase('employee', 'nhân viên', '人', 'موظف'), risk: false }
 }
 // Both the Builder and DEV REST service read the same versioned sample catalogue.
-export function workspaceFacts(d: Domain) {
+export function workspaceFacts(d: Domain, snapshot?: RecordItem[]) {
   const site = selectedSite(d),
     key = 'business.' + d + '.' + site
-  const records = rows(d, site)
+  const records = snapshot ?? rows(d, site)
   const active = saved(key + 'record', records[0].id)
   const record = records.find((r) => r.id === active) ?? records[0]
   const extra = saved<number>(key + 'buffer', 0)

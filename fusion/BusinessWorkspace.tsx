@@ -73,6 +73,17 @@ const forms = {
 function explain(b: Business, r: RecordItem = b.selected) {
   const site = fixture.sites[b.site].name
   const name = label(r)
+  if (r.transactionId) {
+    const effect =
+      b.domain === 'scm'
+        ? site + ' · ' + r.id + ' · ' + t('Requested', 'Đã yêu cầu mua') + ' ' + r.ordered
+        : b.domain === 'erp'
+          ? t('Posted', 'Đã hạch toán') + ' ' + r.processed?.toLocaleString(locale())
+          : b.domain === 'cx'
+            ? t('Follow-up assigned to', 'Giao theo dõi cho') + ' ' + r.assignee
+            : [t('Talent review recorded', 'Đã lưu đánh giá'), ...(r.memberships ?? [])].join(' · ')
+    return [name, effect, r.transactionId].join(' · ')
+  }
   if (b.domain === 'scm')
     return t(
       site +
@@ -175,7 +186,19 @@ function RunPanel({ b }: { b: Business }) {
       <p>
         {label(run.record)} · {run.record.id}
       </p>
-      {run.quantity !== undefined && (
+      {run.proposal?.kind === 'followUp' && (
+        <p>
+          {t('Assign follow-up', 'Giao theo dõi')} · {run.proposal.assignee} · {run.proposal.stage} ·{' '}
+          {run.proposal.amount} M USD
+        </p>
+      )}
+      {run.proposal?.kind === 'talentReview' && (
+        <p>
+          {t('Succession review', 'Đánh giá kế nhiệm')} ·{' '}
+          {run.proposal.memberships?.join(', ') || t('No plan assigned', 'Chưa gán kế hoạch')}
+        </p>
+      )}
+      {run.quantity !== undefined && b.domain !== 'cx' && b.domain !== 'talent' && (
         <p>
           {t('Quantity', 'Số lượng')} <b>{run.quantity.toLocaleString(locale())}</b>
         </p>
@@ -226,7 +249,7 @@ function Tasks({ b, open, review }: Context) {
   const all = b.records.slice(0, scm || b.domain === 'erp' ? 3 : 5)
   const tasks = [...all, ...(scm ? all.slice(0, 2) : [])]
     .map((r, i) => ({ r, i }))
-    .filter(({ i }) => !dismiss.includes(String(i)))
+    .filter(({ i, r }) => !dismiss.includes(String(i)) && (!r.transactionId || (scm && i > 2)))
   return (
     <>
       <div className="bizRow">
@@ -317,7 +340,8 @@ function Tasks({ b, open, review }: Context) {
               </article>
             )
           })}
-        {!tasks.length && (
+        {!tasks.length && !dismiss.length && <p>{t('No pending actions', 'Không có việc chờ xử lý')}</p>}
+        {!tasks.length && !!dismiss.length && (
           <button onClick={() => hide([])}>{t('Restore reminders', 'Hiện lại nhắc việc')}</button>
         )}
       </div>
@@ -369,14 +393,11 @@ function DraftForm({ b, message }: { b: Business; message: Communication }) {
   )
   const [text, edit] = useState(() => {
     const detail = explain(b, b.blocks?.communications.record ?? b.selected)
-    const receipt =
-      b.run?.transactionId && b.run.record.id === b.selected.id
-        ? b.run.transactionId
-        : t('For review', 'Để xem xét')
+    const receipt = b.selected.transactionId ? '' : t('For review', 'Để xem xét')
     const parts = template?.sections.map((s) =>
       s.static || !s.fill ? s.content : [tr(s.content), detail].filter(Boolean).join('\n'),
     )
-    return [b.app.name, tr(message.content), ...(parts?.length ? parts : [detail]), receipt]
+    return [tr(b.app.name), tr(message.content), ...(parts?.length ? parts : [detail]), receipt]
       .filter(Boolean)
       .join('\n\n')
   })
@@ -714,7 +735,7 @@ function Desk({
   function review(record: RecordItem, sectionId?: string) {
     b.pick(record.id)
     open('tasks')
-    if (b.canStart && !b.busy) void b.send('start', record, sectionId)
+    if ((b.canStart || record.runId) && !b.busy) void b.send('start', record, sectionId)
     else b.show(true)
   }
   const nav = (
