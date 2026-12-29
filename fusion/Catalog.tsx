@@ -271,9 +271,12 @@ export function Systems({ app }: { app: App; data: Snapshot }) {
               </div>
               <small>{tr(departments[i])}</small>
               <strong>
-                {projects.find((p) => p.draft.business === screen)?.draft.name ?? businessTitles[screen]}
+                {tr(
+                  projects.find((p) => p.draft.business === screen)?.draft.name ??
+                    businessTitles[screen],
+                )}
               </strong>
-              <small>{businessAreas[screen].join(' · ')}</small>
+              <small>{businessAreas[screen].map((s) => tr(s)).join(' · ')}</small>
             </button>
           ))}
         </div>
@@ -284,14 +287,7 @@ export function Systems({ app }: { app: App; data: Snapshot }) {
             </button>
           ))}
         </div>
-        <div className="archAgents">
-          {domain === 'HCM' && (
-            <button onClick={() => openSystemLayer('talent', 'management')}>
-              <Users />
-              {tr('Team Management Agent')}
-              <ArrowRight />
-            </button>
-          )}
+        <div className="businessCreate">
           <button
             className="addBusinessSection"
             onClick={() => {
@@ -302,6 +298,15 @@ export function Systems({ app }: { app: App; data: Snapshot }) {
             <Plus />
             {tr('Add section')} · {domain}
           </button>
+        </div>
+        <div className="archAgents">
+          {domain === 'HCM' && (
+            <button onClick={() => openSystemLayer('talent', 'management')}>
+              <Users />
+              {tr('Team Management Agent')}
+              <ArrowRight />
+            </button>
+          )}
           <h2>
             {domain} · {tr('Agent registry')}
           </h2>
@@ -330,7 +335,7 @@ export function Systems({ app }: { app: App; data: Snapshot }) {
           <button onClick={() => openSystemLayer(businessRoutes[selected], 'workflows')}>
             <Workflow />
             {tr('Workflows')}
-            <small>{reviewNames[businessRoutes[selected]]}</small>
+            <small>{tr(reviewNames[businessRoutes[selected]])}</small>
           </button>
           <button onClick={() => go(businessRoutes[selected])}>
             <Database />

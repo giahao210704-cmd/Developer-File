@@ -12,6 +12,23 @@ Chọn mã hệ thống → **Add section**, hoặc chọn **Add section** trong
 - Chỉ các phiếu của chủ phiên do máy chủ xác định được trả về từ `POST /api/fusion/applications?business=all` với nội dung `{"command":"history"}`. Các trường `appId` và `version` dùng để đối chiếu, không có giá trị cấp quyền. Ở chế độ proxy, dịch vụ kiểm tra riêng quyền Business Operator và Business Approver.
 - Bốn workspace dùng bộ dữ liệu DEV trong `data/pillars.json`. Phiếu và mã giao dịch DEV được ghi vào kho dữ liệu của dịch vụ. Cấu hình mặc định dùng SQLite. Để triển khai trên tenant thật cần danh tính đã xác thực và kết nối nghiệp vụ được cấp quyền. Bản HTML độc lập không thực thi giao dịch.
 
+## Sáu khối trong thanh bên
+
+Mở thanh bên bằng biểu tượng bảng bên cạnh nút toàn màn hình. Chuyển giữa các khối giữ nguyên kho và dòng nghiệp vụ. Chọn biểu tượng cơ sở dữ liệu → **Save version** để lưu một bản riêng trên máy chủ. Chọn một phiên bản để mở bản sao trong Builder. **Publish** cập nhật bản phát hành trong trình duyệt.
+
+| Khối | Dữ liệu và hành vi |
+| --- | --- |
+| Ask Oracle | Lệnh `ask` tìm theo tên hoặc mã trong dữ liệu DEV, trả về bản ghi để dựng câu trả lời. Không gọi LLM bên ngoài. |
+| Tóm tắt | Hiển thị tổng toàn kho hoặc toàn phân hệ và giá trị của dòng đang chọn. Bộ lọc cục bộ của bảng không đổi tổng này. |
+| Mục tác tử | Chọn mục để tìm nó trên canvas. **Sửa trong Builder** mở đúng mã mục. |
+| Tiện ích | Dùng cùng dữ liệu và loại hiển thị đã lưu trong Builder. Chọn **Add widget** để thêm loại khác. |
+| Hành động | **Review action** tạo phiếu DEV cho bản ghi. Quyền tạo và duyệt do máy chủ xác định. **Run workflow** trên thẻ dùng trình mô phỏng Builder. |
+| Liên lạc | Soạn bản nháp từ bản ghi và mẫu đã chọn. Có thể tải xuống hoặc in PDF. Không tự gửi thư. |
+
+API đọc dùng `POST /api/fusion/applications?business=scm` với nội dung `{"command":"blocks","site":1,"recordId":"CM65061","buffer":0}`. Đổi phân hệ thành `erp`, `talent` (HCM) hoặc `cx` và dùng mã trả về bởi lệnh `load`. Cùng API nhận lệnh `ask` kèm trường `question`. Cả hai lệnh chỉ đọc. Lệnh `start` có thể mang `sectionId` để truy vết. Lặp lại cùng `runId` cho một mục khác bị từ chối. Kết quả lưu và đọc phiên bản chứa trường `blocks` liên kết mã mục, loại tiện ích, quy trình và kênh.
+
+Khi bật xác thực proxy, thành viên nhóm Studio với vai trò **Business Viewer**, **Business Operator** hoặc **Business Approver** chỉ truy cập API nghiệp vụ trong phạm vi vai trò. Lưu và đọc phiên bản yêu cầu quyền **Studio Designer** và quyền tài nguyên tương ứng. Quyền thiết kế không cấp quyền tạo hoặc phê duyệt phiếu. DEV cục bộ sử dụng một phiên thử nghiệm với cả hai quyền nghiệp vụ.
+
 ## Chạy tác tử
 
 Mở **Applications → Retail Executive Workspace → biểu tượng robot cạnh Ask Oracle**. Có thể mở cùng hộp thoại từ App framework, Playground và Operations console. Chọn vị trí agent trước khi chọn tác vụ. Đổi vị trí, công cụ, API hay mô hình sẽ tách lịch sử để tránh lẫn dữ liệu.

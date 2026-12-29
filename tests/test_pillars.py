@@ -5,6 +5,7 @@ from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from control.http import identity
 from control.pillars import handle
 from control.storage import Conflict, RunStore
 
@@ -67,6 +68,51 @@ class BusinessRuns(unittest.TestCase):
         self.assertEqual(history["runs"][0]["version"], 2)
         with self.assertRaises(ValueError):
             self.call("start", domain="all", recordId="CM65002")
+
+    def test_projection_and_questions_use_selected_record(self):
+        for domain, selected, value in [
+            ("erp", "COST", 57225), ("scm", "CM65061", 32),
+            ("talent", "0", 1), ("cx", "0", 12.88),
+        ]:
+            result = self.call("blocks", domain=domain, recordId=selected, quantity=-1)
+            blocks = result["blocks"]
+            self.assertEqual(set(blocks), {"ask", "summary", "sections", "widgets", "actions", "communications"})
+            self.assertEqual(blocks["sections"]["record"]["id"], selected)
+            self.assertEqual(blocks["communications"]["value"], value)
+            self.assertEqual(blocks["communications"]["delivery"], "review")
+            self.assertTrue(blocks["actions"]["canStart"])
+            self.assertFalse(blocks["actions"]["canApprove"])
+            self.assertAlmostEqual(sum(v["value"] for v in blocks["widgets"]["series"]), blocks["summary"]["total"])
+            result = self.call("ask", domain=domain, recordId=selected, question="Tóm tắt toàn bộ")
+            self.assertEqual(len(result["blocks"]["ask"]["records"]), blocks["summary"]["count"])
+        result = self.call("ask", recordId="CM65002", question="CM65061?", site=1, buffer=3)
+        self.assertEqual(result["recordId"], "CM65061")
+        self.assertEqual(result["blocks"]["communications"]["value"], 25)
+        self.assertEqual(self.call("history")["runs"], [])
+        for args in [{"question": ""}, {"question": "X" * 2001}, {"question": "all", "buffer": 51}]:
+            with self.assertRaises(ValueError):
+                self.call("ask", recordId="CM65002", **args)
+        with self.assertRaises(ValueError):
+            self.call("blocks", domain="cx", recordId="CM65061")
+
+    def test_operator_is_not_a_designer(self):
+        headers = Message()
+        headers["X-Studio-Secret"] = "unit-test"
+        headers["X-Studio-Subject"] = "operator"
+        headers["X-Studio-Teams"] = "Studio"
+        headers["X-Studio-Roles"] = "Business Operator"
+        with patch.dict("os.environ", STUDIO_PROXY_SECRET="unit-test"):
+            self.assertTrue(identity(headers, workspace=True, business=True)[0])
+            with self.assertRaises(PermissionError):
+                identity(headers, workspace=True)
+        read = self.call("blocks", recordId="CM65002", role="Viewer")
+        self.assertFalse(read["blocks"]["actions"]["canStart"])
+        self.assertFalse(read["blocks"]["actions"]["canApprove"])
+        run = self.call("start", recordId="CM65002", sectionId="stock")
+        self.assertEqual(run["sectionId"], "stock")
+        with self.assertRaises(Conflict):
+            self.call("start", recordId="CM65002", sectionId="forecast")
+        self.assertEqual(self.call("history")["runs"][0]["sectionId"], "stock")
 
     def test_reject(self):
         self.call("start", recordId="CM65002")

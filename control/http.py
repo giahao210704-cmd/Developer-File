@@ -20,7 +20,7 @@ from .retail_feed import use_feed
 from .storage import Conflict
 
 
-def identity(headers, *, workspace=False, sample=False):
+def identity(headers, *, workspace=False, sample=False, business=False):
     secret = os.getenv("STUDIO_PROXY_SECRET")
     principal = "demo"
     if secret:
@@ -48,7 +48,12 @@ def identity(headers, *, workspace=False, sample=False):
                 raise PermissionError()
             return None, None
         if workspace:
-            if not principal or "Studio Designer" not in roles or "Studio" not in teams:
+            # Business operators may only access the scoped business endpoint.
+            # Snapshot storage, export and other Builder operations remain designer-only.
+            granted = "Studio Designer" in roles or (
+                business and bool(roles & {"Business Viewer", "Business Operator", "Business Approver"})
+            )
+            if not principal or not granted or "Studio" not in teams:
                 raise PermissionError()
             # IAM subject is stable across browsers. DEV remains session-private.
             return hashlib.sha256(("studio:" + principal).encode()).hexdigest(), None
@@ -78,7 +83,8 @@ def authorize(headers, body):
 def dispatch(handler, *, connection_check=False, workspace=False, sample=False):
     token = None
     try:
-        owner, token = identity(handler.headers, workspace=workspace, sample=sample)
+        business = workspace and "business" in parse_qs(urlsplit(handler.path).query)
+        owner, token = identity(handler.headers, workspace=workspace, sample=sample, business=business)
         store = handler.server.runs
         if sample:
             if handler.command == "POST":

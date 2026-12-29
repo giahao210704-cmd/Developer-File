@@ -1620,7 +1620,7 @@ export function Library({ app, section }: { app: App; section: boolean }) {
                   onClick={() => add(kind, id, title)}
                 >
                   <Plus />
-                  {tr(title)}
+                  <span>{tr(title)}</span>
                   <small>
                     {tr(a.name)} · {tr(kind)}
                   </small>
@@ -1629,7 +1629,7 @@ export function Library({ app, section }: { app: App; section: boolean }) {
             })}
             <button className="option" onClick={() => modal('widget')}>
               <Settings2 />
-              {tr('Custom widget')}
+              <span>{tr('Custom widget')}</span>
               <small>
                 {tr('Agent')} · {tr('Widget type')}
               </small>

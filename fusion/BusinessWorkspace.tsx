@@ -1,3 +1,4 @@
+import { BlockTabs, BusinessSummary, SectionList, blockName } from './BusinessSidebar'
 import { WorkspaceSections } from './WorkspaceSections'
 import type { Snapshot } from './retail'
 import { useEffect, useState, useRef, useImperativeHandle, type Ref, type ReactNode } from 'react'
@@ -9,8 +10,6 @@ import {
   ChevronDown,
   X,
   Bell,
-  Settings,
-  PanelRightClose,
   PanelRightOpen,
   Mail,
   Download,
@@ -41,12 +40,20 @@ import { lead, hasPanel } from './systemLink'
 import { deliveryFile } from './framework'
 import { check, saveFile, newMessage, type Message as Communication, type App } from './schema'
 import { go, modal, useStudio } from './store'
-import { tr } from './locale'
+import { tr, locale } from './locale'
 import { FullScreen } from './WorkspaceControls'
 import { ERP, SCM, Art } from './FinancialSupply'
 import { Talent, Pipeline } from './PeopleSales'
 export { isBusiness } from './business'
-type Mode = 'tasks' | 'chat' | 'configure' | 'draft' | 'closed'
+export type Mode =
+  | 'summary'
+  | 'widgets'
+  | 'sections'
+  | 'tasks'
+  | 'chat'
+  | 'configure'
+  | 'draft'
+  | 'closed'
 export type Context = {
   b: Business
   extra: ReactNode
@@ -54,7 +61,7 @@ export type Context = {
   all: boolean
   nav: ReactNode
   tools: ReactNode
-  review: (r: RecordItem) => void
+  review: (r: RecordItem, sectionId?: string) => void
   open: (mode: Mode) => void
 }
 const forms = {
@@ -98,7 +105,7 @@ function explain(b: Business, r: RecordItem = b.selected) {
         ' dự phòng.',
     )
   if (b.domain === 'erp')
-    return name + ' · ' + r.count?.toLocaleString() + ' · ' + t(r.step!, r.task!) + ' · Feb-26'
+    return name + ' · ' + r.count?.toLocaleString(locale()) + ' · ' + t(r.step!, r.task!) + ' · Feb-26'
   if (b.domain === 'cx')
     return (
       name +
@@ -154,6 +161,7 @@ function RunPanel({ b }: { b: Business }) {
           </button>
         )}
       </div>
+      {run.sectionId && <strong>{b.app.widgets.find((w) => w.id === run.sectionId)?.title}</strong>}
       <div className="trace">
         {steps(b)
           .slice(0, b.closed ? 2 : progress + 1)
@@ -169,7 +177,7 @@ function RunPanel({ b }: { b: Business }) {
       </p>
       {run.quantity !== undefined && (
         <p>
-          {t('Quantity', 'Số lượng')} <b>{run.quantity.toLocaleString()}</b>
+          {t('Quantity', 'Số lượng')} <b>{run.quantity.toLocaleString(locale())}</b>
         </p>
       )}
       <small>
@@ -234,15 +242,6 @@ function Tasks({ b, open, review }: Context) {
         >
           <Bell />
         </button>
-        <button
-          aria-label={t('Configure workflow', 'Cấu hình quy trình')}
-          onClick={() => open('configure')}
-        >
-          <Settings />
-        </button>
-        <button aria-label={tr('Close')} onClick={() => open('closed')}>
-          <PanelRightClose />
-        </button>
       </div>
       <div className="tasksList">
         {b.run && !b.notice && (
@@ -268,10 +267,10 @@ function Tasks({ b, open, review }: Context) {
                   <small>
                     {b.domain === 'erp' && <em>{t('Critical', 'Khẩn cấp')}</em>}
                     {email
-                      ? 'Kanban Supplier Performance'
+                      ? tr('Kanban Supplier Performance')
                       : scm
-                        ? 'Kanban Stock Anomalies'
-                        : forms[b.domain] + ' Advisor'}
+                        ? tr('Kanban Stock Anomalies')
+                        : tr(forms[b.domain] + ' Advisor')}
                   </small>
                   <button
                     aria-label={tr('Dismiss') + ' ' + title}
@@ -290,7 +289,14 @@ function Tasks({ b, open, review }: Context) {
                         r.stock +
                         ' / ' +
                         r.target
-                      : explain(b, r)}
+                      : b.domain === 'erp'
+                        ? [
+                            r.count?.toLocaleString(locale()),
+                            t('pending', 'đang chờ'),
+                            '·',
+                            'Feb-26',
+                          ].join(' ')
+                        : explain(b, r)}
                 </p>
                 <button
                   className="bizSolid"
@@ -320,7 +326,7 @@ function Tasks({ b, open, review }: Context) {
         <button aria-label={tr('Communications')} onClick={() => open('draft')}>
           <Mail />
           <span>
-            {b.app.comms[0]?.title || forms[b.domain]}
+            {tr(b.app.comms[0]?.title || forms[b.domain])}
             <small>{t('Summary and next steps', 'Tóm tắt và việc cần làm')}</small>
           </span>
           <ChevronRight />
@@ -342,14 +348,18 @@ function Draft({ b }: { b: Business }) {
             <select value={selected} onChange={(e) => select(Number(e.target.value))}>
               {b.app.comms.map((m, i) => (
                 <option key={m.id} value={i}>
-                  {m.title} · {m.channel}
+                  {tr(m.title)} · {tr(m.channel)}
                 </option>
               ))}
             </select>
           </label>
         </div>
       )}
-      <DraftForm key={message.id} message={message} b={b} />
+      {offline() || b.blocks ? (
+        <DraftForm key={[message.id, b.selected.id, b.buffer].join('.')} message={message} b={b} />
+      ) : (
+        !b.blockError && <p role="status">{tr('Loading')}</p>
+      )}
     </>
   )
 }
@@ -358,15 +368,15 @@ function DraftForm({ b, message }: { b: Business; message: Communication }) {
     (doc) => doc.published && doc.id === message.template && doc.type === message.channel,
   )
   const [text, edit] = useState(() => {
-    const detail = explain(b)
+    const detail = explain(b, b.blocks?.communications.record ?? b.selected)
     const receipt =
       b.run?.transactionId && b.run.record.id === b.selected.id
         ? b.run.transactionId
         : t('For review', 'Để xem xét')
     const parts = template?.sections.map((s) =>
-      s.static || !s.fill ? s.content : [s.content, detail].filter(Boolean).join('\n'),
+      s.static || !s.fill ? s.content : [tr(s.content), detail].filter(Boolean).join('\n'),
     )
-    return [b.app.name, message.content, ...(parts?.length ? parts : [detail]), receipt]
+    return [b.app.name, tr(message.content), ...(parts?.length ? parts : [detail]), receipt]
       .filter(Boolean)
       .join('\n\n')
   })
@@ -380,8 +390,8 @@ function DraftForm({ b, message }: { b: Business; message: Communication }) {
     saveFile(output.name, output.payload, output.mime)
   }
   return (
-    <div className="bizFields">
-      <h3>{message.title}</h3>
+    <div className="bizFields" data-pattern={b.blocks?.communications.patternId}>
+      <h3>{tr(message.title)}</h3>
       {email && (
         <label>
           {t('Recipient', 'Người nhận')}
@@ -494,7 +504,7 @@ function Chat({
 }: {
   send: Ref<(q: string) => boolean>
   b: Business
-  review: (r: RecordItem) => void
+  review: (r: RecordItem, sectionId?: string) => void
   open: (s: Mode) => void
   visible: boolean
 }) {
@@ -506,14 +516,28 @@ function Chat({
     box = useRef<HTMLDivElement>(null),
     task = useRef<number>(0)
   const [jump, mark] = useState(false)
-  useEffect(() => () => window.clearTimeout(task.current), [])
+  const controller = useRef<AbortController | null>(null)
+  const [failed, retry] = useState('')
+  function stop() {
+    window.clearTimeout(task.current)
+    controller.current?.abort()
+    stream(false)
+  }
+  useEffect(
+    () => () => {
+      window.clearTimeout(task.current)
+      controller.current?.abort()
+    },
+    [],
+  )
+
   useEffect(() => {
     if (!visible) return
     const el = box.current
     if (el && end.current) el.scrollTop = el.scrollHeight
     else if (typing) mark(true)
   }, [history, visible, typing])
-  function ask(q: string) {
+  function ask(q: string, repeat = false) {
     if (!b.allowed || b.app.askEnabled === false || !q.trim() || typing) return false
     const match =
       b.records.find(
@@ -524,22 +548,44 @@ function Chat({
     b.pick(match.id)
     const msg = { messageId: id(), text: q.trim(), user: true }
     const reply = { messageId: id(), text: '', user: false }
-    const prev = [...history.slice(-28), msg]
+    const prev = repeat ? history : [...history.slice(-28), msg]
+    retry('')
     write(prev)
     type('')
     stream(true)
     open('chat')
     end.current = true
-    const all = /all|tất cả|toàn bộ|tổng/i.test(q)
-    const answer = (all ? b.records : [match]).map((r) => explain(b, r)).join('\n\n')
-    let n = 0
-    function tick() {
-      n += 7
-      write([...prev, { ...reply, text: answer.slice(0, n) }])
-      if (n >= answer.length) stream(false)
-      else task.current = window.setTimeout(tick, 45)
+    const request = new AbortController()
+    controller.current = request
+    async function answerQuestion() {
+      let records: RecordItem[]
+      try {
+        if (offline()) records = /\ball\b|tất cả|toàn bộ|tổng|すべて|جميع/i.test(q) ? b.records : [match]
+        else {
+          const context = await b.readBlocks(match.id, request.signal, q.trim())
+          if (request.signal.aborted) return
+          records = context.blocks.ask.records
+          b.pick(context.recordId)
+        }
+      } catch {
+        if (!request.signal.aborted) {
+          stream(false)
+          retry(q)
+        }
+        return
+      }
+      const answer = records.map((r) => explain(b, r)).join('\n\n')
+      let n = 0
+      function tick() {
+        if (request.signal.aborted) return
+        n += 7
+        write([...prev, { ...reply, text: answer.slice(0, n) }])
+        if (n >= answer.length) stream(false)
+        else task.current = window.setTimeout(tick, 45)
+      }
+      tick()
     }
-    task.current = window.setTimeout(tick, 180)
+    void answerQuestion()
     return true
   }
   useImperativeHandle(send, () => ask)
@@ -562,7 +608,12 @@ function Chat({
         {typing && history.at(-1)?.user && (
           <small>{t('Preparing an answer', 'Đang chuẩn bị câu trả lời')}</small>
         )}
-        {!typing && (
+        {!typing && failed && (
+          <button className="bizSolid" onClick={() => ask(failed, true)}>
+            {t('Could not load the answer. Retry', 'Chưa lấy được dữ liệu. Thử lại')}
+          </button>
+        )}
+        {!typing && !failed && (
           <>
             <button
               className="bizSolid"
@@ -588,12 +639,7 @@ function Chat({
         </button>
       )}
       {typing && (
-        <button
-          onClick={() => {
-            clearTimeout(task.current)
-            stream(false)
-          }}
-        >
+        <button onClick={stop}>
           <Square />
           {t('Stop response', 'Dừng trả lời')}
         </button>
@@ -657,16 +703,18 @@ function Desk({
   const [mode, open] = useState<Mode>(
     !offline() && sessionStorage.getItem(b.key + '.reopen')
       ? 'tasks'
-      : light || window.innerWidth <= 950
+      : window.innerWidth <= 950 || (light && window.innerWidth < 1220)
         ? 'closed'
-        : 'tasks',
+        : light && app.summary && allowed
+          ? 'summary'
+          : 'tasks',
   )
   const [search, input] = useState('')
   const questions = useRef<(q: string) => boolean>(null)
-  function review(record: RecordItem) {
+  function review(record: RecordItem, sectionId?: string) {
     b.pick(record.id)
     open('tasks')
-    if (b.canStart && !b.busy) void b.send('start', record)
+    if (b.canStart && !b.busy) void b.send('start', record, sectionId)
     else b.show(true)
   }
   const nav = (
@@ -730,7 +778,7 @@ function Desk({
       <button
         aria-label={tr('Priority Actions')}
         title={tr('Priority Actions')}
-        onClick={() => open(mode === 'closed' ? 'tasks' : 'closed')}
+        onClick={() => open(mode === 'tasks' ? 'closed' : 'tasks')}
       >
         <PanelRightOpen />
       </button>
@@ -753,7 +801,7 @@ function Desk({
       <Art />
       <header className="bizHead">
         <div>
-          <h1>{app.name}</h1>
+          <h1>{tr(app.name)}</h1>
           {domain === 'erp' ? (
             <small>Cost Organization: ZCST-Vision Ops, Cost Book: ZCST-Vision Ops, Period: Feb-26</small>
           ) : (
@@ -825,25 +873,12 @@ function Desk({
         )}
       </div>
       <aside className="bizSide" hidden={mode === 'closed'}>
-        {mode !== 'tasks' && (
-          <div className="bizRow">
-            <button aria-label={tr('Priority Actions')} onClick={() => open('tasks')}>
-              <ArrowLeft />
-            </button>
-            <h3>
-              {mode === 'chat'
-                ? 'Ask Oracle'
-                : mode === 'draft'
-                  ? tr('Communications')
-                  : tr('Workflows')}
-            </h3>
-            <button
-              aria-label={tr('Close')}
-              onClick={() => open(light || window.innerWidth <= 950 ? 'closed' : 'tasks')}
-            >
-              <X />
-            </button>
-          </div>
+        <BlockTabs b={b} open={open} mode={mode} />
+        {mode !== 'tasks' && mode !== 'chat' && <h3 className="blockTitle">{blockName(mode)}</h3>}
+        {b.blockError && !b.error && (
+          <button className="bizSolid" role="alert" onClick={() => void b.refreshBlocks()}>
+            {t('Workspace data unavailable. Retry', 'Chưa tải được dữ liệu. Thử lại')}
+          </button>
         )}
         {b.error && (
           <button className="bizSolid" role="alert" onClick={() => void b.send('load')}>
@@ -865,15 +900,21 @@ function Desk({
             </small>
           )
         )}
-        {mode === 'tasks' && (
+        {mode === 'summary' && allowed && <BusinessSummary {...c} />}
+        {(mode === 'sections' || mode === 'widgets') && allowed && (
+          <SectionList b={b} review={review} widgets={mode === 'widgets'} showAll={showAll} />
+        )}
+        {mode === 'tasks' && allowed && (
           <>
             <RunPanel b={b} />
             <Tasks {...c} />
           </>
         )}
-        <Chat send={questions} b={b} review={review} open={open} visible={mode === 'chat'} />
+        {allowed && (
+          <Chat send={questions} b={b} review={review} open={open} visible={mode === 'chat'} />
+        )}
         {mode === 'configure' && <Configure {...c} />}
-        {mode === 'draft' && <Draft b={b} />}
+        {mode === 'draft' && allowed && <Draft b={b} />}
       </aside>
     </section>
   )

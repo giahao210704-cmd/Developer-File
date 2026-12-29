@@ -15,8 +15,8 @@ import { BarChart, FunnelChart, ScatterChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import data from '../data/pillars.json'
-import { t, useSaved } from './business'
-import { tr } from './locale'
+import { t, useSaved, departments as jobs } from './business'
+import { locale, tr } from './locale'
 import type { Context } from './BusinessWorkspace'
 import { useQuietMotion } from './motion'
 
@@ -39,7 +39,6 @@ const plans = [
   'Operations Manager',
   'Regional Sales Director',
 ]
-const jobs = ['Operations', 'Engineering', 'Sales', 'Finance']
 const assignment = [
   0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 9, 9, 9, 9, 9,
   9, 9,
@@ -93,7 +92,7 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
     <div className="people">
       <div className="bizTop">
         {nav}
-        <h1>{b.app.name}</h1>
+        <h1>{tr(b.app.name)}</h1>
         {tools}
         <button
           onClick={() => {
@@ -151,7 +150,7 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
               <option value="">{t('Actions', 'Thao tác')}</option>
               {groups.map((s, i) => (
                 <option key={s} value={i}>
-                  {s}
+                  {tr(s)}
                 </option>
               ))}
             </select>
@@ -174,7 +173,7 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
           <div className="peopleFilters">
             {['', ...jobs].map((s) => (
               <button key={s} aria-pressed={s === department} onClick={() => filter(s)}>
-                {s || t('All departments', 'Mọi phòng ban')}
+                {s ? tr(s) : t('All departments', 'Mọi phòng ban')}
               </button>
             ))}
             <span>
@@ -188,8 +187,8 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
               {people.map((r) => (
                 <button key={r.id} onClick={() => toggle(r.id)} aria-pressed={chosen.includes(r.id)}>
                   <strong>{r.name}</strong>
-                  <span>{jobs[+r.id % 4]}</span>
-                  <span>{groups[key(+r.id)]}</span>
+                  <span>{tr(jobs[+r.id % 4])}</span>
+                  <span>{tr(groups[key(+r.id)])}</span>
                   <MoreHorizontal />
                 </button>
               ))}
@@ -209,7 +208,7 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
                     }}
                   >
                     <h4>
-                      {g}{' '}
+                      {tr(g)}{' '}
                       <span>
                         {set.length} / {((100 * set.length) / people.length).toFixed(1)}%
                       </span>
@@ -218,6 +217,7 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
                       {set.map((r) => (
                         <button
                           draggable
+                          title={r.name + ' · ' + tr(jobs[+r.id % 4])}
                           key={r.id}
                           onDragStart={(e) =>
                             e.dataTransfer.setData('application/x-fusion-person', r.id)
@@ -233,7 +233,7 @@ export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
                           </b>
                           <span>
                             {r.name}
-                            <small>{jobs[+r.id % 4]}</small>
+                            <small>{tr(jobs[+r.id % 4])}</small>
                           </span>
                         </button>
                       ))}
@@ -437,7 +437,7 @@ export function Pipeline({ b, nav, tools, review, extra, all, panel }: Context) 
       <div className="bizTop">
         {nav}
         <ChartScatter />
-        <h1>{b.app.name}</h1>
+        <h1>{tr(b.app.name)}</h1>
         <nav>
           {['Data', 'Visualize', 'Present'].map((s, i) => (
             <button key={s} aria-pressed={i === tab} onClick={() => set(i)}>
@@ -489,8 +489,21 @@ export function Pipeline({ b, nav, tools, review, extra, all, panel }: Context) 
       )}
       <div className="dealMetrics" hidden={all || !panel(0)}>
         {[
-          ['Open Opportunity Revenue', '$' + open.toFixed(2) + 'M'],
-          ['Quoted Opportunity Revenue', '$' + totals[3].toFixed(2) + 'M'],
+          [
+            'Open Opportunity Revenue',
+            '$' +
+              open.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
+              'M',
+          ],
+          [
+            'Quoted Opportunity Revenue',
+            '$' +
+              totals[3].toLocaleString(locale(), {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }) +
+              'M',
+          ],
           ['# of Open Opportunities', String(deals.length)],
           ['Average Win Probability', probability.toFixed(2) + '%'],
         ].map(([l, v], i) => (

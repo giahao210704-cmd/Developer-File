@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import oracledb
 
+from .business_blocks import manifest
 from .personas import app_access
 from . import workspace, speech_jobs, pillars
 
@@ -196,6 +197,7 @@ def applications(handler, owner, store):
         app = json.loads(handler.rfile.read(size))
         validate(app)
         app_access(handler.headers, app, "Update")
+        blocks = manifest(app)
         params.update(
             sid=secrets.token_hex(16),
             appid=app["id"],
@@ -210,7 +212,7 @@ def applications(handler, owner, store):
                 "VALUES (:sid,:owner,:appid,:title,:payload)",
                 params,
             )
-        return {"storage": store.backend, "snapshot": params["sid"]}
+        return {"storage": store.backend, "snapshot": params["sid"], **blocks}
     volume = workspace.volume(store)
     with store.transaction() as cur:
         if "snapshot" in query:
@@ -226,7 +228,7 @@ def applications(handler, owner, store):
                 raise PermissionError()
             app = json.loads(row[0].read() if hasattr(row[0], "read") else row[0])
             app_access(handler.headers, app, "Read")
-            return {"storage": store.backend, "app": app}
+            return {"storage": store.backend, "app": app, **manifest(app)}
         offset = int(query.get("offset", ["0"])[0])
         if not 0 <= offset <= 1000000:
             raise ValueError()

@@ -1472,12 +1472,30 @@ button.systemMenu,
   overflow-wrap: anywhere;
 }
 .areaLibrary .option {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-content: center;
+  gap: 5px 9px;
   min-width: 0;
-  min-height: 94px;
+  min-height: 90px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
+.areaLibrary .option svg {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.areaLibrary .option small {
+  grid-column: 2;
+  line-height: 1.5;
+}
+.architecture .businessCreate {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
 .systemPicker .addLayer,
-.systemsPage button.addBusinessSection {
+.architecture button.addBusinessSection {
   width: fit-content;
   font-size: 13px;
   min-height: 34px;
@@ -1694,5 +1712,455 @@ button.systemMenu,
   .workspaceSections,
   .linkedSection {
     animation: none;
+  }
+}
+
+/* The business inspector reserves a column alongside the canvas. */
+.biz {
+  --block-width: clamp(332px, 24vw, 422px);
+  --side-gap: 14px;
+}
+@media (min-width: 951px) {
+  .biz:is(.erp, .scm):not(.noPanel) {
+    grid-template-columns: minmax(0, 1fr) var(--block-width);
+  }
+}
+@media (min-width: 1220px) {
+  .biz:is(.talent, .cx):not(.noPanel) {
+    grid-template-columns: minmax(0, 1fr) var(--block-width);
+  }
+  .biz:is(.talent, .cx) .bizSide {
+    position: relative;
+    inset: auto;
+    width: auto;
+    box-shadow: none;
+  }
+  .biz:not(.noPanel) .peopleWork {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .biz:not(.noPanel) .people .bizTop {
+    flex-wrap: wrap;
+  }
+}
+@media (min-width: 1220px) and (max-width: 1570px) {
+  .biz:not(.noPanel) .dealGraphs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.biz .bizSide {
+  min-width: 0;
+  container-type: inline-size;
+  padding: 0 16px 16px;
+  gap: var(--side-gap);
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 400;
+  text-align: start;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.biz :is(.bizSide, .workspaceSections) :is(button, small, p, h3, strong, label, span) {
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.biz .bizSide button {
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.biz :is(.bizSide, .workspaceSections) button svg {
+  flex-shrink: 0;
+}
+.biz .bizSide h3 {
+  line-height: 1.4;
+  font-size: 15px;
+  font-weight: 650;
+  margin: 0;
+}
+.biz .bizSide .bizBlocks {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 3;
+  background: var(--side);
+  border-bottom: 1px solid var(--rule);
+  padding-block: 12px 14px;
+  flex: none;
+}
+.bizBlockHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.bizBlockHead strong {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.bizBlockHead span {
+  font-size: 12px;
+  color: var(--muted);
+  margin-inline-end: auto;
+}
+.biz .bizBlockHead button {
+  display: grid;
+  place-items: center;
+}
+.biz .blockTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 5px;
+}
+.biz .blockTabs button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 9px 3px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  font-weight: 500;
+  gap: 6px;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.biz .blockTabs svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.65;
+}
+.biz .blockTabs button span {
+  text-wrap: balance;
+}
+.biz :is(.blockTabs, .bizBlockHead) button[aria-pressed='true'] {
+  background: color-mix(in srgb, #6ac8d8 17%, var(--side));
+  border-color: #74cad478;
+  color: #fff;
+}
+.biz .blockTabs button[aria-pressed='true'] svg {
+  color: #94e4e8;
+}
+.biz .blockTabs button:disabled {
+  opacity: 0.48;
+}
+.biz .blockBody,
+.biz .bizFields {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+  animation: bizEnter 0.2s ease-out both;
+}
+.biz .blockBody {
+  flex: 1;
+  min-height: 275px;
+}
+.biz .blockMetric,
+.biz .blockDetails,
+.biz .blockFocus {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: var(--task);
+  border-radius: 8px;
+  padding: 14px 15px;
+  border: 1px solid var(--rule);
+}
+.biz .blockMetric > strong {
+  font-size: clamp(24px, 9cqw, 32px);
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+  font-weight: 650;
+}
+.biz .blockMetric > strong small {
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.biz .blockMetric > span:first-child,
+.biz .blockDetails > strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+}
+.biz .blockMetric > span:last-child,
+.biz .blockBody small,
+.biz .configStage small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  display: block;
+  margin-top: 3px;
+}
+.biz .blockRecords {
+  flex: 1;
+  min-height: 100px;
+  overflow: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.biz .blockRecords button {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 11px;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 500;
+}
+.biz .blockRecords button.slotChoice {
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+}
+.biz .blockRecords button.slotChoice svg:first-child {
+  color: #9adee3;
+}
+.biz .blockRecords button[aria-pressed='true'] {
+  background: #93ccd817;
+  box-shadow: inset 2px 0 #e2b365;
+}
+.biz .blockRecords i {
+  height: 5px;
+  background: #adc9c929;
+  border-radius: 5px;
+  grid-column: 1/-1;
+  display: block;
+}
+.biz .blockRecords i i {
+  background: #72c9c7;
+  transition: width 0.25s;
+}
+.biz .blockFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.biz .blockFoot .bizSolid {
+  margin: 0;
+  flex: 1 1 120px;
+  justify-content: center;
+  font-size: 13px;
+  padding: 9px;
+}
+.biz .blockDetails .bizSolid {
+  width: 100%;
+  margin-top: 5px;
+  justify-content: center;
+}
+.biz .bizSide :is(.bizFields, .tasksList) {
+  min-width: 0;
+}
+.biz .bizFields :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: 5px;
+  line-height: 1.55;
+}
+.biz .bizFields .bizSolid {
+  margin: 0;
+  justify-content: center;
+}
+.biz .bizFields .configStage {
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+  font-size: 13px;
+}
+.biz .bizSide .bizTask strong {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.biz .bizSide .bizTask p {
+  line-height: 1.55;
+  font-size: 13px;
+}
+.biz .bizSide .bizTask small {
+  line-height: 1.5;
+}
+.biz .bizSide .bizChat p {
+  white-space: pre-line;
+  line-height: 26px;
+  font-size: 16px;
+}
+.biz .bizSide .bizInput {
+  flex-shrink: 0;
+}
+.biz .bizSide .bizComms button span {
+  line-height: 1.55;
+  text-align: start;
+}
+.biz .bizSide :is(.bizFields, .bizTask, .bizComms, .businessRun, .configStage) svg {
+  flex-shrink: 0;
+}
+.biz .workspaceSections .linkedSection footer button span {
+  overflow-wrap: anywhere;
+}
+.biz .areaLibrary .option {
+  line-height: 1.45;
+}
+@container (max-width:294px) {
+  .biz .blockTabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .biz .blockTabs button {
+    flex-direction: row;
+    font-size: 12px;
+    text-align: start;
+    justify-content: flex-start;
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 720px) {
+  .biz .bizSide {
+    --side-gap: 10px;
+  }
+  .biz .blockTabs button {
+    padding-block: 6px;
+    gap: 4px;
+  }
+  .biz .bizBlockHead {
+    margin-bottom: 6px;
+  }
+  .biz .bizSide .bizBlocks {
+    padding-block: 7px;
+  }
+  .biz .bizSide .tasksList {
+    min-height: 176px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .biz .bizSide * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Shared type and spacing for the layer picker, catalog and workspace cards. */
+.redFrame :is(.systemPicker, .catalogPage, .areaLibrary, .workspaceSections, .bizSide) {
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+}
+.redFrame
+  :is(.layerLinks, .areaLibrary, .linkChoices, .archLinks, .archAgents, .workspaceShelf, .modelGrid)
+  :is(button, h3, strong, small, span) {
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.redFrame :is(.systemPicker, .archAgents, .archLinks, .modelGrid) svg {
+  flex-shrink: 0;
+}
+.redFrame .catalogPage .modelGrid button span {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.redFrame .catalogPage .modelGrid button h3 {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.redFrame .catalogPage .modelGrid button :is(small, span) {
+  font-size: 12px;
+}
+.redFrame .catalogPage .archAgents > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 194px), 1fr));
+}
+.redFrame .catalogPage .archAgents button {
+  justify-content: flex-start;
+  text-align: start;
+  gap: 10px;
+}
+.redFrame .archAgents button svg:last-child {
+  margin-inline-start: auto;
+}
+.redFrame .systemPicker .layerLinks button {
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 46px;
+}
+.redFrame .systemHeading > div {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.biz .blockMetric > strong small {
+  display: inline;
+  font-weight: 500;
+  font-size: 14px;
+}
+.biz .blockRecords button > small {
+  margin: 0;
+  text-align: end;
+}
+.biz .nineBox article button {
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 4px;
+}
+.biz .nineBox article button :is(span, small) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: inherit;
+  line-height: 1.4;
+}
+.biz .nineBox article button small {
+  font-size: 11px;
+}
+.biz .nineBox article > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+}
+.biz .nineBox article:nth-child(10) > div {
+  grid-template-columns: 1fr;
+}
+.biz .nineBox article h4 {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  line-height: 1.45;
+}
+.biz .nineBox article h4 span {
+  margin-inline-start: 0;
+  white-space: nowrap;
+}
+.biz .bizSide .bizTask .bizRow {
+  align-items: flex-start;
+}
+.biz .bizSide .bizTask .bizRow small {
+  min-height: 30px;
+  line-height: 1.55;
+  padding-block-start: 4px;
+}
+@media (max-width: 760px) {
+  .redFrame .catalogPage .archLinks {
+    grid-template-columns: 1fr;
+  }
+  .biz .bizSide {
+    width: min(100%, 408px);
+  }
+  .biz .bizSide .bizBlocks {
+    padding-top: 10px;
+  }
+  .biz .blockTabs button {
+    padding-block: 8px;
+  }
+  .biz .blockTabs button span {
+    font-size: 12px;
   }
 }

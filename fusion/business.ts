@@ -1,8 +1,10 @@
 import type { App } from './schema'
 import { useEffect, useState, useRef } from 'react'
 import { z } from 'zod'
+import { useQuery } from '@tanstack/react-query'
 import fixture from '../data/pillars.json'
 import { locale, tr } from './locale'
+export const departments = ['Operations', 'Engineering', 'Sales', 'Finance']
 export const businessRoutes = ['erp', 'scm', 'talent', 'cx'] as const
 export type Domain = (typeof businessRoutes)[number]
 export const isBusiness = (s: string): s is Domain => businessRoutes.some((d) => s === d)
@@ -45,6 +47,7 @@ export const runSchema = z.object({
   domain: z.enum(businessRoutes),
   site: z.number().int().nonnegative(),
   appId: z.string().optional(),
+  sectionId: z.string().optional(),
   version: z.number().optional(),
   status: z.enum(['read', 'calculate', 'waiting', 'approved', 'rejected']),
   revision: z.number(),
@@ -56,6 +59,39 @@ export const runSchema = z.object({
   approver: z.string(),
 })
 export type Run = z.infer<typeof runSchema>
+const projection = z.object({
+  domain: z.enum(businessRoutes),
+  recordId: z.string(),
+  site: z.number().int(),
+  buffer: z.number().int(),
+  blocks: z.object({
+    ask: z.object({ patternId: z.literal('business.answer'), records: z.array(item).min(1) }),
+    summary: z.object({
+      patternId: z.literal('business.summary'),
+      total: z.number(),
+      count: z.number().int(),
+      unit: z.string(),
+    }),
+    sections: z.object({ patternId: z.literal('business.section'), agent: z.string(), record: item }),
+    widgets: z.object({
+      patternId: z.string(),
+      series: z.array(z.object({ id: z.string(), value: z.number() })),
+    }),
+    actions: z.object({
+      patternId: z.literal('business.approval'),
+      workflow: z.string(),
+      steps: z.array(z.string()),
+      canStart: z.boolean(),
+      canApprove: z.boolean(),
+    }),
+    communications: z.object({
+      patternId: z.literal('business.draft'),
+      record: item,
+      value: z.number(),
+      delivery: z.literal('review'),
+    }),
+  }),
+})
 const schema = z.object({
   records: z.array(item),
   patternId: z.string(),
@@ -119,17 +155,46 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
   const pending = !!run && !closed
   const scope = useRef(new AbortController())
   const [retrying, reconnect] = useState(false)
-  async function call(body: object) {
+  async function call(body: object, signal?: AbortSignal) {
     const req = await fetch('/api/fusion/applications?business=' + d, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...body, site }),
-      signal: AbortSignal.any([scope.current.signal, AbortSignal.timeout(15000)]),
+      signal: AbortSignal.any([
+        scope.current.signal,
+        AbortSignal.timeout(15000),
+        ...(signal ? [signal] : []),
+      ]),
     })
     if (!req.ok) throw Error(String(req.status))
     return req.json()
   }
-  async function send(cmd: string, record = selected) {
+  async function readBlocks(recordId: string, signal: AbortSignal, question?: string) {
+    const data = projection.parse(
+      await call({ command: question ? 'ask' : 'blocks', recordId, buffer, question }, signal),
+    )
+    if (
+      data.domain !== d ||
+      data.site !== site ||
+      data.buffer !== buffer ||
+      (!question && data.recordId !== recordId) ||
+      data.blocks.sections.record.id !== data.recordId ||
+      data.blocks.communications.record.id !== data.recordId ||
+      data.blocks.widgets.patternId !== d + '.metrics'
+    )
+      throw Error('Unexpected business context')
+    return data
+  }
+  const projectionQuery = useQuery({
+    queryKey: ['business-blocks', d, site, selected.id, buffer, app.id, version],
+    queryFn: ({ signal }) => readBlocks(selected.id, signal),
+    enabled: allowed && !offline() && !loading,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+  async function send(cmd: string, record = selected, sectionId?: string) {
     if (!allowed && cmd === 'start') return
     if (lock.current || offline() || (cmd === 'start' && !!error)) return
     if (cmd === 'start' && pending) {
@@ -159,6 +224,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
           runId: rid,
           revision: run?.revision,
           recordId: record.id,
+          sectionId,
           buffer,
           appId,
           version,
@@ -227,6 +293,10 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
   }, [retrying, busy])
   return {
     ...snapshot,
+    blocks: allowed ? projectionQuery.data?.blocks : undefined,
+    blockError: projectionQuery.isError,
+    refreshBlocks: projectionQuery.refetch,
+    readBlocks,
     app,
     version,
     allowed,

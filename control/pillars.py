@@ -6,6 +6,7 @@ import secrets
 import time
 from pathlib import Path
 
+from .business_blocks import read_blocks
 from .storage import Conflict
 
 FIXTURE = json.loads((Path(__file__).resolve().parents[1] / "data" / "pillars.json").read_text())
@@ -45,7 +46,7 @@ def handle(handler, owner, store, domain):
     if not 0 < size <= 8192 or handler.headers.get("Sec-Fetch-Site") == "cross-site":
         raise PermissionError()
     data = json.loads(handler.rfile.read(size))
-    if not isinstance(data, dict) or data.get("command") not in ("load","start","advance","status","approve","reject","history"):
+    if not isinstance(data, dict) or data.get("command") not in ("load","blocks","ask","start","advance","status","approve","reject","history"):
         raise ValueError()
     if data["command"] == "history":
         # Scope every history read to the owner resolved by the authenticated request.
@@ -58,7 +59,7 @@ def handle(handler, owner, store, domain):
                 if domain != "all" and run["domain"] != domain:
                     continue
                 entry = {key:run[key] for key in ("domain","site","status","runId","revision","history",
-                         "quantity","transactionId","appId","version") if key in run}
+                         "quantity","transactionId","appId","version","sectionId") if key in run}
                 entry["recordId"] = run["record"]["id"]
                 result.append(entry)
         result.sort(key=lambda r:r["history"][-1][1], reverse=True)
@@ -70,6 +71,8 @@ def handle(handler, owner, store, domain):
     if type(site) != int or not 0 <= site < (len(FIXTURE["sites"]) if domain == "scm" else 1):
         raise ValueError()
     rows = records(domain, site)
+    if data["command"] in ("blocks", "ask"):
+        return read_blocks(domain, site, rows, data, permission(handler.headers, "Operator"), approve)
     if data["command"] == "load":
         return {"patternId": domain + ".records", "records":rows, "canApprove":approve,
                 "canStart":permission(handler.headers,"Operator"), "storage":store.backend}
@@ -89,7 +92,17 @@ def handle(handler, owner, store, domain):
             run = json.loads(row[0].read() if hasattr(row[0],"read") else row[0])
             if run["site"] != site or run["domain"] != domain:
                 raise PermissionError()
-            if cmd == "status" or (cmd == "start" and run["record"]["id"] == data["recordId"]):
+            if cmd == "status":
+                return run
+            if cmd == "start":
+                if not permission(handler.headers, "Operator"):
+                    raise PermissionError()
+                if (run["record"]["id"] != data["recordId"]
+                        or run["buffer"] != data.get("buffer", run["buffer"])
+                        or run.get("appId", "") != data.get("appId", "")
+                        or run.get("version", 0) != data.get("version", 0)
+                        or run.get("sectionId", "") != data.get("sectionId", "")):
+                    raise Conflict()
                 return run
         elif cmd == "start":
             if not permission(handler.headers, "Operator"):
@@ -104,7 +117,10 @@ def handle(handler, owner, store, domain):
             if (not isinstance(app_id, str) or not re.fullmatch("[A-Za-z0-9_-]{0,64}", app_id)
                     or type(version) != int or not 0 <= version <= 2**31-1):
                 raise ValueError()
-            run = dict(domain=domain,site=site,runId=rid,revision=1,record=item,buffer=buffer,
+            section_id = data.get("sectionId", "")
+            if not isinstance(section_id, str) or not re.fullmatch("[A-Za-z0-9_-]{0,64}", section_id):
+                raise ValueError()
+            run = dict(sectionId=section_id,domain=domain,site=site,runId=rid,revision=1,record=item,buffer=buffer,
                        appId=app_id, version=version,
                        patternId="business.approval",status="read",
                        approver="Business Approver",history=[["read",int(time.time())]])

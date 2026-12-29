@@ -266,6 +266,40 @@ class RedwoodUI(unittest.TestCase):
                                 .projects.map(p=>p.draft.business).filter(Boolean)""")
         self.assertCountEqual(domains, ["erp", "scm"])
 
+    def test_business_sidebar_and_server_versions(self):
+        p = self.p
+        for domain, count in [("erp", 4), ("scm", 4), ("talent", 2), ("cx", 2)]:
+            with self.subTest(domain=domain):
+                p.goto(self.url + domain + "/")
+                panel = p.locator(".bizSide")
+                expect(panel.locator(".blockTabs button")).to_have_count(6)
+                panel.locator("[data-block=summary]").click()
+                expect(panel.locator("[data-pattern='business.summary']")).to_be_visible()
+                panel.locator(".blockRecords button").nth(1).click()
+                expect(panel.locator(".blockRecords button").nth(1)).to_have_attribute("aria-pressed", "true")
+                panel.locator("[data-block=sections]").click()
+                expect(panel.locator(".slotChoice")).to_have_count(count)
+                panel.locator(".slotChoice").last.click()
+                expect(p.locator(".linkedSection")).to_have_count(count)
+                panel.locator("[data-block=widgets]").click()
+                expect(panel.locator(".slotChoice")).to_have_count(count)
+                panel.locator("[data-block=draft]").click()
+                expect(panel.locator("[data-pattern='business.draft'] textarea")).to_have_value(re.compile(".+"))
+                panel.locator("[data-block=chat]").click()
+                expect(panel.locator(".bizChat")).to_be_visible()
+                panel.locator("[data-block=tasks]").click()
+                expect(panel.locator(".bizTask").first).to_be_visible()
+                panel.get_by_role("button", name="Application versions").click()
+                with p.expect_response(lambda r:r.request.method=="POST" and r.url.endswith("/api/fusion/applications")) as saved:
+                    self.click("Save version")
+                self.assertEqual(saved.value.status, 200)
+                result = saved.value.json()
+                self.assertEqual(len(result["blocks"]), 6)
+                self.assertEqual(len(result["blocks"]["widgets"]), count)
+                snap = p.request.get(self.url + "api/fusion/applications?snapshot=" + result["snapshot"]).json()
+                self.assertEqual(result["blocks"], snap["blocks"])
+                self.assertEqual(snap["app"]["business"], domain)
+
     def test_requisition_recovery(self):
         p = self.p
         p.goto(self.url + "scm/")
