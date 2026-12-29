@@ -121,7 +121,7 @@ export function ERP({ b, review, extra, all, panel }: Context) {
   return (
     <>
       <div className="bizSummary" hidden={!b.app.summary}>
-        {t('Period close', 'Đóng kỳ')} · Feb-26 · {open.length}{' '}
+        {t('Period close', 'Đóng kỳ')} · {data.periods[0]} · {open.length}{' '}
         {t('open categories', 'nhóm còn tồn đọng')} ·{' '}
         <b>{open.reduce((sum, r) => sum + (r.count ?? 0), 0).toLocaleString(locale())}</b>{' '}
         {t('pending transactions', 'giao dịch chờ xử lý')}.
@@ -155,7 +155,7 @@ export function ERP({ b, review, extra, all, panel }: Context) {
                 >
                   <span>
                     <strong>{label(r)}</strong>
-                    <small>{r.id} · Feb-26</small>
+                    <small>{r.id} · {data.periods[0]}</small>
                   </span>
                   <em className={r.transactionId ? 'gain' : ''}>
                     {r.transactionId ? t('Posted', 'Đã hạch toán') : r.count?.toLocaleString(locale())}
@@ -169,7 +169,7 @@ export function ERP({ b, review, extra, all, panel }: Context) {
               <h3>
                 {sectionTitle(b.app, b.domain, 2, t('Subledger Period Status', 'Trạng thái sổ phụ'))}
               </h3>
-              <h2>{t('Period', 'Kỳ')} · Feb-26</h2>
+              <h2>{t('Period', 'Kỳ')} · {data.periods[0]}</h2>
               {['General Ledger', 'Account Payables', 'Account Receivables', 'Cost Accounting'].map(
                 (s) => (
                   <button className="bizRecord" key={s} onClick={() => select(s === ledger ? '' : s)}>

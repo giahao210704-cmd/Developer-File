@@ -116,7 +116,15 @@ function explain(b: Business, r: RecordItem = b.selected) {
         ' dự phòng.',
     )
   if (b.domain === 'erp')
-    return name + ' · ' + r.count?.toLocaleString(locale()) + ' · ' + t(r.step!, r.task!) + ' · Feb-26'
+    return (
+      name +
+      ' · ' +
+      r.count?.toLocaleString(locale()) +
+      ' · ' +
+      t(r.step!, r.task!) +
+      ' · ' +
+      fixture.periods[0]
+    )
   if (b.domain === 'cx')
     return (
       name +
@@ -234,8 +242,12 @@ function RunPanel({ b }: { b: Business }) {
         <code>{run.runId}</code>
         {run.history.map(([step, when]) => (
           <p key={step}>
-            {new Date(when * 1000).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} ·{' '}
-            {step}
+            {new Date(when * 1000).toLocaleTimeString(locale())} ·{' '}
+            {step === 'approved'
+              ? t('Approved', 'Đã duyệt')
+              : step === 'rejected'
+                ? t('Rejected', 'Đã từ chối')
+                : (steps(b)[['read', 'calculate', 'waiting'].indexOf(step)] ?? step)}
           </p>
         ))}
       </details>
@@ -243,13 +255,28 @@ function RunPanel({ b }: { b: Business }) {
   )
 }
 function Tasks({ b, open, review }: Context) {
-  const [dismiss, hide] = useSaved<string[]>(b.key + 'dismiss', [])
+  const [localDismissed, saveLocal] = useSaved<string[]>(b.key + '.reminders', [])
+  const dismiss = offline() ? localDismissed : b.dismissed
+  const locked = !offline() && (b.busy || b.loading || !!b.error || !b.allowed)
   const scm = b.domain === 'scm'
   const [filter, search] = useState('')
-  const all = b.records.slice(0, scm || b.domain === 'erp' ? 3 : 5)
-  const tasks = [...all, ...(scm ? all.slice(0, 2) : [])]
-    .map((r, i) => ({ r, i }))
-    .filter(({ i, r }) => !dismiss.includes(String(i)) && (!r.transactionId || (scm && i > 2)))
+  const [limit, expand] = useState(5)
+  const query = filter.trim().toLocaleLowerCase(locale())
+  const tasks = [
+    ...b.records
+      .filter((r) => !r.transactionId)
+      .map((r) => ({ r, email: false, key: 'review:' + r.id })),
+    ...(scm ? b.records.slice(0, 2).map((r) => ({ r, email: true, key: 'email:' + r.id })) : []),
+  ].filter(({ key }) => !dismiss.includes(key))
+  const matches = tasks.filter(({ r }) => label(r).toLocaleLowerCase(locale()).includes(query))
+  function change(key?: string) {
+    if (!key) {
+      search('')
+      expand(5)
+    }
+    if (offline()) saveLocal(key ? [...dismiss, key] : [])
+    else void b.changeReminder(key)
+  }
   return (
     <>
       <div className="bizRow">
@@ -258,10 +285,9 @@ function Tasks({ b, open, review }: Context) {
         </h3>
         <button
           aria-label={t('Reset reminders', 'Hiện lại nhắc việc')}
-          onClick={() => {
-            hide([])
-            search('')
-          }}
+          title={t('Reset reminders', 'Hiện lại nhắc việc')}
+          disabled={locked || (!dismiss.length && !filter)}
+          onClick={() => change()}
         >
           <Bell />
         </button>
@@ -272,77 +298,92 @@ function Tasks({ b, open, review }: Context) {
             {t('Last decision', 'Quyết định gần nhất')} · {b.run.record.id}
           </button>
         )}
-        {tasks.length > 4 && b.domain !== 'scm' && (
-          <input placeholder={tr('Search')} value={filter} onChange={(e) => search(e.target.value)} />
+        {b.records.length > 4 && (
+          <input
+            type="search"
+            aria-label={tr('Search')}
+            placeholder={tr('Search')}
+            value={filter}
+            onChange={(e) => {
+              search(e.target.value)
+              expand(5)
+            }}
+          />
         )}
-        {tasks
-          .filter(({ r }) => label(r).toLowerCase().includes(filter.toLowerCase()))
-          .map(({ r, i }) => {
-            const email = scm && i > 2
-            const title = email
-              ? t('Delivery performance review for ', 'Đánh giá giao hàng của ') + r.supplier
-              : scm
-                ? r.id
-                : label(r)
-            return (
-              <article className="bizTask" key={i}>
-                <div className="bizRow">
-                  <small>
-                    {b.domain === 'erp' && <em>{t('Critical', 'Khẩn cấp')}</em>}
-                    {email
-                      ? tr('Kanban Supplier Performance')
-                      : scm
-                        ? tr('Kanban Stock Anomalies')
-                        : tr(forms[b.domain] + ' Advisor')}
-                  </small>
-                  <button
-                    aria-label={tr('Dismiss') + ' ' + title}
-                    onClick={() => hide([...dismiss, String(i)])}
-                  >
-                    <X />
-                  </button>
-                </div>
-                <strong>{title}</strong>
-                <p>
+        {!!tasks.length && !matches.length && <p role="status">{tr('No matching actions')}</p>}
+        {matches.slice(0, limit).map(({ r, key, email }) => {
+          const title = email
+            ? t('Delivery performance review for ', 'Đánh giá giao hàng của ') + r.supplier
+            : scm
+              ? r.id
+              : label(r)
+          return (
+            <article className="bizTask" key={key}>
+              <div className="bizRow">
+                <small>
+                  {b.domain === 'erp' && <em>{t('Critical', 'Khẩn cấp')}</em>}
                   {email
-                    ? t('Email the supplier about delays.', 'Gửi thư về tình trạng trễ hàng.')
+                    ? tr('Kanban Supplier Performance')
                     : scm
-                      ? t('Kanban cards below threshold.', 'Số thẻ Kanban dưới ngưỡng.') +
-                        ' ' +
-                        r.stock +
-                        ' / ' +
-                        r.target
-                      : b.domain === 'erp'
-                        ? [
-                            r.count?.toLocaleString(locale()),
-                            t('pending', 'đang chờ'),
-                            '·',
-                            'Feb-26',
-                          ].join(' ')
-                        : explain(b, r)}
-                </p>
+                      ? tr('Kanban Stock Anomalies')
+                      : tr(forms[b.domain] + ' Advisor')}
+                </small>
                 <button
-                  className="bizSolid"
-                  onClick={() => {
-                    b.pick(r.id)
-                    if (email) open('draft')
-                    else review(r)
-                  }}
+                  aria-label={tr('Dismiss') + ' ' + title}
+                  disabled={locked}
+                  onClick={() => change(key)}
                 >
-                  {email
-                    ? t('Prepare email', 'Soạn email')
-                    : r.step
-                      ? t(r.step, r.task!)
-                      : scm
-                        ? t('Review replenishment', 'Xem đề xuất bổ sung')
-                        : t('Review action', 'Xem xét đề xuất')}
+                  <X />
                 </button>
-              </article>
-            )
-          })}
+              </div>
+              <strong>{title}</strong>
+              <p>
+                {email
+                  ? t('Email the supplier about delays.', 'Gửi thư về tình trạng trễ hàng.')
+                  : scm
+                    ? t('Kanban cards below threshold.', 'Số thẻ Kanban dưới ngưỡng.') +
+                      ' ' +
+                      r.stock +
+                      ' / ' +
+                      r.target
+                    : b.domain === 'erp'
+                      ? [
+                          r.count?.toLocaleString(locale()),
+                          t('pending', 'đang chờ'),
+                          '·',
+                          fixture.periods[0],
+                        ].join(' ')
+                      : explain(b, r)}
+              </p>
+              <button
+                className="bizSolid"
+                onClick={() => {
+                  b.pick(r.id)
+                  if (email) open('draft')
+                  else review(r)
+                }}
+              >
+                {email
+                  ? t('Prepare email', 'Soạn email')
+                  : r.step
+                    ? t(r.step, r.task!)
+                    : scm
+                      ? t('Review replenishment', 'Xem đề xuất bổ sung')
+                      : t('Review action', 'Xem xét đề xuất')}
+              </button>
+            </article>
+          )
+        })}
+        {matches.length > limit && (
+          <button className="bizSolid" onClick={() => expand(limit + 5)}>
+            {tr('Show more')} ({matches.length - limit})
+          </button>
+        )}
         {!tasks.length && !dismiss.length && <p>{t('No pending actions', 'Không có việc chờ xử lý')}</p>}
         {!tasks.length && !!dismiss.length && (
-          <button onClick={() => hide([])}>{t('Restore reminders', 'Hiện lại nhắc việc')}</button>
+          <button disabled={locked} onClick={() => change()}>
+            {t('Restore reminders', 'Hiện lại nhắc việc')}
+          </button>
         )}
       </div>
       <div className="bizComms">
@@ -824,7 +865,10 @@ function Desk({
         <div>
           <h1>{tr(app.name)}</h1>
           {domain === 'erp' ? (
-            <small>Cost Organization: ZCST-Vision Ops, Cost Book: ZCST-Vision Ops, Period: Feb-26</small>
+            <small>
+              {tr('Cost organization')} · ZCST-Vision Ops, {tr('Cost book')} · ZCST-Vision Ops,
+              {t('Period', 'Kỳ')} · {fixture.periods[0]}
+            </small>
           ) : (
             <label>
               {fixture.sites[site].code} · SCM FLOW MFG DISCRETE ORG{' '}

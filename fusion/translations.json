@@ -1,4 +1,13 @@
 {
+  "Search": ["Tìm kiếm", "検索", "بحث"],
+  "Dismiss": ["Ẩn", "非表示", "إخفاء"],
+  "Loading": ["Đang tải", "読み込み中", "جارٍ التحميل"],
+  "Save": ["Lưu", "保存", "حفظ"],
+  "Fusion Business Systems": ["Hệ thống nghiệp vụ Fusion", "Fusion 業務システム", "أنظمة أعمال Fusion"],
+  "No matching actions": ["Không có việc phù hợp", "該当するアクションはありません", "لا توجد إجراءات مطابقة"],
+  "Show more": ["Xem thêm", "さらに表示", "عرض المزيد"],
+  "Cost organization": ["Đơn vị tính giá", "原価組織", "مؤسسة التكلفة"],
+  "Cost book": ["Sổ chi phí", "原価台帳", "دفتر التكلفة"],
   "Cost Accounting Close Workspace": ["Khóa sổ kế toán chi phí", "原価計算の締め", "إقفال محاسبة التكاليف"],
   "Kanban Administration Workspace": ["Quản lý Kanban", "かんばん管理", "إدارة كانبان"],
   "FY 25 Talent Review Meeting": ["Đánh giá nhân tài năm tài chính 2025", "2025年度人材評価会議", "مراجعة المواهب للسنة المالية 2025"],

@@ -37,6 +37,11 @@ def permission(headers, role):
     return "Business " + role in roles
 
 
+PREFERENCES = ("dismissReminder", "restoreReminders")
+TALENT_EDITS = ("place", "createPlan", "assignPlan")
+READS = ("load", "blocks", "ask")
+
+
 def handle(handler, owner, store, domain):
     if domain not in (*PREFIX, "all"):
         raise ValueError()
@@ -47,7 +52,8 @@ def handle(handler, owner, store, domain):
     if not 0 < size <= 8192 or handler.headers.get("Sec-Fetch-Site") == "cross-site":
         raise PermissionError()
     data = json.loads(handler.rfile.read(size))
-    if not isinstance(data, dict) or data.get("command") not in ("load","place","createPlan","assignPlan","blocks","ask","start","advance","status","approve","reject","history"):
+    if not isinstance(data, dict) or data.get("command") not in (
+            *READS, *PREFERENCES, *TALENT_EDITS, "start", "advance", "status", "approve", "reject", "history"):
         raise ValueError()
     if data["command"] == "history":
         # Scope every history read to the owner resolved by the authenticated request.
@@ -73,11 +79,13 @@ def handle(handler, owner, store, domain):
         raise ValueError()
     rows = records(domain, site)
     cmd = data["command"]
-    if cmd in ("load", "blocks", "ask", "place", "createPlan", "assignPlan"):
+    if cmd in (*READS, *PREFERENCES, *TALENT_EDITS):
         can_start = permission(handler.headers, "Operator")
         with store.transaction() as cursor:
             state = Workspace(cursor, owner, domain, site)
-            if cmd in ("place", "createPlan", "assignPlan"):
+            if cmd in PREFERENCES:
+                state.reminders(data, domain, rows)
+            if cmd in TALENT_EDITS:
                 if not can_start or domain != "talent":
                     raise PermissionError()
                 state.edit_talent(data, FIXTURE)
@@ -86,6 +94,7 @@ def handle(handler, owner, store, domain):
                 result = read_blocks(domain, site, rows, data, can_start, approve)
                 return {**result, "stateRevision":state.revision}
             result = {"patternId":domain+".records", "records":rows, "canApprove":approve,
+                      "dismissed":state.data.get("dismissed", []),
                       "stateRevision":state.revision, "canStart":can_start, "storage":store.backend}
             if domain == "talent":
                 result["talent"] = state.talent()

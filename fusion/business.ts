@@ -112,6 +112,7 @@ const projection = z.object({
 })
 const schema = z.object({
   stateRevision: z.number().int().nonnegative(),
+  dismissed: z.array(z.string()).default([]),
   talent: z
     .object({
       grids: z.record(z.string(), z.array(z.number().int().min(0).max(9))),
@@ -186,6 +187,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
   const appId = app.id
   const [snapshot, set] = useState<BusinessSnapshot>({
     stateRevision: 0,
+    dismissed: [],
     records: rows(d, site),
     patternId: d + '.records',
     canStart: false,
@@ -246,7 +248,18 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
     refetchOnReconnect: false,
   })
   async function editTalent(change: TalentChange) {
-    if (lock.current || !allowed || !snapshot.canStart || d !== 'talent' || offline()) return false
+    if (!snapshot.canStart || d !== 'talent') return false
+    return saveChange(change)
+  }
+  function changeReminder(reminderId?: string) {
+    return saveChange(
+      reminderId ? { command: 'dismissReminder', reminderId } : { command: 'restoreReminders' },
+    )
+  }
+  async function saveChange(
+    change: TalentChange | { command: 'dismissReminder' | 'restoreReminders'; reminderId?: string },
+  ) {
+    if (lock.current || !allowed || loading || offline()) return false
     lock.current = true
     wait(true)
     warn('')
@@ -377,6 +390,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
   return {
     ...snapshot,
     editTalent,
+    changeReminder,
     blocks: allowed ? projectionQuery.data?.blocks : undefined,
     blockError: projectionQuery.isError,
     refreshBlocks: projectionQuery.refetch,

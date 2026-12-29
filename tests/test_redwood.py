@@ -307,6 +307,35 @@ class RedwoodUI(unittest.TestCase):
                 dialog.get_by_role("button", name="Close", exact=True).first.click()
                 expect(dialog).to_have_count(0)
 
+    def test_task_filter_and_personal_reminders(self):
+        p = self.p
+        p.add_init_script("localStorage.setItem('fusion.studio.locale', 'vi-VN')")
+        p.goto(self.url + "cx/")
+        panel = p.locator(".bizSide")
+        tasks = panel.locator(".bizTask")
+        panel.locator("[data-block=tasks]").click()
+        expect(tasks).to_have_count(5)
+        panel.get_by_role("button", name="Xem thêm (3)").click()
+        expect(tasks).to_have_count(8)
+        search = panel.get_by_role("searchbox", name="Tìm kiếm")
+        search.fill("migration")
+        expect(tasks).to_have_count(1)
+        tasks.get_by_role("button", name="Ẩn Customer Data Migration").click()
+        expect(panel.get_by_role("status")).to_have_text("Không có việc phù hợp")
+        expect(search).to_have_value("migration")
+        p.reload()
+        panel.locator("[data-block=tasks]").click()
+        restore = panel.get_by_role("button", name="Hiện lại nhắc việc", exact=True)
+        expect(restore).to_be_enabled()
+        search.fill("migration")
+        expect(panel.get_by_role("status")).to_have_text("Không có việc phù hợp")
+        restore.click()
+        expect(restore).to_be_disabled()
+        expect(search).to_have_value("")
+        search.fill("migration")
+        expect(tasks).to_have_count(1)
+        expect(tasks.first).to_contain_text("Customer Data Migration")
+
     def test_committed_changes_survive_refresh(self):
         p = self.p
         for domain, prefix in [("erp", "GL"), ("scm", "PR"), ("talent", "TR"), ("cx", "SR")]:

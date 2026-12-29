@@ -25,6 +25,30 @@ class BusinessRuns(unittest.TestCase):
         with patch.dict("os.environ", STUDIO_PROXY_SECRET="test"):
             return handle(req, owner, self.store, domain)
 
+    def test_reminders_are_scoped_preferences_not_business_decisions(self):
+        for domain in ("erp", "scm", "talent", "cx"):
+            with self.subTest(domain=domain):
+                initial = self.call("load", domain=domain)
+                key = "review:" + initial["records"][0]["id"]
+                self.assertEqual(initial["dismissed"], [])
+                with self.assertRaises(ValueError):
+                    self.call("dismissReminder", domain=domain, stateRevision=0, reminderId="made-up")
+                hidden = self.call("dismissReminder", role="Viewer", domain=domain, reminderId=key, stateRevision=0)
+                self.assertFalse(hidden["canStart"] or hidden["canApprove"])
+                self.assertEqual(hidden["records"], initial["records"])
+                self.assertEqual(self.call("load", domain=domain)["dismissed"], [key])
+                self.assertEqual(self.call("load", owner="other", domain=domain)["dismissed"], [])
+                if domain == "scm":
+                    self.assertEqual(self.call("load", site=1)["dismissed"], [])
+                    email = "email:" + initial["records"][0]["id"]
+                    hidden = self.call("dismissReminder", reminderId=email, stateRevision=1)
+                    self.assertEqual(set(hidden["dismissed"]), {email, key})
+                with self.assertRaises(Conflict):
+                    self.call("restoreReminders", domain=domain, stateRevision=0)
+                restored = self.call("restoreReminders", domain=domain, stateRevision=hidden["stateRevision"])
+                self.assertEqual(restored["dismissed"], [])
+                self.assertEqual(restored["records"], initial["records"])
+
     def test_read_scope_and_receipt(self):
         for domain in ["erp", "scm", "talent", "cx"]:
             self.assertEqual(self.call("load", domain=domain)["patternId"], domain + ".records")

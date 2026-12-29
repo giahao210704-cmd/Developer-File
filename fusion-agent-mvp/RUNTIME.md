@@ -27,6 +27,8 @@ Mở thanh bên bằng biểu tượng bảng bên cạnh nút toàn màn hình.
 
 API đọc dùng `POST /api/fusion/applications?business=scm` với nội dung `{"command":"blocks","site":1,"recordId":"CM65061","buffer":0}`. Đổi phân hệ thành `erp`, `talent` (HCM) hoặc `cx` và dùng mã trả về bởi lệnh `load`. Cùng API nhận lệnh `ask` kèm trường `question`. Cả hai lệnh chỉ đọc. Lệnh `start` có thể mang `sectionId` để truy vết. Lặp lại cùng `runId` cho một mục khác bị từ chối. Kết quả lưu và đọc phiên bản chứa trường `blocks` liên kết mã mục, loại tiện ích, quy trình và kênh.
 
+Danh sách Hành động hiển thị tối đa năm việc mỗi lượt. Tìm kiếm trong HCM và CX xét tất cả bản ghi. Nút × lưu lệnh `dismissReminder` với `reminderId` theo mẫu `review:CM65061` hoặc `email:CM65061`. Nút chuông dùng `restoreReminders`. Cả hai nhận `stateRevision` từ `load` và chỉ ghi tùy chọn của chủ phiên trong phân hệ và kho đang xem. Việc ẩn một nhắc việc không gửi thư, không tạo, duyệt hay bác bỏ một giao dịch.
+
 Khi bật xác thực proxy, thành viên nhóm Studio với vai trò **Business Viewer**, **Business Operator** hoặc **Business Approver** chỉ truy cập API nghiệp vụ trong phạm vi vai trò. Lưu và đọc phiên bản yêu cầu quyền **Studio Designer** và quyền tài nguyên tương ứng. Quyền thiết kế không cấp quyền tạo hoặc phê duyệt phiếu. DEV cục bộ sử dụng một phiên thử nghiệm với cả hai quyền nghiệp vụ.
 
 ## Đồng bộ bản ghi DEV

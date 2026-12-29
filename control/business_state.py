@@ -46,6 +46,24 @@ class Workspace:
     def talent(self):
         return {"grids": self.data.get("grids", {}), "plans": self.data.get("plans", {})}
 
+    def reminders(self, data, domain, rows):
+        """Manage only the caller's presentation preferences. No workflow changes."""
+        if type(data.get("stateRevision")) != int or data["stateRevision"] != self.revision:
+            raise Conflict()
+        hidden = set(self.data.get("dismissed", []))
+        if data["command"] == "restoreReminders":
+            hidden.clear()
+        else:
+            key = data.get("reminderId")
+            valid = {"review:" + row["id"] for row in rows}
+            if domain == "scm":
+                valid.update("email:" + row["id"] for row in rows[:2])
+            if not isinstance(key, str) or key not in valid:
+                raise ValueError("Unknown reminder")
+            hidden.add(key)
+        self.data["dismissed"] = sorted(hidden)
+        self.save()
+
     def edit_talent(self, data, fixture):
         if type(data.get("stateRevision")) != int or data["stateRevision"] != self.revision:
             raise Conflict()
