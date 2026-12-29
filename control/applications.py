@@ -19,6 +19,7 @@ FIELDS = {
     "description",
     "domain",
     "business",
+    "businessPanels",
     "source",
     "summary",
     "columns",
@@ -102,6 +103,18 @@ def validate_framework(app):
         raise ValueError("Invalid actions")
     for action in [app, *actions]:
         validate_graph(action)
+    if "businessPanels" in app:
+        layout = app["businessPanels"]
+        if (not isinstance(layout, dict) or layout.get("domain") not in pillars.PREFIX
+                or layout.get("domain") != app.get("business")):
+            raise ValueError("Invalid business workspace")
+        links = layout.get("ids")
+        valid = {w["id"] for w in app["widgets"]}
+        if not isinstance(links, list) or len(links) > 4:
+            raise ValueError("Invalid section links")
+        ids = [i for i in links if i is not None]
+        if any(not isinstance(i, str) or i not in valid for i in ids) or len(ids) != len(set(ids)):
+            raise ValueError("Invalid section reference")
     for slot in app["widgets"]:
         if slot.get("orchestration", "Workflow") not in ("Workflow", "Supervisor Team"):
             raise ValueError("Invalid orchestration")

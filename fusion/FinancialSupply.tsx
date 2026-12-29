@@ -114,7 +114,7 @@ function Comparison({ margin }: { margin?: boolean }) {
     </div>
   )
 }
-export function ERP({ b, review }: Context) {
+export function ERP({ b, review, extra, all, panel }: Context) {
   const [ledger, select] = useState('')
   return (
     <>
@@ -124,101 +124,110 @@ export function ERP({ b, review }: Context) {
           'Kỳ tháng 2 của ZCST-Vision Ops còn các giao dịch tồn kho, chi phí, hạch toán và kết chuyển cần xử lý trước khi đóng sổ.',
         )}
       </div>
-      <div className="bizGrid">
+      {extra}
+      <div className="bizGrid" hidden={all}>
         <div>
-          <article>
-            <h3>
-              {sectionTitle(
-                b.app,
-                b.domain,
-                0,
-                t('Period Close Validation Exceptions', 'Ngoại lệ khi đóng kỳ'),
-              )}
-            </h3>
-            <h2>{t('Cost Accounting Process Errors', 'Lỗi kế toán chi phí')}</h2>
-            <p>
-              {t(
-                'Resolve these process errors before closing the period.',
-                'Chọn một lỗi để xem số giao dịch cần xử lý.',
-              )}
-            </p>
-            {b.records.map((r) => (
-              <button
-                key={r.id}
-                className="bizRecord"
-                aria-pressed={b.selected.id === r.id}
-                onClick={() => b.pick(r.id)}
-              >
-                <span>
-                  <strong>{label(r)}</strong>
-                  <small>{r.id} · Feb-26</small>
-                </span>
-                <em>{r.count?.toLocaleString()}</em>
-              </button>
-            ))}
-          </article>
-          <article>
-            <h3>
-              {sectionTitle(b.app, b.domain, 2, t('Subledger Period Status', 'Trạng thái sổ phụ'))}
-            </h3>
-            <h2>{t('Period', 'Kỳ')} · Feb-26</h2>
-            {['General Ledger', 'Account Payables', 'Account Receivables', 'Cost Accounting'].map(
-              (s) => (
-                <button className="bizRecord" key={s} onClick={() => select(s === ledger ? '' : s)}>
+          {panel(0) && (
+            <article>
+              <h3>
+                {sectionTitle(
+                  b.app,
+                  b.domain,
+                  0,
+                  t('Period Close Validation Exceptions', 'Ngoại lệ khi đóng kỳ'),
+                )}
+              </h3>
+              <h2>{t('Cost Accounting Process Errors', 'Lỗi kế toán chi phí')}</h2>
+              <p>
+                {t(
+                  'Resolve these process errors before closing the period.',
+                  'Chọn một lỗi để xem số giao dịch cần xử lý.',
+                )}
+              </p>
+              {b.records.map((r) => (
+                <button
+                  key={r.id}
+                  className="bizRecord"
+                  aria-pressed={b.selected.id === r.id}
+                  onClick={() => b.pick(r.id)}
+                >
                   <span>
-                    {s}
-                    {ledger === s && <small>{t('Closing date', 'Ngày đóng sổ')} · 28/02/2026</small>}
+                    <strong>{label(r)}</strong>
+                    <small>{r.id} · Feb-26</small>
                   </span>
-                  <em className="caution">{t('Open', 'Mở')}</em>
+                  <em>{r.count?.toLocaleString()}</em>
                 </button>
-              ),
-            )}
-          </article>
+              ))}
+            </article>
+          )}
+          {panel(2) && (
+            <article>
+              <h3>
+                {sectionTitle(b.app, b.domain, 2, t('Subledger Period Status', 'Trạng thái sổ phụ'))}
+              </h3>
+              <h2>{t('Period', 'Kỳ')} · Feb-26</h2>
+              {['General Ledger', 'Account Payables', 'Account Receivables', 'Cost Accounting'].map(
+                (s) => (
+                  <button className="bizRecord" key={s} onClick={() => select(s === ledger ? '' : s)}>
+                    <span>
+                      {s}
+                      {ledger === s && <small>{t('Closing date', 'Ngày đóng sổ')} · 28/02/2026</small>}
+                    </span>
+                    <em className="caution">{t('Open', 'Mở')}</em>
+                  </button>
+                ),
+              )}
+            </article>
+          )}
         </div>
         <div>
-          <article>
-            <h3>
-              {sectionTitle(b.app, b.domain, 1, t('Inventory Valuations', 'Định giá hàng tồn kho'))}
-            </h3>
-            <h2>
-              {t(
-                'Inventory Valuation Summary Across Key Periods and Changes',
-                'Biến động giá trị hàng tồn kho qua các kỳ',
-              )}
-            </h2>
-            <p>
-              {t(
-                'February inventory valuation is up slightly from January. Check pending cost distributions before final posting.',
-                'Giá trị hàng tồn kho tháng 2 tăng nhẹ so với tháng 1. Kiểm tra phân bổ chi phí trước khi hạch toán.',
-              )}
-            </p>
-            <Comparison />
-            <button className="bizSolid" onClick={() => review(b.selected)}>
-              {t(b.selected.step!, b.selected.task!)} <ChevronRight />
-            </button>
-          </article>
-          <article>
-            <h3>{sectionTitle(b.app, b.domain, 3, t('Gross Margins', 'Biên lợi nhuận'))}</h3>
-            <h2>
-              {t(
-                'Gross Margin Trend Analysis: Revenue and Margin Changes',
-                'Biến động doanh thu và biên lợi nhuận gộp',
-              )}
-            </h2>
-            <p>
-              {t(
-                'Revenue rose while cost of goods sold declined. Gross margin reached 40% for the current period.',
-                'Doanh thu tăng trong khi giá vốn giảm. Biên lợi nhuận gộp đạt 40% trong kỳ.',
-              )}
-            </p>
-            <Comparison margin />
-          </article>
+          {panel(1) && (
+            <article>
+              <h3>
+                {sectionTitle(b.app, b.domain, 1, t('Inventory Valuations', 'Định giá hàng tồn kho'))}
+              </h3>
+              <h2>
+                {t(
+                  'Inventory Valuation Summary Across Key Periods and Changes',
+                  'Biến động giá trị hàng tồn kho qua các kỳ',
+                )}
+              </h2>
+              <p>
+                {t(
+                  'February inventory valuation is up slightly from January. Check pending cost distributions before final posting.',
+                  'Giá trị hàng tồn kho tháng 2 tăng nhẹ so với tháng 1. Kiểm tra phân bổ chi phí trước khi hạch toán.',
+                )}
+              </p>
+              <Comparison />
+              <button className="bizSolid" onClick={() => review(b.selected)}>
+                {t(b.selected.step!, b.selected.task!)} <ChevronRight />
+              </button>
+            </article>
+          )}
+          {panel(3) && (
+            <article>
+              <h3>{sectionTitle(b.app, b.domain, 3, t('Gross Margins', 'Biên lợi nhuận'))}</h3>
+              <h2>
+                {t(
+                  'Gross Margin Trend Analysis: Revenue and Margin Changes',
+                  'Biến động doanh thu và biên lợi nhuận gộp',
+                )}
+              </h2>
+              <p>
+                {t(
+                  'Revenue rose while cost of goods sold declined. Gross margin reached 40% for the current period.',
+                  'Doanh thu tăng trong khi giá vốn giảm. Biên lợi nhuận gộp đạt 40% trong kỳ.',
+                )}
+              </p>
+              <Comparison margin />
+            </article>
+          )}
         </div>
       </div>
     </>
   )
 }
-export function SCM({ b, review }: Context) {
+export function SCM({ b, review, extra, all, panel }: Context) {
   const [filter, set] = useState('')
   const [mode, change] = useState(false)
   const list = b.records.filter((r) =>
@@ -239,107 +248,116 @@ export function SCM({ b, review }: Context) {
         <b>{b.records.reduce((n, r) => n + r.quantity! + b.buffer, 0)}</b>{' '}
         {t('units at', 'sản phẩm tại kho')} {data.sites[b.site].name}.
       </div>
-      <div className="bizGrid">
+      {extra}
+      <div className="bizGrid" hidden={all}>
         <div>
-          <article data-pattern="kanban.shortage">
-            <h3>{sectionTitle(b.app, b.domain, 0, t('Stock Anomalies', 'Bất thường tồn kho'))}</h3>
-            <h2>{t('Kanban items at risk', 'Mặt hàng có nguy cơ thiếu')}</h2>
-            <input
-              className="bizFilter"
-              aria-label={t('Filter SKU', 'Lọc SKU')}
-              placeholder={t('Filter SKU', 'Lọc SKU')}
-              value={filter}
-              onChange={(e) => {
-                const q = e.target.value
-                set(q)
-                const first = b.records.find((r) =>
-                  (label(r) + ' ' + r.id).toLowerCase().includes(q.trim().toLowerCase()),
-                )
-                if (first) b.pick(first.id)
-              }}
-            />
-            {list.map((r) => (
-              <button
-                key={r.id}
-                className="bizRecord"
-                aria-pressed={r.id === current.id}
-                onClick={() => b.pick(r.id)}
-              >
-                <span>
-                  <strong>
-                    {r.id} · {label(r)}
-                  </strong>
-                  <small>
-                    {t('Available', 'Tồn')} {r.stock} / {r.target} · {t('Order', 'Đề xuất')}{' '}
-                    {r.quantity! + b.buffer}
-                  </small>
-                </span>
-                <em className={r.stock ? 'caution' : ''}>
-                  {r.stock ? t('Partial shortage', 'Thiếu một phần') : t('Shortage', 'Hết hàng')}
-                </em>
-              </button>
-            ))}
-            {!list.length ? (
-              <p>{t('No matching SKU', 'Không có SKU phù hợp')}</p>
-            ) : (
-              <button className="bizSolid" onClick={() => review(current)}>
-                <PackageOpen />
-                {t('Review requisition', 'Xem yêu cầu mua')} · {current.id}
-              </button>
-            )}
-          </article>
-          <article>
-            <h3>
-              {sectionTitle(b.app, b.domain, 2, t('Supplier Performance', 'Hiệu suất nhà cung cấp'))}
-            </h3>
-            <h2>{t('Kanban Supplier Lead Time Deviation', 'Độ trễ giao hàng Kanban')}</h2>
-            {b.records.map((r) => (
-              <div className="leadTime" key={r.id}>
-                <span>{r.supplier}</span>
-                <meter value={r.days} max={5} />
-                <b>{r.days}d</b>
-              </div>
-            ))}
-          </article>
+          {panel(0) && (
+            <article data-pattern="kanban.shortage">
+              <h3>{sectionTitle(b.app, b.domain, 0, t('Stock Anomalies', 'Bất thường tồn kho'))}</h3>
+              <h2>{t('Kanban items at risk', 'Mặt hàng có nguy cơ thiếu')}</h2>
+              <input
+                className="bizFilter"
+                aria-label={t('Filter SKU', 'Lọc SKU')}
+                placeholder={t('Filter SKU', 'Lọc SKU')}
+                value={filter}
+                onChange={(e) => {
+                  const q = e.target.value
+                  set(q)
+                  const first = b.records.find((r) =>
+                    (label(r) + ' ' + r.id).toLowerCase().includes(q.trim().toLowerCase()),
+                  )
+                  if (first) b.pick(first.id)
+                }}
+              />
+              {list.map((r) => (
+                <button
+                  key={r.id}
+                  className="bizRecord"
+                  aria-pressed={r.id === current.id}
+                  onClick={() => b.pick(r.id)}
+                >
+                  <span>
+                    <strong>
+                      {r.id} · {label(r)}
+                    </strong>
+                    <small>
+                      {t('Available', 'Tồn')} {r.stock} / {r.target} · {t('Order', 'Đề xuất')}{' '}
+                      {r.quantity! + b.buffer}
+                    </small>
+                  </span>
+                  <em className={r.stock ? 'caution' : ''}>
+                    {r.stock ? t('Partial shortage', 'Thiếu một phần') : t('Shortage', 'Hết hàng')}
+                  </em>
+                </button>
+              ))}
+              {!list.length ? (
+                <p>{t('No matching SKU', 'Không có SKU phù hợp')}</p>
+              ) : (
+                <button className="bizSolid" onClick={() => review(current)}>
+                  <PackageOpen />
+                  {t('Review requisition', 'Xem yêu cầu mua')} · {current.id}
+                </button>
+              )}
+            </article>
+          )}
+          {panel(2) && (
+            <article>
+              <h3>
+                {sectionTitle(b.app, b.domain, 2, t('Supplier Performance', 'Hiệu suất nhà cung cấp'))}
+              </h3>
+              <h2>{t('Kanban Supplier Lead Time Deviation', 'Độ trễ giao hàng Kanban')}</h2>
+              {b.records.map((r) => (
+                <div className="leadTime" key={r.id}>
+                  <span>{r.supplier}</span>
+                  <meter value={r.days} max={5} />
+                  <b>{r.days}d</b>
+                </div>
+              ))}
+            </article>
+          )}
         </div>
         <div>
-          <article>
-            <h3>{sectionTitle(b.app, b.domain, 1, t('Supply Exceptions', 'Ngoại lệ nguồn cung'))}</h3>
-            <h2>{t('Top Unmoved Kanban Cards by Item', 'Các thẻ Kanban không dịch chuyển')}</h2>
-            <p>
-              {t(
-                'Items with delays exceeding 20% of lead time.',
-                'Thời gian chậm vượt 20% thời gian cung ứng.',
-              )}
-            </p>
-            {b.records.map((r) => (
-              <button className="bizRecord" key={r.id} onClick={() => b.pick(r.id)}>
-                <span>
-                  <small className="late">
-                    {t('No movement for', 'Không dịch chuyển trong')} {r.days} {t('days', 'ngày')}
-                  </small>
-                  <strong>{r.id}</strong>
-                  <small>
-                    {label(r)} · {r.supplier}
-                  </small>
-                </span>
-                <ChevronRight />
-              </button>
-            ))}
-          </article>
-          <article>
-            <h3>{sectionTitle(b.app, b.domain, 3, t('Kanban Planning', 'Kế hoạch Kanban'))}</h3>
-            <h2>{label(b.selected)}</h2>
-            <button className="bizSolid" onClick={() => change(!mode)}>
-              {t('View details', 'Xem chi tiết')}
-            </button>
-            {mode && (
+          {panel(1) && (
+            <article>
+              <h3>{sectionTitle(b.app, b.domain, 1, t('Supply Exceptions', 'Ngoại lệ nguồn cung'))}</h3>
+              <h2>{t('Top Unmoved Kanban Cards by Item', 'Các thẻ Kanban không dịch chuyển')}</h2>
               <p>
-                {b.selected.id} · {b.selected.target} − {b.selected.stock} + {b.buffer} ={' '}
-                {b.selected.quantity! + b.buffer} · {b.selected.supplier}
+                {t(
+                  'Items with delays exceeding 20% of lead time.',
+                  'Thời gian chậm vượt 20% thời gian cung ứng.',
+                )}
               </p>
-            )}
-          </article>
+              {b.records.map((r) => (
+                <button className="bizRecord" key={r.id} onClick={() => b.pick(r.id)}>
+                  <span>
+                    <small className="late">
+                      {t('No movement for', 'Không dịch chuyển trong')} {r.days} {t('days', 'ngày')}
+                    </small>
+                    <strong>{r.id}</strong>
+                    <small>
+                      {label(r)} · {r.supplier}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
+            </article>
+          )}
+          {panel(3) && (
+            <article>
+              <h3>{sectionTitle(b.app, b.domain, 3, t('Kanban Planning', 'Kế hoạch Kanban'))}</h3>
+              <h2>{label(b.selected)}</h2>
+              <button className="bizSolid" onClick={() => change(!mode)}>
+                {t('View details', 'Xem chi tiết')}
+              </button>
+              {mode && (
+                <p>
+                  {b.selected.id} · {b.selected.target} − {b.selected.stock} + {b.buffer} ={' '}
+                  {b.selected.quantity! + b.buffer} · {b.selected.supplier}
+                </p>
+              )}
+            </article>
+          )}
         </div>
       </div>
     </>

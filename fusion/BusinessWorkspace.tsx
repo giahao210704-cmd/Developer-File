@@ -1,5 +1,8 @@
+import { WorkspaceSections } from './WorkspaceSections'
+import type { Snapshot } from './retail'
 import { useEffect, useState, useRef, useImperativeHandle, type Ref, type ReactNode } from 'react'
 import {
+  Layers,
   Pencil,
   ArrowUp,
   ArrowLeft,
@@ -34,7 +37,7 @@ import {
 import { PromptTools } from './PromptTools'
 import { Logo } from './ui'
 import { SystemMenu } from './SystemMenu'
-import { lead } from './systemLink'
+import { lead, hasPanel } from './systemLink'
 import { deliveryFile } from './framework'
 import { check, saveFile, newMessage, type Message as Communication, type App } from './schema'
 import { go, modal, useStudio } from './store'
@@ -46,6 +49,9 @@ export { isBusiness } from './business'
 type Mode = 'tasks' | 'chat' | 'configure' | 'draft' | 'closed'
 export type Context = {
   b: Business
+  extra: ReactNode
+  panel: (index: number) => boolean
+  all: boolean
   nav: ReactNode
   tools: ReactNode
   review: (r: RecordItem) => void
@@ -615,13 +621,14 @@ function Chat({
     </div>
   )
 }
-type WorkspaceProps = { domain: Domain; app: App; version: number }
-export function BusinessWorkspace({ domain, app, version }: WorkspaceProps) {
+type WorkspaceProps = { domain: Domain; app: App; version: number; data?: Snapshot }
+export function BusinessWorkspace({ domain, app, version, data }: WorkspaceProps) {
   const [site, choose] = useSaved('scm.warehouse', 0)
   const wh = domain === 'scm' && fixture.sites[site] ? site : 0
   return (
     <Desk
       key={app.id + domain + wh}
+      data={data}
       app={app}
       version={version}
       domain={domain}
@@ -631,6 +638,7 @@ export function BusinessWorkspace({ domain, app, version }: WorkspaceProps) {
   )
 }
 function Desk({
+  data,
   domain,
   site,
   choose,
@@ -680,9 +688,19 @@ function Desk({
       </button>
     </>
   )
+  const [all, showAll] = useState(false)
   const tools = (
     <>
       <SystemMenu />
+      <button
+        className="sectionToggle"
+        aria-label={t('Agent sections', 'Các mục tác tử')}
+        title={t('Agent sections', 'Các mục tác tử') + ' · ' + app.widgets.length}
+        aria-pressed={all}
+        onClick={() => showAll(!all)}
+      >
+        <Layers />
+      </button>
       {preview ? (
         <button className="bizPublish" onClick={() => modal(check(app).length ? 'validate' : 'publish')}>
           {tr('Publish')}
@@ -719,7 +737,17 @@ function Desk({
       <FullScreen />
     </>
   )
-  const c = { b, nav, tools, review, open }
+  const extra = <WorkspaceSections b={b} all={all} data={data} />
+  const c = {
+    b,
+    nav,
+    tools,
+    review,
+    open,
+    extra,
+    all,
+    panel: (i: number) => hasPanel(app, domain, i, role),
+  }
   const darkTitle = (
     <>
       <Art />

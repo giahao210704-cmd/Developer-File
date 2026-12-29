@@ -35,6 +35,19 @@ class FrameworkValidation(unittest.TestCase):
             self.slot.update(outreach={"mode": "Agent-generated", "channel": channel})
             validate(self.app)
 
+    def test_workspace_panels_bind_widget_ids_in_one_system(self):
+        first, second = [w["id"] for w in self.app["widgets"][:2]]
+        self.app["business"] = "scm"
+        self.app["businessPanels"] = {"domain": "scm", "ids": [first, None, second]}
+        self.app["widgets"].reverse()
+        validate(self.app)
+        for domain, ids in [
+            ("erp", [first]), ("scm", [first, first]), ("scm", ["missing"]),
+        ]:
+            self.app["businessPanels"] = {"domain": domain, "ids": ids}
+            with self.subTest(domain=domain, ids=ids), self.assertRaises(ValueError):
+                validate(self.app)
+
     def test_invalid_slot_binding(self):
         for field, value in (
             ("actionId", "missing"),

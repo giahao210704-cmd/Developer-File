@@ -6,6 +6,8 @@ import {
   domainOf,
   newMessage,
   uid,
+  type Widget,
+  type Role,
   type Agent,
   type App,
   type Binding,
@@ -47,15 +49,97 @@ const sections: Record<Domain, [string, Agent['id']][]> = {
     ['Top Deals at Risk', 'Revenue'],
   ],
 }
+// Older DEV templates had no section IDs. Resolve their links once, before editing.
+export function restorePanels(app: App) {
+  const d = app.business
+  if (!d || app.businessPanels || !app.documents?.some((doc) => doc.code === pillar[d] + '_REVIEW'))
+    return app
+  const ids = sections[d].map(([title, agent]) => {
+    const matching = app.widgets.filter((w) => w.agent === agent && !w.table)
+    return (matching.find((w) => w.title === title) ?? matching[0])?.id ?? null
+  })
+  return { ...app, businessPanels: { domain: d, ids } }
+}
+export function canReadLayer(app: App, w: Widget, role: Role) {
+  const agent = app.agents.find((a) => a.id === w.agent)
+  return (
+    !!agent &&
+    app.roles.includes(role) &&
+    agent.roles.includes(role) &&
+    agent.tools.includes(w.table ? 'Read bound table' : 'Read retail snapshot') &&
+    (!agent.permissions || agent.permissions.includes(w.kind))
+  )
+}
+export function nativeIndex(app: App, d: Domain, w: Widget) {
+  const mapping = app.businessPanels
+  if (mapping?.domain !== d || w.table) return -1
+  const i = mapping.ids.indexOf(w.id)
+  if (
+    i < 0 ||
+    sections[d][i]?.[1] !== w.agent ||
+    w.kind !== (i % 2 ? 'Insight Card' : 'KPI Card') ||
+    w.binding !== defaultBinding(w.agent)
+  )
+    return -1
+  return i
+}
+export function hasPanel(app: App, d: Domain, i: number, role: Role) {
+  if (app.businessPanels?.domain !== d) return true
+  const w = app.widgets.find((w) => nativeIndex(app, d, w) === i)
+  return !!w && canReadLayer(app, w, role)
+}
 export function sectionTitle(app: App, d: Domain, index: number, localized: string) {
-  const [title, id] = sections[d][index]
-  const custom = app.widgets.find((w) => w.agent === id)?.title
+  const [title] = sections[d][index]
+  const custom = app.widgets.find((w) => nativeIndex(app, d, w) === index)?.title
   return custom && custom !== title ? custom : localized
+}
+// Business areas are templates. Each insertion gets its own widget ID, even for the same agent.
+const areaDefaults: Record<Domain, [Agent['id'], Widget['kind']][]> = {
+  erp: [
+    ['Financial', 'Bar Chart'],
+    ['Invoice', 'Data Table'],
+    ['Invoice', 'Record List'],
+    ['Cost Intelligence', 'KPI Card'],
+    ['Budget', 'Insight Card'],
+  ],
+  scm: [
+    ['Inventory', 'Data Table'],
+    ['Forecasting', 'Bar Chart'],
+    ['Logistics', 'Record List'],
+    ['Procurement', 'KPI Card'],
+    ['Forecasting', 'Insight Card'],
+  ],
+  talent: [
+    ['Recruitment', 'Record List'],
+    ['Workforce', 'Data Table'],
+    ['Performance', 'Record Detail'],
+    ['Performance', 'Insight Card'],
+    ['Payroll', 'Record List'],
+  ],
+  cx: [
+    ['Sales', 'Bar Chart'],
+    ['Customer Service', 'Record Detail'],
+    ['Marketing', 'Record List'],
+    ['Revenue', 'Data Table'],
+  ],
+}
+export function areaTemplates(d: Domain) {
+  return areaDefaults[d].map(([agent, kind], index) => ({ title: businessAreas[d][index], agent, kind }))
 }
 export function workspaceDraft(d: Domain): App {
   const selected = sections[d].map(([, id]) => id)
   const app = createApp(businessTitles[d], selected, undefined, businessAreas[d].join(' · '), pillar[d])
   app.business = d
+  for (const agent of app.agents) {
+    if (domainOf(agent.id) !== pillar[d]) continue
+    agent.description = pillar[d] + ' · ' + businessTitles[d]
+    agent.documents = []
+    agent.prompt =
+      'Use only the selected ' +
+      pillar[d] +
+      ' record. Summarize the current metric, flag risks and recommend the next action.'
+  }
+  app.businessPanels = { domain: d, ids: app.widgets.map((w) => w.id) }
   const email = newMessage('Email', reviewNames[d])
   const template = uid()
   email.template = template
@@ -143,13 +227,22 @@ export function workspaceFacts(d: Domain) {
   const record = records.find((r) => r.id === active) ?? records[0]
   const extra = saved<number>(key + 'buffer', 0)
   const buffer = Number.isInteger(extra) && extra >= 0 && extra <= 50 ? extra : 0
+  return businessFacts(d, site, records, record, buffer)
+}
+export function businessFacts(
+  d: Domain,
+  site: number,
+  records: RecordItem[],
+  record: RecordItem,
+  buffer: number,
+) {
   const source = d === 'scm' ? fixture.sites[site].name : pillar[d]
   const fact = (r: RecordItem) => {
     const value = businessValue(d, r, buffer)
     const name = [source, d === 'erp' || d === 'scm' ? r.id : '', label(r)].filter(Boolean).join(' · ')
     return { ...value, change: reviewNames[d], insight: name + ' · ' + value.value + ' ' + value.unit }
   }
-  return { domain: d, source, record, metric: fact(record) }
+  return { domain: d, source, record, metric: fact(record), records, buffer }
 }
 export type BusinessFacts = ReturnType<typeof workspaceFacts>
 export function ownsBinding(d: Domain, k: Binding) {

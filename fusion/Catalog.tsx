@@ -1,6 +1,6 @@
 import { workspaceFacts, pillar, reviewNames } from './systemLink'
 import { SystemMenu } from './SystemMenu'
-import { openSystemLayer } from './store'
+import { openSystemLayer, modal } from './store'
 import thumbs from './workspaceShots.json'
 import { businessRoutes, businessTitles, businessAreas } from './business'
 import { useState } from 'react'
@@ -17,6 +17,7 @@ import {
   Check,
   CirclePlay,
   Database,
+  Plus,
   Layers,
   ArrowRight,
 } from 'lucide-react'
@@ -247,7 +248,12 @@ export function Systems({ app }: { app: App; data: Snapshot }) {
   const [selected, choose] = useState<number>(app.business ? businessRoutes.indexOf(app.business) : 0)
   const domain = domains[selected]
   const facts = workspaceFacts(businessRoutes[selected])
-  const agents = app.agents.filter((a) => domainOf(a.id) === domain)
+  const projects = useStudio((s) => s.projects)
+  const current =
+    app.business === businessRoutes[selected]
+      ? app
+      : projects.find((p) => p.draft.business === businessRoutes[selected])?.draft
+  const agents = (current ?? app).agents.filter((a) => domainOf(a.id) === domain)
   return (
     <section className="catalogPage systemsPage auto">
       <div className="catalogTitle">
@@ -264,7 +270,9 @@ export function Systems({ app }: { app: App; data: Snapshot }) {
                 <ArrowRight />
               </div>
               <small>{tr(departments[i])}</small>
-              <strong>{businessTitles[screen]}</strong>
+              <strong>
+                {projects.find((p) => p.draft.business === screen)?.draft.name ?? businessTitles[screen]}
+              </strong>
               <small>{businessAreas[screen].join(' · ')}</small>
             </button>
           ))}
@@ -284,6 +292,16 @@ export function Systems({ app }: { app: App; data: Snapshot }) {
               <ArrowRight />
             </button>
           )}
+          <button
+            className="addBusinessSection"
+            onClick={() => {
+              openSystemLayer(businessRoutes[selected], 'builder')
+              modal('section')
+            }}
+          >
+            <Plus />
+            {tr('Add section')} · {domain}
+          </button>
           <h2>
             {domain} · {tr('Agent registry')}
           </h2>

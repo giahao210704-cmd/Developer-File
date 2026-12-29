@@ -636,6 +636,8 @@
   position: relative;
 }
 .bizTop h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin-inline-end: auto;
   font-size: clamp(19px, 1.55vw, 26px);
   line-height: 1.3;
@@ -903,6 +905,7 @@
   flex-direction: column;
 }
 .sales .bizTop {
+  flex-wrap: wrap;
   background: #2d2925;
 }
 .sales .bizTop h1 {
@@ -913,9 +916,7 @@
 .sales nav {
   display: flex;
   gap: 3px;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  flex-wrap: wrap;
 }
 .sales nav button {
   font-size: 15px;
@@ -925,6 +926,8 @@
   background: #ffffff19;
 }
 .sales .cxTools {
+  flex-wrap: wrap;
+  max-width: 100%;
   margin-inline-start: auto;
   gap: 5px;
 }
@@ -1048,7 +1051,7 @@
   padding: 15px;
   border: 1px solid #aaa;
 }
-.sales footer {
+.sales > footer {
   font-weight: 650;
   line-height: 40px;
   padding-inline: 20px;
@@ -1064,13 +1067,6 @@
   }
   .biz .bizArt {
     width: 27%;
-  }
-  .sales nav {
-    position: static;
-    transform: none;
-  }
-  .sales .bizTop {
-    flex-wrap: wrap;
   }
   .sales nav button {
     padding: 6px 9px;
@@ -1449,5 +1445,254 @@ button.systemMenu,
   }
   .biz .bizQuick .systemMenu > svg:first-child {
     display: none;
+  }
+}
+
+/* Business templates and the same live section in the Builder and runtime. */
+.areaLibrary {
+  display: grid;
+  gap: 14px;
+}
+.areaHead,
+.workspaceSections > header,
+.linkedSection > header,
+.linkedSection > footer,
+.layerMetric {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.areaHead strong {
+  background: #126174;
+  color: #fff;
+  border-radius: 5px;
+  padding: 5px 9px;
+}
+.areaHead span {
+  overflow-wrap: anywhere;
+}
+.areaLibrary .option {
+  min-width: 0;
+  min-height: 94px;
+  overflow-wrap: anywhere;
+}
+.systemPicker .addLayer,
+.systemsPage button.addBusinessSection {
+  width: fit-content;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 12px;
+  gap: 7px;
+}
+.systemPicker .addLayer {
+  border-style: dashed;
+  color: #e0eeef;
+}
+.biz .sectionToggle[aria-pressed='true'] {
+  background: #b0e7e642;
+  box-shadow: inset 0 0 0 1px #f2d899;
+}
+.workspaceSections {
+  container-type: inline-size;
+  min-width: 0;
+  margin-block: 24px;
+  animation: bizEnter 0.24s ease-out both;
+}
+.workspaceSections > header,
+.linkedSection > header {
+  justify-content: space-between;
+}
+.workspaceSections > header {
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.biz .workspaceSections > header h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.biz .workspaceSections button {
+  max-width: 100%;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.biz .workspaceSections .addLinkedSection {
+  font-size: 13px;
+  padding: 7px 11px;
+  min-height: 33px;
+  border: 1px solid var(--rule);
+}
+.biz .workspaceSections svg.lucide {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.sectionGrid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+.linkedSection {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  padding: 15px 18px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  animation: bizEnter 0.28s ease-out both;
+}
+.biz .linkedSection h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  margin: 0;
+}
+.biz .linkedSection header small {
+  color: inherit;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  margin-top: 4px;
+  opacity: 0.85;
+}
+.linkedSection footer {
+  flex-wrap: wrap;
+  padding: 10px 0 0;
+  gap: 5px;
+  min-height: 0;
+  margin-top: auto;
+  border-block-start: 1px solid var(--rule);
+  background: transparent;
+}
+.biz .linkedSection footer button {
+  padding: 6px 9px;
+  background: var(--light);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 550;
+}
+.biz .linkedSection footer button:hover {
+  background: #489ea742;
+}
+.biz :is(.sales, .people) .workspaceSections {
+  margin-inline: clamp(14px, 2vw, 36px);
+  --panel: white;
+  --light: #153c4910;
+  --rule: #cfcac4;
+}
+.biz :is(.sales, .people) .linkedSection {
+  box-shadow: 0 2px 4px #30291f0d;
+}
+.sectionValue {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.layerChart,
+.layerText,
+.layerRows,
+.linkedFlow {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow: auto;
+  scrollbar-width: thin;
+  font-size: 14px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.layerChart {
+  overflow: hidden;
+}
+.layerChart .chart {
+  min-height: 0;
+  flex: 1;
+  height: 100%;
+  width: 100%;
+}
+.layerChart small,
+.layerText small {
+  font-size: 12px;
+  line-height: 18px;
+  color: inherit;
+  opacity: 0.87;
+}
+.layerMetric b {
+  font-size: 26px;
+  line-height: 32px;
+  letter-spacing: -0.6px;
+}
+.layerFlow,
+.linkedFlow {
+  padding-inline-start: 20px;
+  list-style: decimal;
+}
+.layerRows > [role='listitem'] {
+  border-bottom: 1px solid #83a0a533;
+}
+.layerRows > [role='listitem'] > span,
+.biz .layerRows > [role='listitem'] > button {
+  display: flex;
+  width: 100%;
+  text-align: start;
+  justify-content: space-between;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 20px;
+  padding: 8px 9px;
+}
+.layerRows > [data-current='true'] {
+  background: #6bacac28;
+  box-shadow: inset 3px 0 #e2ab60;
+}
+.layerRows strong {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.bizGrid > div:empty {
+  display: none;
+}
+.bizGrid:has(> div:empty),
+.peopleWork.plansOnly {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (max-width:735px) {
+  .linkedSection {
+    grid-column: 1/-1 !important;
+  }
+}
+@media (max-width: 760px) {
+  .areaLibrary .grid2 {
+    grid-template-columns: 1fr;
+  }
+  .biz .bizQuick,
+  .sales .cxTools {
+    gap: 1px;
+  }
+  .sales .cxTools .systemMenu svg:first-child {
+    display: none;
+  }
+  .biz .sales .cxTools button:has(> svg:only-child),
+  .biz .bizQuick button:has(> svg:only-child) {
+    width: 28px;
+  }
+  .sectionGrid {
+    gap: 12px;
+  }
+  .linkedSection {
+    padding: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspaceSections,
+  .linkedSection {
+    animation: none;
   }
 }

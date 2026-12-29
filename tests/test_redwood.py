@@ -93,6 +93,107 @@ class RedwoodUI(unittest.TestCase):
                 expect(p.locator(".riskTable button")).to_have_count(3)
             p.locator(".biz button[aria-label='Oracle Fusion Business Systems']").click()
 
+    def test_business_sections_in_all_four_builders(self):
+        p = self.p
+        for domain, area, count in [
+            ("erp", "Finance", 5), ("scm", "Inventory", 5),
+            ("talent", "Recruitment", 5), ("cx", "Sales", 4),
+        ]:
+            with self.subTest(domain=domain):
+                p.goto(self.url + domain + "/")
+                p.locator(".biz .systemMenu").click()
+                p.locator(".systemPicker .addLayer").click()
+                options = p.locator(".areaLibrary button.option")
+                expect(options).to_have_count(count + 1)
+                expect(options.first).to_contain_text(area)
+                options.first.click()
+                title = p.get_by_label("Widget name", exact=True)
+                expect(title).to_have_value(area)
+                name = area + " 2026"
+                title.fill(name)
+                slot = p.locator(".unit:has(.selected)").get_attribute("data-slot")
+                self.click("Preview")
+                card = p.locator(".linkedSection")
+                expect(card).to_have_count(1)
+                expect(card).to_have_attribute("data-slot", slot)
+                expect(card.locator("h3")).to_have_text(name)
+                if domain in ("erp", "cx"):
+                    expect(card.locator(".chart svg")).to_be_visible()
+                else:
+                    expect(card.get_by_role("listitem").first).to_be_visible()
+                card.locator("header button").click()
+                expect(title).to_have_value(name)
+                title.fill(name + " v2")
+                self.click("Preview")
+                self.click("Publish")
+                self.click("Confirm publish")
+                expect(p.locator(".bizVersion")).to_have_text("v1")
+                p.reload()
+                expect(card.locator("h3")).to_have_text(name + " v2")
+                expect(card).to_have_attribute("data-slot", slot)
+                p.locator(".sectionToggle").click()
+                expect(card).to_have_count(5 if domain in ("erp", "scm") else 3)
+                size = p.viewport_size
+                try:
+                    p.set_viewport_size({"width": 390, "height": 844})
+                    self.assertTrue(p.locator(".bizTop, .sectionGrid, .linkedSection footer button").evaluate_all(
+                        "items => items.every(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)"
+                    ))
+                finally:
+                    p.set_viewport_size(size)
+
+    def test_same_agent_sections_keep_warehouse_identity(self):
+        p = self.p
+        p.goto(self.url + "scm/")
+        p.get_by_label("Warehouse", exact=True).select_option("1")
+        p.locator(".sectionToggle").click()
+        p.locator(".addLinkedSection").click()
+        p.locator(".areaLibrary button.option").first.click()
+        p.get_by_label("Widget name", exact=True).fill("Order quantities")
+        self.click("Preview")
+        card = p.locator(".linkedSection")
+        item = card.get_by_role("button", name=re.compile("CM65061"))
+        expect(item).to_contain_text("22 units")
+        item.click()
+        expect(p.locator(".bizRecord").filter(has_text="CM65061").first).to_have_attribute("aria-pressed", "true")
+        expect(p.locator(".bizGrid h3").first).to_have_text("Stock Anomalies")
+        card.get_by_role("button", name="Review draft").click()
+        expect(p.get_by_role("dialog")).to_contain_text("CM65061")
+        p.get_by_role("dialog").get_by_role("button", name="Close", exact=True).first.click()
+        card.locator("header button").click()
+        expect(p.get_by_label("Widget name", exact=True)).to_have_value("Order quantities")
+        p.locator(".unit:has(.selected) .tileHead .pop").click()
+        p.get_by_role("menuitem", name="Duplicate", exact=True).click()
+        self.click("Preview")
+        expect(card).to_have_count(2)
+        ids = card.evaluate_all("items => items.map(i => i.dataset.slot)")
+        self.assertNotEqual(ids[0], ids[1])
+        card.first.locator("header button").click()
+        p.locator(".unit:has(.selected) .tileHead .pop").click()
+        p.get_by_role("menuitem", name="Remove", exact=True).click()
+        self.click("Preview")
+        expect(card).to_have_count(1)
+        expect(card).to_have_attribute("data-slot", ids[1])
+        expect(p.locator(".bizGrid h3").first).to_have_text("Stock Anomalies")
+
+    def test_section_run_stays_bound_to_warehouse(self):
+        p = self.p
+        p.goto(self.url + "scm/")
+        p.get_by_label("Warehouse", exact=True).select_option("1")
+        p.locator(".sectionToggle").click()
+        card = p.locator(".linkedSection").nth(1)
+        card.get_by_role("button", name="Run workflow", exact=True).click()
+        expect(p.locator(".window .badge")).to_have_text("Approval")
+        expect(p.locator(".window .logs")).to_contain_text("Hà Nội")
+        expect(p.locator(".window .stageList")).to_contain_text("Logistics Agent")
+        expect(p.locator(".window .decisionCard")).to_contain_text("Hà Nội · CM53068")
+        # Mimic a warehouse switch between the read step and workflow resume.
+        p.evaluate("sessionStorage.setItem('scm.warehouse', '0')")
+        self.click("Approve & continue")
+        expect(p.locator(".window .badge")).to_have_text("Failed")
+        expect(p.locator(".window .logs")).to_contain_text("Business record changed")
+        expect(p.locator(".window .logs")).not_to_contain_text("simulated locally")
+
     def test_published_workspace_and_draft_are_separate(self):
         p = self.p
         p.goto(self.url + "scm/")

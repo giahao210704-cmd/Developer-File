@@ -4,6 +4,8 @@
 
 Mở `/systems/` và chọn ERP, SCM, HCM hoặc CX. Nút có mã hệ thống trong tiêu đề mở các lớp của Studio. Chọn biểu tượng bút chì để chỉnh sửa trong Builder. Với ứng dụng khác, mở **Application menu → Oracle Fusion Business Systems**, chọn một hệ thống rồi chọn **Link this draft**. Để bỏ liên kết, chọn **Unlink draft** trong cùng hộp thoại.
 
+Chọn mã hệ thống → **Add section**, hoặc chọn **Add section** trong Builder. Chọn mẫu nghiệp vụ, đặt tên và cấu hình tác tử, widget, hành động và mẫu liên lạc. Chọn **Preview** để thử với bản ghi đang xem. Nút **Agent sections** trong workspace hiển thị toàn bộ mục theo thứ tự của Builder. Bút chì trên từng mục mở đúng cấu hình, kể cả khi nhiều mục dùng chung một tác tử. Các mục mới xuất hiện phía trên bảng nghiệp vụ mặc định. Nhân bản tạo mã mục riêng. Khi cần cập nhật bản phát hành, chọn **Publish → Confirm publish**.
+
 - Bản nháp, cấu hình tác tử và phiên bản phát hành được lưu trong trình duyệt. **Preview** dùng bản nháp. Workspace dùng phiên bản đã phát hành cho hệ thống đó nếu có. Xuất JSON trước khi chuyển thiết bị.
 - Trên SCM, chọn kho Hà Nội và mã CM65061. Khi dự phòng bằng 0, đề xuất là 22 sản phẩm. **Communications** tạo thư nháp để xem xét. Không có thư nào được gửi khi tải tệp.
 - **Approvals** hiển thị các phiếu chờ duyệt. **Monitoring and Evaluation** hiển thị cả quyết định và mã giao dịch. Chọn một dòng để mở lại đúng bản ghi. Trình duyệt lấy trạng thái theo `runId`. Dữ liệu phiên trình duyệt không cấp quyền duyệt.

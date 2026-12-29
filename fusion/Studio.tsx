@@ -395,6 +395,7 @@ function Shell() {
         >
           {isBusiness(screen) || (runtime && app.business) ? (
             <BusinessWorkspace
+              data={q.data}
               domain={isBusiness(screen) ? screen : app.business!}
               app={app}
               version={release ? project.version : 0}
@@ -479,7 +480,7 @@ function Shell() {
               dialog={dialog}
               data={data}
               app={app}
-              runtime={runtime}
+              runtime={runtime || isBusiness(screen)}
               offline={offline}
               exportJson={exportJson}
             />

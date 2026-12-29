@@ -1017,7 +1017,7 @@ export function RunPanel() {
             <strong>{tr(current.title)}</strong>
             <dl>
               <dt>{tr('Scope')}</dt>
-              <dd>{tr(run.source)}</dd>
+              <dd>{tr(run.scope ?? run.source)}</dd>
               <dt>{tr('Quantity')}</dt>
               <dd>{run.pending ? run.pending.recipients.length + ' ' + tr('Recipients') : run.value}</dd>
               <dt>{tr('Approver')}</dt>

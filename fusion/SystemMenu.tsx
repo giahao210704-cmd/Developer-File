@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  Plus,
   ArrowRight,
   ChevronDown,
   Check,
@@ -129,10 +130,22 @@ export function SystemDialog() {
         )}
         <>
           <div className="systemHeading">
-            <span>
-              {pillar[target]} · {tr('Applications')}
-            </span>
-            <small>{agent ? agent.name + ' · ' + agent.model : tr('Workspace')}</small>
+            <div>
+              <span>
+                {pillar[target]} · {tr('Applications')}
+              </span>
+              <small>{agent ? agent.name + ' · ' + agent.model : tr('Workspace')}</small>
+            </div>
+            <button
+              className="addLayer"
+              onClick={() => {
+                visit('builder')
+                modal('section')
+              }}
+            >
+              <Plus />
+              {tr('Add section')} · {pillar[target]}
+            </button>
           </div>
           <div className="layerLinks">
             {routes.map(([page, name, G]) => (

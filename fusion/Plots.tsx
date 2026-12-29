@@ -1,3 +1,5 @@
+import { businessValue, ownsBinding } from './systemLink'
+import { label } from './business'
 import { tr, locale, useLanguage } from './locale'
 import { useEffect, useRef } from 'react'
 import { init, use as registerCharts, type EChartsCoreOption } from 'echarts/core'
@@ -78,6 +80,79 @@ export function Plot({ widget: w, data: d }: { widget: Widget; data: Snapshot })
   return <div className="chart" role="img" aria-label={w.kind + ' for ' + w.title} ref={ref} />
 }
 function options(w: Widget, d: Snapshot): EChartsCoreOption {
+  if (d.business && ownsBinding(d.business.domain, w.binding)) {
+    const f = d.business
+    const records = f.records.map((r) => ({
+      name: f.domain === 'scm' ? r.id : label(r),
+      value: businessValue(f.domain, r, f.buffer).value,
+      itemStyle: { color: f.record.id === r.id ? '#db9652' : '#339f99' },
+    }))
+    const grid = { left: 12, right: 14, top: 16, bottom: 8, containLabel: true }
+    if (w.kind === 'Donut Chart')
+      return {
+        series: [
+          {
+            type: 'pie',
+            radius: ['45%', '75%'],
+            label: { show: false },
+            data: records.map(({ name, value }) => ({ name, value })),
+          },
+        ],
+      }
+    if (w.kind === 'Sankey')
+      return {
+        series: [
+          {
+            type: 'sankey',
+            left: 12,
+            right: '35%',
+            top: 8,
+            bottom: 8,
+            label: { color: '#8aa8b0' },
+            data: [{ name: f.source }, ...records.map((r) => ({ name: r.name }))],
+            links: records.map((r) => ({ source: f.source, target: r.name, value: r.value })),
+          },
+        ],
+      }
+    const xAxis = {
+      type: 'category' as const,
+      data: records.map((r) => r.name),
+      axisLabel: { color: '#8daab2', width: 88, overflow: 'truncate' as const, hideOverlap: true },
+    }
+    if (w.kind === 'Heatmap')
+      return {
+        grid,
+        xAxis,
+        yAxis: { type: 'category', data: [f.metric.unit] },
+        visualMap: {
+          show: false,
+          min: 0,
+          max: Math.max(...records.map((r) => r.value), 1),
+          inRange: { color: ['#b8dadd', '#16706c'] },
+        },
+        series: [{ type: 'heatmap', data: records.map((r, i) => [i, 0, r.value]) }],
+      }
+    return {
+      grid,
+      xAxis,
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: '#8daab2' },
+        splitLine: { lineStyle: { color: '#96aeb842' } },
+      },
+      series: [
+        w.kind === 'Bar Chart'
+          ? { type: 'bar', barMaxWidth: 42, name: f.metric.unit, data: records }
+          : {
+              type: 'line',
+              lineStyle: { color: teal, type: w.kind === 'Forecast Chart' ? 'dashed' : 'solid' },
+              areaStyle: w.kind === 'Area Chart' ? { color: teal, opacity: 0.14 } : undefined,
+              name: f.metric.unit,
+              data: records,
+            },
+      ],
+    }
+  }
   const m = metric(d, w.binding),
     v = m.value
   const sales = w.binding === 'Sales',

@@ -44,7 +44,7 @@ const assignment = [
   0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 9, 9, 9, 9, 9,
   9, 9,
 ]
-export function Talent({ b, nav, tools, review }: Context) {
+export function Talent({ b, nav, tools, review, extra, all, panel }: Context) {
   const [tab, select] = useState(2)
   const [list, table] = useState(false),
     [show, display] = useState(true)
@@ -59,7 +59,7 @@ export function Talent({ b, nav, tools, review }: Context) {
   const [chosen, choose] = useState<string[]>([])
   const [holding, hold] = useState(true)
   const names = pool ? ['Leadership', 'Field Operations', 'Digital Sales'] : plans
-  const all = [
+  const choices = [
     ...names,
     ...Object.keys(saved).filter(
       (k) => !plans.includes(k) && k.startsWith(pool ? 'Pool · ' : 'Plan · '),
@@ -108,8 +108,12 @@ export function Talent({ b, nav, tools, review }: Context) {
           {t('Submit', 'Trình duyệt')}
         </button>
       </div>
-      <div className={'peopleWork ' + (show ? '' : 'wide')}>
-        <div className="reviewBoard">
+      {extra}
+      <div
+        hidden={all}
+        className={'peopleWork ' + (show && panel(1) ? '' : 'wide') + (!panel(0) ? ' plansOnly' : '')}
+      >
+        <div className="reviewBoard" hidden={!panel(0)}>
           <nav>
             {tabs.map((v, i) => (
               <button key={v} onClick={() => select(i)} aria-pressed={tab === i}>
@@ -242,7 +246,7 @@ export function Talent({ b, nav, tools, review }: Context) {
             </div>
           )}
         </div>
-        {show && (
+        {show && panel(1) && (
           <aside className="peopleSide">
             <div className="bizRow">
               <h2>{sectionTitle(b.app, b.domain, 1, t('Plans and Pools', 'Kế hoạch và nguồn lực'))}</h2>
@@ -291,7 +295,7 @@ export function Talent({ b, nav, tools, review }: Context) {
                     'Chọn nhân viên hoặc kéo thả giữa các ô.',
                   )}
             </p>
-            {all.map((n) => (
+            {choices.map((n) => (
               <button
                 className="planLink"
                 key={n}
@@ -366,7 +370,7 @@ function Chart({
   )
 }
 const initial = ['', '', '', '']
-export function Pipeline({ b, nav, tools, review }: Context) {
+export function Pipeline({ b, nav, tools, review, extra, all, panel }: Context) {
   const [tab, set] = useState(1)
   const [states, save] = useSaved(b.key + 'filters', [initial])
   const [index, move] = useState(states.length - 1)
@@ -458,7 +462,8 @@ export function Pipeline({ b, nav, tools, review }: Context) {
           {tools}
         </div>
       </div>
-      {tab !== 2 && (
+      {extra}
+      {tab !== 2 && !all && (
         <div className="dealFilters">
           {labels.map((l, i) => (
             <label key={l}>
@@ -482,7 +487,7 @@ export function Pipeline({ b, nav, tools, review }: Context) {
           ))}
         </div>
       )}
-      <div className="dealMetrics">
+      <div className="dealMetrics" hidden={all || !panel(0)}>
         {[
           ['Open Opportunity Revenue', '$' + open.toFixed(2) + 'M'],
           ['Quoted Opportunity Revenue', '$' + totals[3].toFixed(2) + 'M'],
@@ -516,8 +521,8 @@ export function Pipeline({ b, nav, tools, review }: Context) {
           {t('No matching deals. Clear filters', 'Không có cơ hội phù hợp. Xóa bộ lọc')}
         </button>
       ) : (
-        <div className={tab ? 'dealGraphs' : 'dataOnly'}>
-          {tab !== 0 && (
+        <div hidden={all} className={tab && panel(0) ? 'dealGraphs' : 'dataOnly'}>
+          {tab !== 0 && panel(0) && (
             <>
               <Chart
                 title={sectionTitle(
@@ -595,10 +600,10 @@ export function Pipeline({ b, nav, tools, review }: Context) {
               />
             </>
           )}
-          {table}
+          {panel(1) && table}
         </div>
       )}
-      {chosen && selected && (
+      {chosen && selected && !all && (
         <div className="dealSelected">
           <strong>
             {selected.row[0]} · {selected.row[7]}%

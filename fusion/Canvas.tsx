@@ -1,7 +1,8 @@
-import { lead } from './systemLink'
+import { lead, pillar, areaTemplates, canReadLayer, ownsBinding } from './systemLink'
+import { BusinessValue } from './BusinessValue'
 import { AskBrand, PromptTools } from './PromptTools'
 import { examples, planChange } from './BusinessIntent'
-import { reason } from './framework'
+import { reason, applicableMessages } from './framework'
 import { PageFrame } from './PageFrame'
 import { ChatHeader, useChatMemory } from './WorkspaceControls'
 import { useConversationScroll } from './Conversation'
@@ -184,7 +185,17 @@ function Key({ color, text }: { color: string; text: string }) {
     </span>
   )
 }
-export function RenderWidget({ w, data: d, app }: { w: Widget; data: Snapshot; app: App }) {
+export function RenderWidget({
+  w,
+  data: d,
+  app,
+  pick,
+}: {
+  w: Widget
+  data: Snapshot
+  app: App
+  pick?: (id: string) => void
+}) {
   const metricDisplay = metric(d, w.binding)
   const agent = app.agents.find((a) => a.id === w.agent)!
   const role = useStudio((s) => s.role)
@@ -195,13 +206,19 @@ export function RenderWidget({ w, data: d, app }: { w: Widget; data: Snapshot; a
     (r) => d.source === 'Vietnam retail network' || r[1] === d.source,
   )
   const item = rows[record] || rows[0]
+  if (!canReadLayer(app, w, role))
+    return (
+      <Empty>
+        {tr('Access restricted')} · {tr(agent?.name ?? w.agent)}
+      </Empty>
+    )
   if (
-    !app.roles.includes(role) ||
-    !agent?.roles.includes(role) ||
-    !agent.tools.includes(w.table ? 'Read bound table' : 'Read retail snapshot') ||
-    (agent.permissions && !agent.permissions.includes(w.kind))
+    !w.table &&
+    d.business &&
+    app.business === d.business.domain &&
+    ownsBinding(d.business.domain, w.binding)
   )
-    return <Empty>Access restricted for {tr(agent.name)}. Check Security and Tools.</Empty>
+    return <BusinessValue app={app} w={w} data={d} facts={d.business} role={role} pick={pick} />
   const { primary, contributors, recommendation } = reason(app, w, d, role)
   const m = {
     ...metricDisplay,
@@ -1555,7 +1572,7 @@ export function Canvas({
 }
 export function Library({ app, section }: { app: App; section: boolean }) {
   const [query, search] = useState('')
-  const [agent, choose] = useState<Widget['agent']>('Inventory')
+  const [agent, choose] = useState<Widget['agent']>(app.business ? lead(app, app.business) : 'Inventory')
   const [kind, select] = useState<Widget['kind']>('KPI Card')
   const [title, name] = useState('')
   const allowed = app.agents.find((a) => a.id === agent)?.permissions
@@ -1569,6 +1586,11 @@ export function Library({ app, section }: { app: App; section: boolean }) {
     const w = makeWidget(id, k, t || undefined)
     w.binding = b || defaultBinding(id)
     if (section) w.span = 12
+    if (app.business) {
+      const first = applicableMessages(app, w)[0]
+      if (first) w.outreach = { mode: 'App-defined', messageId: first.id }
+      set({ agent: id })
+    }
     edit({ widgets: [...app.widgets, w] })
     set({ selected: w.id })
     modal()
@@ -1579,7 +1601,42 @@ export function Library({ app, section }: { app: App; section: boolean }) {
   }
   return (
     <Window title={section ? 'Add section' : 'Widget library'} wide>
-      {section ? (
+      {section && app.business ? (
+        <div className="areaLibrary">
+          <div className="areaHead">
+            <strong>{pillar[app.business]}</strong>
+            <span>{app.name}</span>
+          </div>
+          <div className="grid2">
+            {areaTemplates(app.business).map(({ agent: id, kind, title }) => {
+              const a = app.agents.find((a) => a.id === id)!
+              const disabled = a.permissions && !a.permissions.includes(kind)
+              return (
+                <button
+                  key={title}
+                  className="option"
+                  disabled={disabled}
+                  title={disabled ? tr('Check Security and Tools') : tr(title)}
+                  onClick={() => add(kind, id, title)}
+                >
+                  <Plus />
+                  {tr(title)}
+                  <small>
+                    {tr(a.name)} · {tr(kind)}
+                  </small>
+                </button>
+              )
+            })}
+            <button className="option" onClick={() => modal('widget')}>
+              <Settings2 />
+              {tr('Custom widget')}
+              <small>
+                {tr('Agent')} · {tr('Widget type')}
+              </small>
+            </button>
+          </div>
+        </div>
+      ) : section ? (
         <div className="grid2">
           {(
             Object.entries({

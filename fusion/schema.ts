@@ -243,7 +243,13 @@ export const templateSchema = z.object({
 })
 export type DocumentTemplate = z.infer<typeof templateSchema>
 export const definition = z.object({
-  business: z.enum(['erp','scm','talent','cx']).optional(),
+  businessPanels: z
+    .object({
+      domain: z.enum(['erp', 'scm', 'talent', 'cx']),
+      ids: z.array(text.nullable()).max(4),
+    })
+    .optional(),
+  business: z.enum(['erp', 'scm', 'talent', 'cx']).optional(),
   documents: z.array(templateSchema).optional(),
   connectors: z
     .array(
@@ -307,7 +313,10 @@ export type App = z.infer<typeof definition>
 export type Role = (typeof roles)[number]
 export type Output = z.infer<typeof resultSchema>
 export const pages = [
-  'erp', 'scm', 'talent', 'cx',
+  'erp',
+  'scm',
+  'talent',
+  'cx',
   'home',
   'policy',
   'credentials',
@@ -537,6 +546,15 @@ export function check(app: App) {
     ordered(app)
   } catch (e) {
     issues.push(String(e))
+  }
+  if (app.businessPanels) {
+    const ids = app.businessPanels.ids.filter((id) => id !== null)
+    if (
+      app.businessPanels.domain !== app.business ||
+      ids.length !== new Set(ids).size ||
+      ids.some((id) => !app.widgets.some((w) => w.id === id))
+    )
+      issues.push('Check the workspace section links.')
   }
   for (const w of app.widgets) {
     const agent = app.agents.find((a) => a.id === w.agent)

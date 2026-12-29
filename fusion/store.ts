@@ -1,5 +1,5 @@
 import { isBusiness } from './business'
-import { workspaceDraft, lead, workspaceFacts } from './systemLink'
+import { workspaceDraft, lead, workspaceFacts, restorePanels } from './systemLink'
 import { type Insight, reason, prepareOutreach, outreachFor, layers } from './framework'
 import { convertClassic, fusionBindings } from './fusion'
 import { create } from 'zustand'
@@ -31,6 +31,9 @@ type Run = {
   approved?: boolean
 
   revision?: string
+  businessContext?: string
+  scope?: string
+  sectionId?: string
   id: string
   appId: string
   flow: Step[]
@@ -136,6 +139,11 @@ export function restore() {
     const saved = localStorage.getItem(storageKey) || (previous ? localStorage.getItem(previous) : null)
     if (saved) {
       const data = JSON.parse(saved) as Data
+      for (const p of data.projects) {
+        p.draft = restorePanels(p.draft)
+        if (p.released) p.released = restorePanels(p.released)
+        if (p.history) p.history = p.history.map((v) => ({ ...v, app: restorePanels(v.app) }))
+      }
       const app = data.projects.find((p) => p.draft.id === data.active)?.draft
       if (!app || !Array.isArray(app.widgets) || !Array.isArray(app.agents) || !app.nodes) throw Error()
       if (data.lastRun?.status === 'Running') {
@@ -165,7 +173,16 @@ export function audit(title: string, detail: string, appId = state().active) {
 }
 export function edit(delta: Partial<App>, record = true) {
   const { app, past } = state()
-  set({ app: { ...app, ...delta }, ...(record ? { past: [...past.slice(-59), app], future: [] } : {}) })
+  const next = { ...app, ...delta }
+  if (next.businessPanels) {
+    if (next.business !== next.businessPanels.domain) delete next.businessPanels
+    else if (delta.widgets)
+      next.businessPanels = {
+        ...next.businessPanels,
+        ids: next.businessPanels.ids.map((id) => (next.widgets.some((w) => w.id === id) ? id : null)),
+      }
+  }
+  set({ app: next, ...(record ? { past: [...past.slice(-59), app], future: [] } : {}) })
   save(true)
 }
 export function undo(redo = false) {
@@ -236,7 +253,7 @@ function focusProject(app: App, guided = false) {
   save(true)
 }
 export function activate(app: App, guided = false) {
-  focusProject(app, guided)
+  focusProject(restorePanels(app), guided)
   go('builder')
 }
 export function publish(note = '') {
@@ -318,6 +335,13 @@ export function importApp(raw: string) {
   if (issues.length) throw Error(issues[0])
   activate({ ...obj, id: uid() })
 }
+function runScope(source: string, data: Snapshot) {
+  const facts = data.business
+  return facts && source === facts.source ? source + ' · ' + facts.record.id : source
+}
+function contextKey(facts: ReturnType<typeof workspaceFacts>) {
+  return JSON.stringify([facts.domain, facts.source, facts.record.id, facts.buffer])
+}
 export function runWorkflow(
   failure = false,
   app = currentApp(state()),
@@ -342,7 +366,21 @@ export function runWorkflow(
     return
   }
   const s = state()
+  // Only the generated single-agent workflow inherits the selected section.
+  // Explicit nodes, edited workflows and reusable actions retain their bindings.
+  const agents = app.nodes.filter((n) => n.type === 'Agent')
+  const section =
+    app.business &&
+    widgetId &&
+    !actionId &&
+    !app.flowEdited &&
+    agents.length === 1 &&
+    !agents[0].inputWidget
+      ? app.widgets.find((w) => w.id === widgetId)
+      : undefined
   const run: Run = {
+    businessContext: app.business ? contextKey(workspaceFacts(app.business)) : undefined,
+    sectionId: section?.id,
     actionId,
     widgetId:
       widgetId ??
@@ -351,7 +389,15 @@ export function runWorkflow(
       app.widgets[0]?.id,
     id: uid(),
     appId: app.id,
-    flow: ordered(app),
+    flow: ordered(app).map((node) =>
+      section && node.type === 'Agent'
+        ? {
+            ...node,
+            agent: section.agent,
+            title: app.agents.find((a) => a.id === section.agent)?.name ?? node.title,
+          }
+        : node,
+    ),
     index: 0,
     status: 'Running',
     logs: [],
@@ -377,7 +423,12 @@ async function advance(start: Run) {
   let data: Snapshot
   try {
     data = await readRetail(run.source)
-    if (run.app.business) data.business = workspaceFacts(run.app.business)
+    if (run.app.business) {
+      const facts = workspaceFacts(run.app.business)
+      if (start.businessContext !== contextKey(facts))
+        throw Error('Business record changed. Restart the workflow.')
+      data.business = facts
+    }
     if (state().lastRun?.id !== run.id) return
     if (start.index && start.revision !== data.revision)
       throw Error('Retail data changed. Restart the workflow.')
@@ -408,7 +459,14 @@ async function advance(start: Run) {
         message = 'No low-stock exceptions.'
       }
       if (node.type === 'Agent' || node.type === 'LLM') {
-        const output = evaluateInput(run.app, node, data, run.role)
+        const slot =
+          node.type === 'Agent' && run.sectionId
+            ? run.app.widgets.find((w) => w.id === run.sectionId)
+            : undefined
+        const output = slot
+          ? reason(run.app, slot, data, run.role).primary
+          : evaluateInput(run.app, node, data, run.role)
+        run.scope = runScope(output.source, data)
         run.value = output.value
         message =
           node.type === 'LLM'
@@ -426,6 +484,7 @@ async function advance(start: Run) {
         const widget = run.app.widgets.find((w) => w.id === run.widgetId)
         if (!widget) throw Error('Select an agent slot.')
         run.preserved = reason(run.app, widget, data, run.role)
+        run.scope = runScope(run.preserved.primary.source, data)
         run.value = run.preserved.primary.value
         run.approved = false
         message = node.title + ' · ' + widget.title + ' · ' + run.preserved.primary.insight
