@@ -125,7 +125,10 @@ class RedwoodUI(unittest.TestCase):
                 expect(title).to_have_value(name)
                 title.fill(name + " v2")
                 self.click("Preview")
-                self.click("Publish")
+                # Wait for the authorized preview. The global navigation pull tab
+                # is intentionally absent while loading a business workspace.
+                expect(card.locator("h3")).to_have_text(name + " v2")
+                p.locator(".workspaceMast").get_by_role("button", name="Publish", exact=True).click()
                 self.click("Confirm publish")
                 expect(p.locator(".bizVersion")).to_have_text("v1")
                 p.reload()
