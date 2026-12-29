@@ -22,12 +22,14 @@ import original from '../control/personas.json'
 import { phrase, tr } from './locale'
 import { domains, saveFile } from './schema'
 import { matches, NoMatches } from './ModuleLayer'
-import { notify } from './store'
+import { pillar as teamName } from './systemLink'
+import { notify, useStudio } from './store'
 
 const resources = ['Business Object', 'Document', 'Deep Link', 'Channel'] as const
 const permissions = ['Read', 'Update', 'Delete'] as const
 const people = ['Employee', 'Manager', 'Administrator'] as const
-const roles = ['Payables Explorer', 'Payables Manager', 'Payables Administrator']
+const teams = ['Payables', 'ERP', 'SCM', 'HCM', 'CX'] as const
+type Team = (typeof teams)[number]
 const triggers = ['REST', 'Email', 'Schedule'] as const
 const tabs = [
   ['Builder', UserCog],
@@ -37,7 +39,7 @@ const tabs = [
 const symbols = [TableProperties, FileText, Link, Globe]
 const schema = z.object({
   version: z.literal(1),
-  team: z.literal('Payables'),
+  team: z.enum(teams),
   builder: z.object({
     pillars: z.array(z.enum(domains)),
     resources: z.record(z.enum(resources), z.array(z.enum(permissions))),
@@ -52,13 +54,23 @@ const schema = z.object({
   }),
 })
 type Policy = z.infer<typeof schema>
-const storage = 'studio.personas.payables.v1'
-function load() {
+function load(team: Team, storage: string) {
   try {
-    return schema.parse(JSON.parse(localStorage.getItem(storage) ?? ''))
+    const plan = schema.parse(JSON.parse(localStorage.getItem(storage) ?? ''))
+    if (plan.team === team) return plan
   } catch {
-    return schema.parse(original)
+    /* Unavailable or invalid local draft. */
   }
+  return schema.parse(
+    team === 'Payables'
+      ? original
+      : {
+          ...original,
+          team,
+          builder: { ...original.builder, pillars: [team] },
+          run: { Employee: false, Manager: false, Administrator: false },
+        },
+  )
 }
 function toggle<T>(list: T[], item: T) {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item]
@@ -78,10 +90,29 @@ function Switch({ name, on, change }: { name: string; on: boolean; change: () =>
   )
 }
 export function PersonaAccess({ query, reset }: { query: string; reset: () => void }) {
-  const [plan, update] = useState(load)
+  const domain = useStudio((s) => s.app.business)
+  const [team, change] = useState<Team>(domain ? teamName[domain] : 'Payables')
+  return <TeamPolicy key={team} team={team} change={change} query={query} reset={reset} />
+}
+function TeamPolicy({
+  team,
+  change,
+  query,
+  reset,
+}: {
+  team: Team
+  change: (team: Team) => void
+  query: string
+  reset: () => void
+}) {
+  const storage = 'studio.personas.' + team.toLowerCase() + '.v1'
+  const roles = people.map(
+    (person) => team + ' ' + (team === 'Payables' && person === 'Employee' ? 'Explorer' : person),
+  )
+  const [plan, update] = useState(() => load(team, storage))
   const [baseline, saved] = useState(() => JSON.stringify(plan))
   const [tab, select] = useState(0)
-  const [pillar, choose] = useState<(typeof domains)[number]>('ERP')
+  const [pillar, choose] = useState<(typeof domains)[number]>(team === 'Payables' ? 'ERP' : team)
   const [object, pick] = useState<(typeof resources)[number]>(resources[0])
   const [action, act] = useState<(typeof permissions)[number]>('Read')
   const [person, who] = useState<(typeof people)[number]>('Employee')
@@ -103,7 +134,7 @@ export function PersonaAccess({ query, reset }: { query: string; reset: () => vo
       ...domains,
       ...permissions,
     ),
-    matches(query, 'Run access', 'Payables', ...people, ...roles),
+    matches(query, 'Run access', team, ...people, ...roles),
     matches(query, 'Service account', 'ORA_DR_BATCH_JOB_MANAGER_DUTY', ...triggers),
   ]
   if (!results.some(Boolean)) return <NoMatches reset={reset} />
@@ -117,7 +148,7 @@ export function PersonaAccess({ query, reset }: { query: string; reset: () => vo
       : view === 1
         ? [
             [roles[people.indexOf(person)], run[person]],
-            [tr('Agent team') + ' · Payables', run[person]],
+            [tr('Agent team') + ' · ' + team, run[person]],
           ]
         : [
             [tr('Service account'), validAccount && s.enabled],
@@ -139,6 +170,14 @@ export function PersonaAccess({ query, reset }: { query: string; reset: () => vo
   return (
     <div className="personaEditor">
       <section className="personaMain">
+        <label className="teamPolicySelect">
+          {tr('Agent team')}
+          <select value={team} onChange={(e) => change(teams[e.target.selectedIndex])}>
+            {teams.map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </label>
         <div className="personTabs">
           {tabs.map(([title, I], i) => (
             <button key={title} aria-pressed={view === i} hidden={!results[i]} onClick={() => select(i)}>
@@ -238,24 +277,41 @@ export function PersonaAccess({ query, reset }: { query: string; reset: () => vo
               </div>
               {b.visibility === 'All runs' && (
                 <small>
-                  {phrase(
-                    'Requires Payables Monitor. Only aggregate counts and the last update are shared.',
-                    'Cần vai trò Payables Monitor. Chỉ chia sẻ tổng số lượt và thời điểm cập nhật.',
-                    'Payables Monitor が必要です。合計と最終更新日時のみ共有します。',
-                    'يتطلب Payables Monitor. تتم مشاركة العدد وآخر تحديث فقط.',
-                  )}
+                  {team === 'Payables'
+                    ? phrase(
+                        'Requires Payables Monitor. Only aggregate counts and the last update are shared.',
+                        'Cần vai trò Payables Monitor. Chỉ chia sẻ tổng số lượt và thời điểm cập nhật.',
+                        'Payables Monitor が必要です。合計と最終更新日時のみ共有します。',
+                        'يتطلب Payables Monitor. تتم مشاركة العدد وآخر تحديث فقط.',
+                      )
+                    : 'Studio Designer + ' +
+                      team +
+                      ' Monitor · ' +
+                      phrase(
+                        'Only rows allowed by Fusion',
+                        'Chỉ bản ghi Fusion cho phép',
+                        'Fusion が許可した行のみ',
+                        'السجلات المسموح بها فقط',
+                      )}
                 </small>
               )}
             </>
           ) : view === 1 ? (
             <>
-              <h3>{tr('Agent team')} · Payables</h3>
+              <h3>
+                {tr('Agent team')} · {team}
+              </h3>
               <p>
                 {phrase(
-                  'Only assigned roles can start Invoice Inquiry. Builder permissions never grant run access.',
-                  'Chỉ vai trò được gán mới có thể chạy tra cứu hóa đơn. Quyền thiết kế không cấp quyền chạy.',
-                  '割り当てられたロールのみ請求書照会を実行できます。設計権限は実行を許可しません。',
-                  'يمكن للأدوار المعينة فقط تشغيل استعلام الفواتير. لا تمنح صلاحية التصميم حق التشغيل.',
+                  'Only assigned roles can start the agent team. Builder permissions never grant run access.',
+                  'Chỉ vai trò được gán mới có thể chạy nhóm tác tử. Quyền thiết kế không cấp quyền chạy.',
+                  '割り当てられたロールのみ実行できます。設計権限は実行を許可しません。',
+                  'يمكن للأدوار المعينة فقط تشغيل الفريق. لا تمنح صلاحية التصميم حق التشغيل.',
+                )}
+                {team !== 'Payables' && (
+                  <small className="teamPolicyRoles">
+                    {team} Viewer · {team} Approver · {team} Monitor
+                  </small>
                 )}
               </p>
               {people.map((r, i) => (
@@ -425,13 +481,20 @@ export function PersonaAccess({ query, reset }: { query: string; reset: () => vo
         </div>
       </aside>
       <div className="accessButtons">
-        <small>{tr(dirty ? 'Unsaved changes' : 'Local only')} · Payables</small>
+        <small>
+          {tr(dirty ? 'Unsaved changes' : 'Local only')} · {team}
+        </small>
         <button disabled={!dirty} onClick={() => update(schema.parse(JSON.parse(baseline)))}>
           {tr('Discard')}
         </button>
         <button
           disabled={!ready}
-          onClick={() => saveFile('payables-access.json', JSON.stringify(plan, null, 2))}
+          onClick={() =>
+            saveFile(
+              team === 'Payables' ? 'payables-access.json' : team + '.json',
+              JSON.stringify(plan, null, 2),
+            )
+          }
         >
           <Download />
           {tr('Export JSON')}

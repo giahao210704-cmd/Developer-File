@@ -266,6 +266,50 @@ class RedwoodUI(unittest.TestCase):
                                 .projects.map(p=>p.draft.business).filter(Boolean)""")
         self.assertCountEqual(domains, ["erp", "scm"])
 
+    def test_independent_scroll_regions(self):
+        p = self.p
+        p.set_viewport_size({"width": 1280, "height": 720})
+
+        def scroll(selector):
+            # Force long content even when this fixture has too few records.
+            result = p.locator(selector).first.evaluate("""element => {
+                const filler = document.createElement('div')
+                filler.style.cssText = 'min-height:1500px; flex:none; grid-column:1/-1'
+                element.appendChild(filler)
+                element.scrollTop = 85
+                const result = [getComputedStyle(element).overflowY, element.scrollTop]
+                if (element.classList.contains('workspaceBody')) {
+                  element.scrollTop = 0
+                }
+                filler.remove()
+                return result
+            }""")
+            self.assertIn(result[0], ("auto", "scroll"), selector)
+            self.assertGreater(result[1], 0, selector)
+
+        for domain, widget in (("scm", ".bizGrid article"), ("erp", ".bizGrid article"),
+                               ("talent", ".nineBox article > div"), ("cx", ".dealGraphs > section")):
+            with self.subTest(domain=domain):
+                p.goto(self.url + domain + "/")
+                p.locator(".mainQuestion button").first.click()
+                p.locator(".bizChat .bizInput").wait_for()
+                p.evaluate("document.fonts.ready")
+                fixed = [".mainQuestion", ".bizSide", ".bizChat .bizInput"]
+                top = [p.locator(k).bounding_box()["y"] for k in fixed]
+                scroll(widget)
+                scroll(".workspaceBody")
+                scroll(".chatScroll")
+                p.locator(".workspaceBody").evaluate("e => e.scrollTop = e.scrollHeight")
+                for k, y in zip(fixed, top):
+                    self.assertAlmostEqual(p.locator(k).bounding_box()["y"], y, delta=1, msg=k)
+                self.assertEqual(p.evaluate("window.scrollY"), 0)
+                p.locator(".sectionToggle").click()
+                scroll(".sectionValue")
+                for layer in ("summary", "sections", "widgets", "draft", "tasks"):
+                    p.locator(f".bizSide [data-block={layer}]").click()
+                    scroll(".workspaceLayer")
+                    self.assertAlmostEqual(p.locator(".mainQuestion").bounding_box()["y"], top[0], delta=1)
+
     def test_business_sidebar_and_server_versions(self):
         p = self.p
         for domain, count in [("erp", 4), ("scm", 4), ("talent", 2), ("cx", 2)]:

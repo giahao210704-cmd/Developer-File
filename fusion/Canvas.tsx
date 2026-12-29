@@ -714,7 +714,9 @@ function Tile({
             </button>
           </>
         ) : (
-          <RenderWidget app={app} w={w} data={data} />
+          <div className="tileViewport" role="region" tabIndex={0} aria-label={tr(w.title)}>
+            <RenderWidget app={app} w={w} data={data} />
+          </div>
         )}
         {!runtime && (
           <button
@@ -1459,25 +1461,25 @@ export function Canvas({
             <Icon name="Application settings" i={Settings2} on={() => settings()} />
           </div>
         )}
-        <div className={'canvas ' + (runtime ? 'auto' : 'fixedCanvas')}>
-          {runtime && (
-            <div className="runtimeHeading">
-              <Corner />
-              <div className="eyebrow">
-                {app.widgets.length > 0 && app.widgets.every((w) => w.table)
-                  ? 'Read-only · ' +
-                    Array.from(new Set(app.widgets.map((w) => w.table!.snapshot.provider))).join(' + ')
-                  : tr(app.source) +
-                    ' · VND' +
-                    (data.revision
-                      ? ' · Jupyter · ' + data.revision.slice(0, 8) + ' · ' + tr('Includes estimates')
-                      : '') +
-                    (data.storage === 'adb' ? ' · Autonomous Database' : '')}
-              </div>
-              <h1>{tr(app.name)}</h1>
-              {app.subtitle && <p>{app.subtitle}</p>}
+        {runtime && (
+          <div className="runtimeHeading">
+            <Corner />
+            <div className="eyebrow">
+              {app.widgets.length > 0 && app.widgets.every((w) => w.table)
+                ? 'Read-only · ' +
+                  Array.from(new Set(app.widgets.map((w) => w.table!.snapshot.provider))).join(' + ')
+                : tr(app.source) +
+                  ' · VND' +
+                  (data.revision
+                    ? ' · Jupyter · ' + data.revision.slice(0, 8) + ' · ' + tr('Includes estimates')
+                    : '') +
+                  (data.storage === 'adb' ? ' · Autonomous Database' : '')}
             </div>
-          )}
+            <h1>{tr(app.name)}</h1>
+            {app.subtitle && <p>{app.subtitle}</p>}
+          </div>
+        )}
+        <div className={'canvas ' + (runtime ? 'auto' : 'fixedCanvas')}>
           {dock && app.askEnabled !== false && (
             <button data-block="ask" className="canvasAsk" onClick={closeChat}>
               <span className="oracleRing" />

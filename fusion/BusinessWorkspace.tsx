@@ -59,6 +59,7 @@ export type Context = {
   extra: ReactNode
   panel: (index: number) => boolean
   all: boolean
+  navAsk: ReactNode
   nav: ReactNode
   tools: ReactNode
   review: (r: RecordItem, sectionId?: string) => void
@@ -215,7 +216,7 @@ function RunPanel({ b }: { b: Business }) {
         {t('Approver', 'Người duyệt')} · {run.approver}
       </small>
       {run.status === 'waiting' &&
-        (b.canApprove ? (
+        (b.canApprove && run.canReview !== false ? (
           <div className="bizRow">
             <button
               className="bizSolid"
@@ -570,7 +571,7 @@ function Chat({
   open: (s: Mode) => void
   visible: boolean
 }) {
-  const [conversationId] = useSaved(b.key + '.' + b.app.id + '.thread', id())
+  const [conversationId] = useSaved(b.key + '.' + b.app.id + '.thread' + (b.scopeKey ?? ''), id())
   const [history, write] = useSaved<Message[]>(conversationId, [])
   const [draft, type] = useState('')
   const [typing, stream] = useState(false)
@@ -655,6 +656,9 @@ function Chat({
     <div className="bizChat" hidden={!visible} data-conversation-id={conversationId}>
       <div
         className="chatScroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Ask Oracle"
         ref={box}
         onScroll={(e) => {
           const el = e.currentTarget
@@ -822,13 +826,15 @@ function Desk({
           </span>
         )
       )}
-      <button
-        aria-label={tr('Edit in Builder')}
-        title={tr('Edit in Builder')}
-        onClick={() => go('builder')}
-      >
-        <Pencil />
-      </button>
+      {b.canDesign !== false && (
+        <button
+          aria-label={tr('Edit in Builder')}
+          title={tr('Edit in Builder')}
+          onClick={() => go('builder')}
+        >
+          <Pencil />
+        </button>
+      )}
       <button
         hidden={app.askEnabled === false || !allowed}
         title="Ask Oracle"
@@ -848,7 +854,34 @@ function Desk({
     </>
   )
   const extra = <WorkspaceSections b={b} all={all} data={data} />
+  const navAsk = (
+    <form
+      hidden={app.askEnabled === false || !allowed}
+      className="bizInput mainQuestion"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!search.trim()) return
+        if (questions.current?.(search)) input('')
+      }}
+    >
+      <button type="button" aria-label="Ask Oracle" onClick={() => open('chat')}>
+        <Logo />
+      </button>
+      <input
+        aria-label="Ask Oracle"
+        maxLength={2000}
+        placeholder={b.app.askPrompt || 'Ask Oracle'}
+        value={search}
+        onChange={(e) => input(e.target.value)}
+      />
+      <PromptTools value={search} change={input} max={2000} />
+      <button aria-label={tr('Send')} disabled={!search.trim()}>
+        <ArrowUp />
+      </button>
+    </form>
+  )
   const c = {
+    navAsk,
     b,
     nav,
     tools,
@@ -860,13 +893,12 @@ function Desk({
   }
   const darkTitle = (
     <>
-      <Art />
       <header className="bizHead">
         <div>
           <h1>{tr(app.name)}</h1>
           {domain === 'erp' ? (
             <small>
-              {tr('Cost organization')} · ZCST-Vision Ops, {tr('Cost book')} · ZCST-Vision Ops,
+              {tr('Cost organization')} · ZCST-Vision Ops, {tr('Cost book')} · ZCST-Vision Ops,{' '}
               {t('Period', 'Kỳ')} · {fixture.periods[0]}
             </small>
           ) : (
@@ -894,43 +926,35 @@ function Desk({
           {tools}
         </div>
       </header>
-      <form
-        hidden={app.askEnabled === false || !allowed}
-        className="bizInput mainQuestion"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!search.trim()) return
-          if (questions.current?.(search)) input('')
-        }}
-      >
-        <button type="button" aria-label="Ask Oracle" onClick={() => open('chat')}>
-          <Logo />
-        </button>
-        <input
-          aria-label="Ask Oracle"
-          maxLength={2000}
-          placeholder={b.app.askPrompt || 'Ask Oracle'}
-          value={search}
-          onChange={(e) => input(e.target.value)}
-        />
-        <PromptTools value={search} change={input} max={2000} />
-        <button aria-label={tr('Send')} disabled={!search.trim()}>
-          <ArrowUp />
-        </button>
-      </form>
+      {navAsk}
     </>
   )
+  if (b.loading && !offline())
+    return (
+      <section className="workspacePending">
+        <SystemMenu />
+        <p role="status">{b.error || tr('Loading')}</p>
+        {b.error && (
+          <button className="btn" onClick={() => void b.send('load')}>
+            {tr('Retry')}
+          </button>
+        )}
+      </section>
+    )
   return (
     <section
       className={'biz ' + domain + (mode === 'closed' ? ' noPanel' : '')}
       data-pattern={b.patternId}
     >
       <div className="bizMain">
-        {!light && darkTitle}
-        {domain === 'erp' ? (
-          <ERP {...c} />
-        ) : domain === 'scm' ? (
-          <SCM {...c} />
+        {!light ? (
+          <>
+            <Art />
+            <div className="workspaceMast">{darkTitle}</div>
+            <div className="workspaceBody" role="region" tabIndex={0} aria-label={tr(app.name)}>
+              {domain === 'erp' ? <ERP {...c} /> : <SCM {...c} />}
+            </div>
+          </>
         ) : domain === 'talent' ? (
           <Talent {...c} />
         ) : (
@@ -939,47 +963,61 @@ function Desk({
       </div>
       <aside className="bizSide" hidden={mode === 'closed'}>
         <BlockTabs b={b} open={open} mode={mode} />
-        {mode !== 'tasks' && mode !== 'chat' && <h3 className="blockTitle">{blockName(mode)}</h3>}
-        {b.blockError && !b.error && (
-          <button className="bizSolid" role="alert" onClick={() => void b.refreshBlocks()}>
-            {t('Workspace data unavailable. Retry', 'Chưa tải được dữ liệu. Thử lại')}
-          </button>
-        )}
-        {b.error && (
-          <button className="bizSolid" role="alert" onClick={() => void b.send('load')}>
-            {b.retrying ? t('Reconnecting…', 'Đang kết nối lại…') : b.error} {tr('Retry')}
-          </button>
-        )}
-        {b.loading && !b.error && <p role="status">{tr('Loading')}</p>}
-        {!allowed ? (
-          <small>
-            {t('Check the agent role and read permission.', 'Kiểm tra vai trò và quyền đọc của tác tử.')}
-          </small>
-        ) : (
-          (offline() || (!b.canStart && !b.loading)) && (
+        <div className="workspaceLayer" data-view={mode}>
+          {mode !== 'tasks' && mode !== 'chat' && <h3 className="blockTitle">{blockName(mode)}</h3>}
+          {b.blockError && !b.error && (
+            <button className="bizSolid" role="alert" onClick={() => void b.refreshBlocks()}>
+              {t('Workspace data unavailable. Retry', 'Chưa tải được dữ liệu. Thử lại')}
+            </button>
+          )}
+          {b.error && (
+            <button className="bizSolid" role="alert" onClick={() => void b.send('load')}>
+              {b.retrying ? t('Reconnecting…', 'Đang kết nối lại…') : b.error} {tr('Retry')}
+            </button>
+          )}
+          {b.loading && !b.error && <p role="status">{tr('Loading')}</p>}
+          {!allowed ? (
             <small>
               {t(
-                'Read only. Connect the DEV backend to run workflows.',
-                'Chỉ xem. Cần backend DEV để chạy quy trình.',
+                'Check the agent role and read permission.',
+                'Kiểm tra vai trò và quyền đọc của tác tử.',
               )}
             </small>
-          )
-        )}
-        {mode === 'summary' && allowed && <BusinessSummary {...c} />}
-        {(mode === 'sections' || mode === 'widgets') && allowed && (
-          <SectionList b={b} review={review} widgets={mode === 'widgets'} showAll={showAll} />
-        )}
-        {mode === 'tasks' && allowed && (
-          <>
-            <RunPanel b={b} />
-            <Tasks {...c} />
-          </>
-        )}
-        {allowed && (
-          <Chat send={questions} b={b} review={review} open={open} visible={mode === 'chat'} />
-        )}
-        {mode === 'configure' && <Configure {...c} />}
-        {mode === 'draft' && allowed && <Draft b={b} />}
+          ) : (
+            (offline() || (!b.canStart && !b.loading)) && (
+              <small>
+                {!offline()
+                  ? tr('View only')
+                  : t(
+                      'Read only. Connect the DEV backend to run workflows.',
+                      'Chỉ xem. Cần backend DEV để chạy quy trình.',
+                    )}
+              </small>
+            )
+          )}
+          {mode === 'summary' && allowed && <BusinessSummary {...c} />}
+          {(mode === 'sections' || mode === 'widgets') && allowed && (
+            <SectionList b={b} review={review} widgets={mode === 'widgets'} showAll={showAll} />
+          )}
+          {mode === 'tasks' && allowed && (
+            <>
+              <RunPanel b={b} />
+              <Tasks {...c} />
+            </>
+          )}
+          {allowed && (
+            <Chat
+              key={b.scopeKey}
+              send={questions}
+              b={b}
+              review={review}
+              open={open}
+              visible={mode === 'chat'}
+            />
+          )}
+          {mode === 'configure' && <Configure {...c} />}
+          {mode === 'draft' && allowed && <Draft b={b} />}
+        </div>
       </aside>
     </section>
   )

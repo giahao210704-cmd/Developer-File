@@ -252,6 +252,14 @@ function trustedContext(req, config) {
     'x-studio-trigger',
     'x-studio-actor',
   ]
+  const path = req.url.split('?')[0]
+  if (['/api/fusion/applications', '/api/fusion/team', '/api/fusion/workflows'].includes(path))
+    keys.push('x-fusion-privileges')
+  if (
+    path === '/api/fusion/team' ||
+    (path === '/api/fusion/applications' && new URLSearchParams(req.url.split('?')[1]).has('business'))
+  )
+    keys.push('x-fusion-token-subject', 'x-fusion-user-token', 'x-fusion-data-scope')
   if (keys.some((k) => req.headersDistinct[k]?.length > 1)) return {}
   return Object.fromEntries(keys.filter((k) => req.headers[k]).map((k) => [k, req.headers[k]]))
 }

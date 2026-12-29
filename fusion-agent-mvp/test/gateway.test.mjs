@@ -35,6 +35,8 @@ async function setup(
         path: req.url,
         secret: req.headers['x-studio-secret'],
         auth: req.headers.authorization,
+        delegated: req.headers['x-fusion-user-token'] ? true : undefined,
+        duty: req.headers['x-fusion-privileges'] ? true : undefined,
         storage: 'sqlite',
         rows: [['District', 'City', 1.2, 4, 80, 90]],
       }),
@@ -173,6 +175,27 @@ test('proxy preserves paths, strips client authority headers and has private met
   assert.equal((await fetch(url + '/metrics')).status, 404)
   assert.equal((await fetch(internal + '/private')).status, 404)
   assert.equal((await fetch(url + '/error')).status, 503)
+})
+test('only the verified business and team endpoints receive the delegated token', async (t) => {
+  const proxy = 'p'.repeat(48)
+  const { url, logs } = await setup(t, { STUDIO_PROXY_SECRET: proxy })
+  const headers = {
+    'x-studio-secret': proxy,
+    'x-fusion-user-token': 'delegation-test-value',
+    'x-fusion-privileges': 'batch-duty',
+  }
+  for (const route of ['applications?business=scm', 'team', 'workflows', 'applications', 'assistant']) {
+    const path = url + '/api/fusion/' + route
+    const trusted = await (await fetch(path, { headers })).json()
+    assert.equal(!!trusted.delegated, ['applications?business=scm', 'team'].includes(route))
+    assert.equal(!!trusted.duty, route !== 'assistant')
+    const denied = await (
+      await fetch(path, { headers: { ...headers, 'x-studio-secret': 'unknown' } })
+    ).json()
+    assert.equal(denied.delegated, undefined)
+    assert.equal(denied.duty, undefined)
+  }
+  assert.equal(JSON.stringify(logs).includes('delegation-test-value'), false)
 })
 test('no redirects or credential sharing across provider origins', async () => {
   assert.throws(() => configuration({ OPENAI_ENDPOINT: 'http://example.net' }))

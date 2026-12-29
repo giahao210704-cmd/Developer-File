@@ -49,7 +49,7 @@ export function WorkspaceSections({ b, all, data }: { b: Business; all: boolean;
         <h2>
           {pillar[domain]} · {t('Agent sections', 'Các mục tác tử')}
         </h2>
-        {draft.business === domain && (
+        {b.canDesign !== false && draft.business === domain && (
           <button className="addLinkedSection" onClick={() => editSection()}>
             <Plus />
             <span>{tr('Add section')}</span>
@@ -62,7 +62,10 @@ export function WorkspaceSections({ b, all, data }: { b: Business; all: boolean;
           const action = app.actions?.find((a) => a.id === w.actionId)
           const readable = canReadLayer(app, w, role)
           const span = app.columns === 1 ? 12 : app.columns === 3 && w.span === 6 ? 4 : w.span
-          const editable = draft.business === domain && draft.widgets.some((v) => v.id === w.id)
+          const editable =
+            b.canDesign !== false &&
+            draft.business === domain &&
+            draft.widgets.some((v) => v.id === w.id)
           const route = outreachFor(app, w)
           return (
             <article
@@ -90,7 +93,13 @@ export function WorkspaceSections({ b, all, data }: { b: Business; all: boolean;
                   </button>
                 )}
               </header>
-              <div className="sectionValue" style={{ height: Math.max(100, w.height - 127) }}>
+              <div
+                className="sectionValue"
+                role="region"
+                tabIndex={0}
+                aria-label={tr(w.title)}
+                style={{ height: Math.max(100, w.height - 127) }}
+              >
                 <RenderWidget w={w} data={display} app={app} pick={b.pick} />
               </div>
               {readable && (
@@ -102,7 +111,10 @@ export function WorkspaceSections({ b, all, data }: { b: Business; all: boolean;
                   >
                     <Layers />
                   </button>
-                  <button onClick={() => runWorkflow(false, app, w.actionId, w.id)}>
+                  <button
+                    disabled={!b.canStart || b.busy || !!b.error}
+                    onClick={() => runWorkflow(false, app, w.actionId, w.id)}
+                  >
                     <Workflow />
                     <span>{action?.name ?? tr('Run workflow')}</span>
                   </button>

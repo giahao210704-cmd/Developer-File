@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Rows3,
+  ShieldCheck,
   Workflow,
   X,
 } from 'lucide-react'
@@ -22,14 +23,55 @@ import { editSection } from './WorkspaceSections'
 import type { Context, Mode } from './BusinessWorkspace'
 
 const modes = [
-  ['chat', MessageCircle],
   ['summary', Rows3],
-  ['sections', Bot],
   ['widgets', LayoutGrid],
+  ['chat', MessageCircle],
+  ['sections', Bot],
   ['tasks', Workflow],
   ['draft', Mail],
 ] as const
 
+function outcome(domain: Business['domain']) {
+  return {
+    erp: phrase(
+      'Resolve period close exceptions',
+      'Xử lý ngoại lệ khóa sổ',
+      '決算の例外を解消',
+      'حل استثناءات الإقفال',
+    ),
+    scm: phrase(
+      'Replenish stock on time',
+      'Bổ sung hàng đúng hạn',
+      '在庫を適時に補充',
+      'تجديد المخزون في الوقت المحدد',
+    ),
+    talent: phrase(
+      'Plan the next talent review',
+      'Lập kế hoạch đánh giá nhân tài',
+      '人材評価を計画',
+      'تخطيط مراجعة المواهب',
+    ),
+    cx: phrase(
+      'Follow up on deals at risk',
+      'Theo dõi cơ hội có rủi ro',
+      'リスクのある商談をフォロー',
+      'متابعة الصفقات المعرضة للخطر',
+    ),
+  }[domain]
+}
+function intent(mode: Mode) {
+  const see = phrase('See', 'Quan sát', '把握', 'عرض')
+  return {
+    summary: see,
+    widgets: see,
+    chat: phrase('Ask', 'Hỏi', '質問', 'اسأل'),
+    sections: phrase('Focus', 'Tập trung', '注目', 'تركيز'),
+    tasks: phrase('Act', 'Thực hiện', '実行', 'تنفيذ'),
+    draft: phrase('Communicate', 'Trao đổi', '共有', 'تواصل'),
+    configure: tr('Workflows'),
+    closed: '',
+  }[mode]
+}
 export function blockName(mode: Mode) {
   switch (mode) {
     case 'chat':
@@ -56,24 +98,40 @@ export function BlockTabs({ mode, b, open }: { mode: Mode; b: Business; open: Co
       <div className="bizBlockHead">
         <strong>{pillar[b.domain]}</strong>
         <span>{b.version ? 'v' + b.version : tr('Draft')}</span>
-        <button
-          aria-label={tr('Application versions')}
-          title={tr('Application versions')}
-          onClick={() => modal('versions')}
-        >
-          <Database />
-        </button>
-        <button
-          aria-label={t('Configure workflow', 'Cấu hình quy trình')}
-          title={tr('Workflows')}
-          aria-pressed={mode === 'configure'}
-          onClick={() => open('configure')}
-        >
-          <GitBranch />
-        </button>
+        {b.canDesign !== false && (
+          <>
+            {' '}
+            <button
+              title={tr('Persona access')}
+              aria-label={tr('Persona access')}
+              onClick={() => go('policy')}
+            >
+              <ShieldCheck />
+            </button>
+            <button
+              aria-label={tr('Application versions')}
+              title={tr('Application versions')}
+              onClick={() => modal('versions')}
+            >
+              <Database />
+            </button>
+            <button
+              aria-label={t('Configure workflow', 'Cấu hình quy trình')}
+              title={tr('Workflows')}
+              aria-pressed={mode === 'configure'}
+              onClick={() => open('configure')}
+            >
+              <GitBranch />
+            </button>
+          </>
+        )}{' '}
         <button aria-label={tr('Close')} onClick={() => open('closed')}>
           <X />
         </button>
+      </div>
+      <div className="outcomeLine">
+        <b>{intent(mode)}</b>
+        <span>{outcome(b.domain)}</span>
       </div>
       <div
         className="blockTabs"
@@ -91,7 +149,7 @@ export function BlockTabs({ mode, b, open }: { mode: Mode; b: Business; open: Co
               (id === 'summary' && !b.app.summary)
             }
             onClick={() => open(id)}
-            title={blockName(id)}
+            title={intent(id) + ' · ' + blockName(id)}
           >
             <Icon />
             <span>{blockName(id)}</span>
@@ -252,7 +310,7 @@ export function SectionList({
           <small>
             {tr(current.orchestration ?? 'Workflow')} · {tr(current.kind)}
           </small>
-          {draft.widgets.some((w) => w.id === current.id) && (
+          {b.canDesign !== false && draft.widgets.some((w) => w.id === current.id) && (
             <button className="bizSolid" onClick={() => editSection(current)}>
               <Pencil />
               {tr('Edit in Builder')}
@@ -272,26 +330,28 @@ export function SectionList({
           </button>
         </div>
       )}
-      <div className="blockFoot">
-        <button
-          className="bizSolid"
-          onClick={() => {
-            if (!widgets) editSection()
-            else {
-              go('builder')
-              if (current) set({ agent: current.agent })
-              modal('widget')
-            }
-          }}
-        >
-          <Plus />
-          {tr(widgets ? 'Add widget' : 'Add section')}
-        </button>
-        <button className="bizSolid" onClick={() => go('actions')}>
-          <GitBranch />
-          {tr('Action Editor')}
-        </button>
-      </div>
+      {b.canDesign !== false && (
+        <div className="blockFoot">
+          <button
+            className="bizSolid"
+            onClick={() => {
+              if (!widgets) editSection()
+              else {
+                go('builder')
+                if (current) set({ agent: current.agent })
+                modal('widget')
+              }
+            }}
+          >
+            <Plus />
+            {tr(widgets ? 'Add widget' : 'Add section')}
+          </button>
+          <button className="bizSolid" onClick={() => go('actions')}>
+            <GitBranch />
+            {tr('Action Editor')}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

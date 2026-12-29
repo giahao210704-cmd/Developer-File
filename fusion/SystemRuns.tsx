@@ -19,6 +19,7 @@ const historySchema = z.object({
       status: z.enum(['read', 'calculate', 'waiting', 'approved', 'rejected']),
       history: z.array(z.tuple([z.string(), z.number()])).min(1),
       recordId: z.string(),
+      readOnly: z.boolean().optional(),
       runId: z.string().regex(/^[a-f0-9]{32}$/),
       appId: z.string().optional(),
       version: z.number().optional(),
@@ -65,12 +66,16 @@ export function SystemRuns({
     const signal = controller.signal
     async function load() {
       try {
-        const res = await fetch('/api/fusion/applications?business=all', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ command: 'history' }),
-          signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-        })
+        const res = await fetch(
+          '/api/fusion/applications?business=' +
+            (screen === 'approvals' || screen === 'monitor' ? 'all' : d),
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ command: 'history', queue: screen === 'approvals' }),
+            signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+          },
+        )
         if (!res.ok) throw Error()
         const next = historySchema.parse(await res.json())
         if (!signal.aborted) {
@@ -86,7 +91,7 @@ export function SystemRuns({
     }
     void load()
     return () => controller.abort()
-  }, [revision, retry, enabled, d])
+  }, [revision, retry, enabled, d, screen])
   if (!enabled) return null
   if (error)
     return (
@@ -148,7 +153,7 @@ export function SystemRuns({
         {tr('Oracle Fusion Business Systems')} ({list.length})
       </h2>
       {list.map((r) => (
-        <button key={r.runId} data-run-id={r.runId} onClick={() => resume(r)}>
+        <button disabled={r.readOnly} key={r.runId} data-run-id={r.runId} onClick={() => resume(r)}>
           <strong>{pillar[r.domain]}</strong>
           <span>
             {tr(reviewNames[r.domain])} · {r.recordId}

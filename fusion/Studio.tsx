@@ -121,7 +121,9 @@ function Shell() {
     refetchOnWindowFocus: true,
   })
   const data =
-    q.data && app.business
+    q.data &&
+    app.business &&
+    (businessQuery.data || (typeof location !== 'undefined' && location.protocol === 'file:'))
       ? { ...q.data, business: workspaceFacts(app.business, businessQuery.data?.records) }
       : q.data
   const client = useQueryClient()

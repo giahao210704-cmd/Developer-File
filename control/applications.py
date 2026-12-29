@@ -1,6 +1,7 @@
 """Private, immutable application definitions. Loading a revision never executes it."""
 
 import json
+import os
 import re
 import secrets
 from urllib.parse import parse_qs, urlsplit
@@ -237,18 +238,26 @@ def applications(handler, owner, store):
             if store.backend == "adb"
             else " LIMIT 21 OFFSET :skip"
         )
+        check_access = bool(os.getenv("STUDIO_PROXY_SECRET"))
+        columns = "snapshot_id,app_id,title,created_at" + (",payload" if check_access else "")
         cur.execute(
-            "SELECT snapshot_id,app_id,title,created_at FROM studio_application "
+            "SELECT " + columns + " FROM studio_application "
             "WHERE owner_id=:owner ORDER BY created_at DESC,snapshot_id" + limit,
             dict(params, skip=offset),
         )
         rows = cur.fetchall()
+        versions = []
+        for sid, aid, name, created, *payload in rows[:20]:
+            if check_access:
+                raw = payload[0]
+                try:
+                    app_access(handler.headers, json.loads(raw.read() if hasattr(raw, "read") else raw), "Read")
+                except PermissionError:
+                    continue
+            versions.append({"snapshot": sid, "id": aid, "name": name, "created": str(created)})
         return {
             "storage": store.backend,
             "more": len(rows) > 20,
             "volume": volume,
-            "versions": [
-                {"snapshot": sid, "id": aid, "name": name, "created": str(created)}
-                for sid, aid, name, created in rows[:20]
-            ],
+            "versions": versions,
         }

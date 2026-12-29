@@ -99,6 +99,36 @@ class FusionUI(unittest.TestCase):
         self.click("Confirm publish")
         expect(p.locator(".appTitle")).to_contain_text("Published v1")
 
+    def test_scrollable_builder_and_runtime(self):
+        p = self.p
+        p.set_viewport_size({"width": 1366, "height": 720})
+        p.locator(".viewSwitch button").last.click()
+        viewport = p.locator(".tileViewport").first
+        expect(viewport).to_be_visible()
+        p.evaluate("document.fonts.ready")
+        def move(target):
+            return target.evaluate("""el => {
+                const content = document.createElement('div')
+                content.style.cssText = 'min-height:1500px; flex:none;'
+                el.appendChild(content)
+                el.scrollTop = 120
+                return el.scrollTop
+            }""")
+        self.assertGreater(move(viewport), 0)
+        self.click("Build chat")
+        composer = p.locator(".assistantDock .ask")
+        expect(composer).to_be_visible()
+        y = composer.bounding_box()["y"]
+        self.assertGreater(move(p.locator(".assistantDock .chatLog")), 0)
+        self.assertAlmostEqual(composer.bounding_box()["y"], y, delta=1)
+        self.click("Close build chat")
+        self.click("Preview")
+        ask = p.locator(".runtime .canvas [data-block=ask]")
+        expect(ask).to_be_visible()
+        y = ask.bounding_box()["y"]
+        self.assertGreater(move(p.locator(".runtime .canvas")), 0)
+        self.assertAlmostEqual(ask.bounding_box()["y"], y, delta=1)
+
     def test_publish_strip_stays_in_canvas(self):
         p = self.p
         strip = p.locator(".canvasFooter .publishStrip")

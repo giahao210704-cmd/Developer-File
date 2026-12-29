@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import oracledb
 
-from . import personas
+from . import operating, personas
 from .applications import applications
 from .engine import CAT, validate
 from .retail_agent import answer
@@ -22,6 +22,8 @@ from .storage import Conflict
 
 def identity(headers, *, workspace=False, sample=False, business=False):
     secret = os.getenv("STUDIO_PROXY_SECRET")
+    if not secret and workspace and (os.getenv("STUDIO_BUSINESS_POLICY_DIR") or os.getenv("STUDIO_FUSION_ORIGIN")):
+        raise PermissionError()
     principal = "demo"
     if secret:
         personas.unambiguous(headers)
@@ -30,6 +32,9 @@ def identity(headers, *, workspace=False, sample=False, business=False):
         principal = headers.get("X-Studio-Subject", "").strip()
         roles = {r.strip() for r in headers.get("X-Studio-Roles", "").split(",")}
         teams = {t.strip() for t in headers.get("X-Studio-Teams", "").split(",")}
+        if workspace and business:
+            operating.business_identity(headers)
+            return hashlib.sha256(("studio:" + principal).encode()).hexdigest(), None
         if workspace or sample:
             personas.require(personas.human(headers))
             personas.require(principal != personas.policy()["service"]["subject"])
@@ -50,9 +55,7 @@ def identity(headers, *, workspace=False, sample=False, business=False):
         if workspace:
             # Business operators may only access the scoped business endpoint.
             # Snapshot storage, export and other Builder operations remain designer-only.
-            granted = "Studio Designer" in roles or (
-                business and bool(roles & {"Business Viewer", "Business Operator", "Business Approver"})
-            )
+            granted = "Studio Designer" in roles
             if not principal or not granted or "Studio" not in teams:
                 raise PermissionError()
             # IAM subject is stable across browsers. DEV remains session-private.

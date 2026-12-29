@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from control.http import identity
 from control.pillars import handle
+from control.operating import Access
 from control.storage import Conflict, RunStore
 
 
@@ -22,7 +23,10 @@ class BusinessRuns(unittest.TestCase):
         headers["Content-Length"] = str(len(payload))
         headers["X-Studio-Roles"] = "Business " + role
         req = SimpleNamespace(headers=headers, command="POST", rfile=BytesIO(payload))
-        with patch.dict("os.environ", STUDIO_PROXY_SECRET="test"):
+        # Exercise the state machine with an explicit set of grants. Proxy and Fusion
+        # enforcement are exercised separately in test_operating.py.
+        rights = Access(start=role == "Operator", approve=role == "Approver", monitor=True)
+        with patch("control.pillars.access_for", return_value=rights):
             return handle(req, owner, self.store, domain)
 
     def test_reminders_are_scoped_preferences_not_business_decisions(self):

@@ -2164,3 +2164,362 @@ button.systemMenu,
     font-size: 12px;
   }
 }
+
+/* Only the two content panes scroll. Navigation, prompts and the composer
+   occupy their own rows, including when the keyboard changes the viewport. */
+@media screen {
+  .biz {
+    grid-template-rows: minmax(0, 1fr);
+    --rail-thumb: #86b8b4a8;
+  }
+  .biz .bizMain,
+  .biz .bizMain > :is(.people, .sales) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    overflow: clip;
+  }
+  .biz:is(.erp, .scm) .bizMain {
+    padding: 0;
+  }
+  .biz .workspaceMast {
+    flex: none;
+    min-width: 0;
+    z-index: 2;
+    position: relative;
+  }
+  .biz .bizMain > .workspaceMast {
+    padding: clamp(14px, 1.4vw, 30px) var(--sp) 0;
+  }
+  .biz .workspaceMast .mainQuestion {
+    margin-block: clamp(12px, 2vh, 22px);
+  }
+  .biz .workspaceBody {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .biz .bizMain > .workspaceBody {
+    padding: min(1.3vh, 14px) var(--sp) var(--sp);
+  }
+  .biz :is(.people, .sales) {
+    --rail-thumb: #756e68a8;
+  }
+  .biz :is(.people, .sales) .mainQuestion {
+    margin: 10px var(--sp);
+    width: min(680px, 100% - 2 * var(--sp));
+    background: white;
+    border-color: #aca9a3;
+    color: #302e2d;
+    padding-block: 3px;
+  }
+  .biz :is(.people, .sales) .mainQuestion input::placeholder {
+    color: #635f5b;
+  }
+  .biz :is(.people, .sales) .mainQuestion input {
+    color: inherit;
+  }
+  .biz :is(.people, .sales) .workspaceMast {
+    border-bottom: 1px solid var(--rule);
+  }
+  .biz .sales .workspaceBody {
+    display: flex;
+    flex-direction: column;
+  }
+  .biz .sales .workspaceBody > * {
+    flex-shrink: 0;
+  }
+  .biz .workspaceBody > .peopleWork {
+    min-height: 100%;
+  }
+  .biz .workspaceBody > footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--rule);
+  }
+  .biz .bizSide {
+    overflow: clip;
+    gap: 0;
+  }
+  .biz .workspaceLayer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--side-gap);
+    padding-block-start: var(--side-gap);
+    min-height: 0;
+    min-width: 0;
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .biz .workspaceLayer[data-view='chat'] {
+    overflow: clip;
+  }
+  .biz .workspaceLayer .bizChat {
+    min-height: 0;
+  }
+  .biz .bizChat > :not(.chatScroll) {
+    flex: none;
+  }
+  .biz .chatScroll {
+    min-height: 0;
+    overscroll-behavior: contain;
+    padding-inline-end: 4px;
+  }
+  .biz .workspaceLayer > :is(.bizFields, .bizRow, .bizComms, .blockTitle) {
+    flex: none;
+  }
+  .biz .workspaceLayer .blockBody {
+    min-height: min-content;
+    flex: 1 0 auto;
+  }
+  .biz .workspaceLayer .blockRecords {
+    flex: 1 1 0;
+    min-height: 130px;
+  }
+  .biz .workspaceLayer .blockRecords > * {
+    flex-shrink: 0;
+  }
+  .biz .workspaceLayer .tasksList {
+    flex: 1 1 0;
+    min-height: 155px;
+  }
+  .biz .workspaceLayer .businessRun {
+    max-height: min(46dvh, 390px);
+  }
+  .biz .bizGrid article,
+  .biz .dealGraphs > section,
+  .biz .peopleSide,
+  .biz .peopleList,
+  .biz .bizSummary,
+  .biz .dealMetrics > div,
+  .biz .dataOnly .riskTable,
+  .biz .nineBox article > div {
+    overflow: auto;
+    max-block-size: clamp(240px, 51dvh, 610px);
+  }
+  .biz .bizSummary,
+  .biz .dealMetrics > div {
+    max-block-size: clamp(115px, 24dvh, 260px);
+  }
+  .biz .bizGrid article > h3 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+  }
+  .biz .dealGraphs .riskTable {
+    height: auto;
+    overflow: visible;
+  }
+  .biz .riskTable header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .biz .dealGraphs .pipelineChart {
+    height: clamp(260px, 40dvh, 515px);
+  }
+  .biz
+    .workspaceBody
+    :is(.linkedSection, .bizGrid article, .peopleSide, .peopleList, .dealGraphs section) {
+    scroll-margin-block: 12px;
+  }
+  .redFrame .tileViewport {
+    min-height: 0;
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .redFrame
+    :is(.sectionValue, .tileViewport)
+    > :is(.auto, .layerText, .layerRows, .linkedFlow, .layerChart) {
+    flex: 1 0 auto;
+    overflow: visible;
+    min-height: min-content;
+  }
+  .redFrame :is(.sectionValue, .tileViewport) > .layerChart {
+    min-height: 155px;
+  }
+  .redFrame .tileViewport > .auto {
+    margin-top: 10px;
+  }
+  .redFrame .tileViewport > * {
+    flex-shrink: 0;
+  }
+  .redFrame .canvasHost .fixedCanvas .summary p {
+    display: block;
+    max-height: 4.5em;
+    overflow: auto;
+  }
+  .redFrame .canvasHost.runtime .canvas {
+    padding-block-start: 0;
+  }
+  .redFrame .canvasHost.runtime .runtimeHeading {
+    flex: none;
+    padding: 16px clamp(18px, 2.3vw, 42px) 12px;
+    margin: 0;
+    background: radial-gradient(ellipse at 85% 5%, #344e58, transparent 50%), #132c37;
+    max-height: 24dvh;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .redFrame .canvasHost.runtime .canvas {
+    scroll-padding-top: 78px;
+  }
+  .redFrame .canvasHost.runtime .execInsight {
+    max-height: 32dvh;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .redFrame .canvasHost.runtime .canvas > [data-block='ask'] {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #092731;
+    box-shadow: 0 -6px 0 6px #0f2935;
+  }
+  .redFrame .assistantDock > .chatLog {
+    min-height: 0;
+    overflow: auto;
+  }
+  .redFrame .assistantDock > form.ask {
+    flex: none;
+  }
+  :is(.biz, .canvasHost, .moduleLayer)
+    :is(
+      .workspaceBody,
+      .bizGrid article,
+      .bizTable,
+      .reviewBoard,
+      .peopleSide,
+      .peopleList,
+      .nineBox article > div,
+      .riskTable,
+      .dealGraphs section,
+      .dealMetrics > div,
+      .bizSummary,
+      .sectionValue,
+      .businessRun,
+      .workspaceLayer,
+      .tasksList,
+      .blockRecords,
+      .chatScroll,
+      .bizFields textarea,
+      .tileViewport,
+      .summary p,
+      .chatLog,
+      .moduleBody
+    ) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rail-thumb, #7eaaa9) transparent;
+  }
+  :is(.workspaceBody, .sectionValue, .tileViewport, .chatScroll):focus-visible {
+    outline: 2px solid #dfac5c;
+    outline-offset: -2px;
+  }
+  @media (max-height: 600px) {
+    .biz .workspaceMast .mainQuestion {
+      margin-block: 5px;
+    }
+    .biz .workspaceMast .bizHead > div:first-child {
+      display: none;
+    }
+    .biz .workspaceMast .bizQuick {
+      margin: 0;
+    }
+    .biz .bizMain > .workspaceMast {
+      padding-block-start: 6px;
+    }
+    .biz .workspaceMast .bizTop {
+      padding-block: 4px;
+      max-height: 29dvh;
+      overflow: auto;
+    }
+    .biz .workspaceMast .bizHead {
+      flex-direction: row;
+    }
+    .biz .workspaceMast .bizHead:has(.sitePicker) > div:first-child {
+      display: block;
+    }
+    .biz .workspaceMast .bizHead label {
+      font-size: 0;
+      gap: 0;
+    }
+    .biz .workspaceMast .bizHead select {
+      font-size: 13px;
+    }
+    .biz .workspaceMast .bizHead h1 {
+      display: none;
+    }
+    .biz .bizSide .blockTabs {
+      display: flex;
+      overflow-x: auto;
+    }
+    .biz .bizSide .blockTabs button {
+      flex: none;
+      min-width: 70px;
+    }
+    .biz .bizSide .blockTabs svg {
+      display: none;
+    }
+    .biz .workspaceLayer {
+      --side-gap: 6px;
+    }
+    .biz .bizSide .bizBlocks {
+      padding-block: 4px;
+    }
+  }
+}
+.biz .outcomeLine {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  font-size: 13px;
+  font-weight: 500;
+  margin-block: 4px 12px;
+}
+.biz .outcomeLine b {
+  color: #92dbcf;
+  font-size: 12px;
+  flex: none;
+  font-weight: 600;
+}
+.biz .outcomeLine span {
+  border-inline-start: 1px solid #ffffff40;
+  padding-inline-start: 9px;
+}
+@media (max-height: 610px) {
+  .biz .outcomeLine {
+    display: none;
+  }
+}
+
+.workspacePending {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  color: white;
+  background: #073443;
+}
+.teamPolicySelect {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-bottom: 10px;
+}
+.teamPolicySelect select {
+  width: auto;
+  min-width: 140px;
+}
+.teamPolicyRoles {
+  display: block;
+  margin-top: 8px;
+}

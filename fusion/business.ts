@@ -61,6 +61,7 @@ export type RecordItem = z.infer<typeof item>
 export const label = (r: RecordItem) => t(r.name, r.vi || r.name)
 export const runSchema = z.object({
   proposal: proposal.optional(),
+  canReview: z.boolean().optional(),
   runId: z.string(),
   domain: z.enum(businessRoutes),
   site: z.number().int().nonnegative(),
@@ -123,6 +124,8 @@ const schema = z.object({
   patternId: z.string(),
   canApprove: z.boolean(),
   canStart: z.boolean(),
+  canDesign: z.boolean().optional(),
+  scopeKey: z.string().optional(),
 })
 type BusinessSnapshot = z.infer<typeof schema>
 export type TalentChange = { people: string[] } & (
@@ -239,7 +242,17 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
     return data
   }
   const projectionQuery = useQuery({
-    queryKey: ['business-blocks', d, site, selected.id, buffer, app.id, version, snapshot.stateRevision],
+    queryKey: [
+      'business-blocks',
+      snapshot.scopeKey,
+      d,
+      site,
+      selected.id,
+      buffer,
+      app.id,
+      version,
+      snapshot.stateRevision,
+    ],
     queryFn: ({ signal }) => readBlocks(selected.id, signal),
     enabled: allowed && !offline() && !loading,
     retry: false,
@@ -340,6 +353,10 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
     } catch (e) {
       if (scope.current.signal.aborted) return
       const problem = (e as Error).message
+      if (problem === '403' && cmd !== 'status') {
+        load(true)
+        current.delete(d + '.' + site)
+      }
       if (problem === '403' && cmd === 'status') {
         sessionStorage.removeItem(runKey)
         sessionStorage.removeItem(key + '.runId')

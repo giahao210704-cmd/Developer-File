@@ -1,6 +1,6 @@
 """Session-owned DEV business objects. No external writes or executable prompts."""
 import json
-import os
+import hashlib
 import re
 import secrets
 import time
@@ -9,6 +9,7 @@ from pathlib import Path
 from .business_blocks import read_blocks
 from .business_state import Workspace
 from .storage import Conflict
+from .operating import access_for, TEAMS
 
 FIXTURE = json.loads((Path(__file__).resolve().parents[1] / "data" / "pillars.json").read_text())
 WHERE = " WHERE owner_id=:owner AND run_id=:rid"
@@ -30,11 +31,58 @@ def records(domain, site):
     raise ValueError()
 
 
-def permission(headers, role):
-    if not os.getenv("STUDIO_PROXY_SECRET"):
-        return True  # isolated synthetic DEV session
-    roles = {s.strip() for s in headers.get("X-Studio-Roles","").split(",")}
-    return "Business " + role in roles
+def visible_run(run, access, own):
+    # Never persist actor-specific presentation fields on the run.
+    result = dict(run)
+    if not access.monitor:
+        result["history"] = run["history"][-1:]
+        result.pop("decidedBy", None)
+    if access.scope is not None:
+        result["canReview"] = access.approve and not own and run["status"] == "waiting"
+    return result
+
+
+def history(headers, owner, store, domain, queue):
+    grants = {}
+    for key in PREFIX if domain == "all" else [domain]:
+        try:
+            access = access_for(headers, key)
+            if not access.machine:
+                grants[key] = access
+        except PermissionError:
+            if domain != "all":
+                raise
+    if not grants:
+        raise PermissionError()
+    shared = any(a.scope is not None and (a.all_runs or (queue and a.approve)) for a in grants.values())
+    result = []
+    with store.transaction() as cursor:
+        sql = "SELECT owner_id,payload FROM studio_business_run"
+        if shared:
+            cursor.execute(sql)
+        else:
+            cursor.execute(sql + " WHERE owner_id=:owner", {"owner":owner})
+        for author, raw in cursor:
+            run = json.loads(raw.read() if hasattr(raw,"read") else raw)
+            access = grants.get(run["domain"])
+            key = run["record"]["id"]
+            if not access or not access.permits(run["site"], key):
+                continue
+            other = author != owner
+            review = queue and access.approve and run["status"] == "waiting"
+            if queue and not review:
+                continue
+            if other and (access.scope is None or not (review or access.all_runs)):
+                continue
+            projected = visible_run(run, access, not other)
+            entry = {k:projected[k] for k in ("domain","site","status","runId","revision","history",
+                     "quantity","transactionId","appId","version","sectionId") if k in projected}
+            entry["recordId"] = key
+            entry["readOnly"] = other and not review
+            result.append(entry)
+    result.sort(key=lambda r:r["history"][-1][1], reverse=True)
+    return {"runs":result, "storage":store.backend, "canApprove":any(a.approve for a in grants.values()),
+            "canStart":any(a.start for a in grants.values())}
 
 
 PREFERENCES = ("dismissReminder", "restoreReminders")
@@ -45,7 +93,6 @@ READS = ("load", "blocks", "ask")
 def handle(handler, owner, store, domain):
     if domain not in (*PREFIX, "all"):
         raise ValueError()
-    approve = permission(handler.headers, "Approver")
     if handler.command != "POST" or handler.headers.get_content_type() != "application/json":
         raise ValueError()
     size = int(handler.headers.get("Content-Length",0))
@@ -56,31 +103,22 @@ def handle(handler, owner, store, domain):
             *READS, *PREFERENCES, *TALENT_EDITS, "start", "advance", "status", "approve", "reject", "history"):
         raise ValueError()
     if data["command"] == "history":
-        # Scope every history read to the owner resolved by the authenticated request.
-        # Only return projections, never a complete worker or an approval credential.
-        with store.transaction() as cursor:
-            cursor.execute("SELECT payload FROM studio_business_run WHERE owner_id=:owner", {"owner":owner})
-            result = []
-            for (raw,) in cursor:
-                run = json.loads(raw.read() if hasattr(raw,"read") else raw)
-                if domain != "all" and run["domain"] != domain:
-                    continue
-                entry = {key:run[key] for key in ("domain","site","status","runId","revision","history",
-                         "quantity","transactionId","appId","version","sectionId") if key in run}
-                entry["recordId"] = run["record"]["id"]
-                result.append(entry)
-        result.sort(key=lambda r:r["history"][-1][1], reverse=True)
-        return {"runs":result, "storage":store.backend, "canApprove":approve,
-                "canStart":permission(handler.headers, "Operator")}
+        return history(handler.headers, owner, store, domain, data.get("queue") is True)
     if domain == "all":
         raise ValueError()
     site = data.get("site",0)
     if type(site) != int or not 0 <= site < (len(FIXTURE["sites"]) if domain == "scm" else 1):
         raise ValueError()
-    rows = records(domain, site)
+    access = access_for(handler.headers, domain)
+    approve, can_start = access.approve, access.start
     cmd = data["command"]
+    if access.machine and cmd not in ("start", "status", "advance"):
+        raise PermissionError()
+    rows = [r for r in records(domain, site) if access.permits(site, r["id"])]
+    if not rows or (cmd in ("ask","blocks","start") and access.scope is not None
+                    and not access.permits(site, data.get("recordId"))):
+        raise PermissionError()
     if cmd in (*READS, *PREFERENCES, *TALENT_EDITS):
-        can_start = permission(handler.headers, "Operator")
         with store.transaction() as cursor:
             state = Workspace(cursor, owner, domain, site)
             if cmd in PREFERENCES:
@@ -88,16 +126,28 @@ def handle(handler, owner, store, domain):
             if cmd in TALENT_EDITS:
                 if not can_start or domain != "talent":
                     raise PermissionError()
+                people = data.get("people")
+                if isinstance(people, list) and any(not access.permits(site, person) for person in people):
+                    raise PermissionError()
                 state.edit_talent(data, FIXTURE)
             rows = state.apply(rows)
             if cmd in ("blocks", "ask"):
                 result = read_blocks(domain, site, rows, data, can_start, approve)
                 return {**result, "stateRevision":state.revision}
             result = {"patternId":domain+".records", "records":rows, "canApprove":approve,
-                      "dismissed":state.data.get("dismissed", []),
+                      "canDesign":access.design,
+                      "dismissed":[v for v in state.data.get("dismissed", []) if access.permits(site, v.split(":")[-1])],
                       "stateRevision":state.revision, "canStart":can_start, "storage":store.backend}
             if domain == "talent":
-                result["talent"] = state.talent()
+                talent = state.talent()
+                result["talent"] = {
+                    "grids": {tab:[v if access.permits(site,i) else 9 for i,v in enumerate(grid)]
+                              for tab,grid in talent["grids"].items()},
+                    "plans": {name:[i for i in members if access.permits(site,i)]
+                              for name,members in talent["plans"].items()}
+                }
+            if access.scope is not None:
+                result["scopeKey"] = hashlib.sha256(json.dumps([owner,sorted(access.scope)]).encode()).hexdigest()
             return result
     rid = data.get("runId")
     if not isinstance(rid, str) or not re.fullmatch("[a-f0-9]{32}",rid):
@@ -108,16 +158,30 @@ def handle(handler, owner, store, domain):
         raise ValueError()
     bind = {"owner":owner, "rid":rid}
     with store.transaction() as cursor:
+        # The reviewer is authenticated separately and may only decide a pending run.
+        if access.scope is not None and approve and cmd in ("status", "approve", "reject"):
+            cursor.execute("SELECT owner_id FROM studio_business_run WHERE run_id=:rid", {"rid":rid})
+            match = cursor.fetchone()
+            if not match or cursor.fetchone():
+                raise PermissionError()
+            bind["owner"] = match[0]
+            if cmd != "status" and bind["owner"] == owner:
+                raise PermissionError()
+        own = owner == bind["owner"]
         cursor.execute("SELECT payload FROM studio_business_run" + WHERE,bind)
         row = cursor.fetchone()
         if row:
             run = json.loads(row[0].read() if hasattr(row[0],"read") else row[0])
             if run["site"] != site or run["domain"] != domain:
                 raise PermissionError()
+            if not access.permits(site, run["record"]["id"]):
+                raise PermissionError()
+            if not own and run["status"] != "waiting" and run.get("decidedBy") != owner:
+                raise PermissionError()
             if cmd == "status":
-                return run
+                return visible_run(run, access, own)
             if cmd == "start":
-                if not permission(handler.headers, "Operator"):
+                if not can_start:
                     raise PermissionError()
                 if (run["record"]["id"] != data["recordId"]
                         or run["buffer"] != data.get("buffer", run["buffer"])
@@ -125,9 +189,9 @@ def handle(handler, owner, store, domain):
                         or run.get("version", 0) != data.get("version", 0)
                         or run.get("sectionId", "") != data.get("sectionId", "")):
                     raise Conflict()
-                return run
+                return visible_run(run, access, own)
         elif cmd == "start":
-            if not permission(handler.headers, "Operator"):
+            if not can_start:
                 raise PermissionError()
             item = next((r for r in rows if r["id"] == data["recordId"]), None)
             if not item:
@@ -147,10 +211,11 @@ def handle(handler, owner, store, domain):
             run = dict(proposal=proposal,sectionId=section_id,domain=domain,site=site,runId=rid,revision=1,record=item,buffer=buffer,
                        appId=app_id, version=version,
                        patternId="business.approval",status="read",
-                       approver="Business Approver",history=[["read",int(time.time())]])
+                       trigger=access.trigger,
+                       approver=(TEAMS[domain] if access.scope is not None else "Business") + " Approver",history=[["read",int(time.time())]])
             cursor.execute("INSERT INTO studio_business_run (owner_id,run_id,revision,payload)"
                            " VALUES(:owner,:rid,1,:payload)",{**bind,"payload":json.dumps(run)})
-            return run
+            return visible_run(run, access, own)
         else:
             raise PermissionError()
         state = run["status"]
@@ -159,11 +224,11 @@ def handle(handler, owner, store, domain):
         if state in ("approved","rejected") and cmd in ("approve","reject"):
             if (cmd == "approve") != (state == "approved"):
                 raise Conflict()
-            return run
+            return visible_run(run, access, own)
         if run["revision"] != data["revision"]:
             raise Conflict()
         if cmd == "advance" and state in ("read","calculate"):
-            if not permission(handler.headers,"Operator"):
+            if not can_start:
                 raise PermissionError()
             if state == "read":
                 item = run["record"]
@@ -173,11 +238,11 @@ def handle(handler, owner, store, domain):
                 run["status"] = "waiting"
         elif cmd in ("approve","reject") and state == "waiting":
             run["status"] = "approved" if cmd == "approve" else "rejected"
-            run["decidedBy"] = owner[:12]
+            run["decidedBy"] = owner
             if cmd == "approve":
                 # Only the committed record is a receipt, never the browser request.
                 run["transactionId"] = "DEV-" + PREFIX[domain] + "-" + secrets.token_hex(6).upper()
-                workspace = Workspace(cursor, owner, domain, site)
+                workspace = Workspace(cursor, bind["owner"], domain, site)
                 run["effect"] = workspace.approve(run, rows, FIXTURE)
                 run["stateRevision"] = workspace.revision
         else:
@@ -189,4 +254,4 @@ def handle(handler, owner, store, domain):
                        {**bind,"payload":json.dumps(run),"expected":run["revision"]-1})
         if cursor.rowcount != 1:
             raise Conflict()
-        return run
+        return visible_run(run, access, own)

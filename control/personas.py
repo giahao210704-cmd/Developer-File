@@ -30,11 +30,11 @@ def require(ok):
         raise PermissionError()
 
 
-def validate_policy(p):
+def validate_policy(p, team="Payables"):
     require(
         type(p) is dict and p.keys() == {"version", "team", "builder", "run", "service"}
     )
-    require(type(p["version"]) is int and p["version"] == 1 and p["team"] == "Payables")
+    require(type(p["version"]) is int and p["version"] == 1 and p["team"] == team)
     b, s, people = p["builder"], p["service"], p["run"]
     require(type(b) is dict and b.keys() == {"pillars", "resources", "visibility"})
     require(type(b["pillars"]) is list and set(b["pillars"]) <= set(PILLARS))
@@ -87,7 +87,7 @@ def values(headers, key):
 def human(headers):
     return (
         headers.get("X-Studio-Actor", "User") == "User"
-        and SERVICE not in values(headers, "X-Studio-Roles")
+        and not any(r.endswith(" Automation") for r in values(headers, "X-Studio-Roles"))
         and headers.get("X-Studio-Trigger", "Manual") == "Manual"
     )
 
@@ -155,8 +155,8 @@ def workflow(headers, body, template):
         )
 
 
-def resource(headers, name, operation):
-    b = policy()["builder"]
+def resource(headers, name, operation, plan=None):
+    b = (plan or policy())["builder"]
     require(human(headers) and "Studio Designer" in values(headers, "X-Studio-Roles"))
     require(operation in b["resources"].get(name, []))
 
@@ -164,7 +164,14 @@ def resource(headers, name, operation):
 def app_access(headers, app, operation):
     if not os.getenv("STUDIO_PROXY_SECRET"):
         return
-    p = policy()
+    if "business" in app:
+        from .operating import TEAMS, configuration
+        team = TEAMS[app["business"]]
+        p = configuration(team)
+        require(team in values(headers, "X-Studio-Teams") and team in p["builder"]["pillars"])
+        require(headers["X-Studio-Subject"].strip() != p["service"]["subject"])
+    else:
+        p = policy()
     require(human(headers) and "Studio Designer" in values(headers, "X-Studio-Roles"))
     allowed = {a for pillar in p["builder"]["pillars"] for a in PILLARS[pillar]}
     active = {w["agent"] for w in app["widgets"]}
@@ -184,13 +191,13 @@ def app_access(headers, app, operation):
     if app.get("control") or app.get("library"):
         require("ERP" in p["builder"]["pillars"])
     if app.get("documents"):
-        resource(headers, "Document", operation)
+        resource(headers, "Document", operation, p)
     if app.get("comms"):
-        resource(headers, "Channel", operation)
-    if app.get("connectors") or any(w.get("table") for w in app["widgets"]):
-        resource(headers, "Business Object", operation)
+        resource(headers, "Channel", operation, p)
+    if app.get("business") or app.get("connectors") or any(w.get("table") for w in app["widgets"]):
+        resource(headers, "Business Object", operation, p)
     if any(n["type"] == "Navigate" for flow in flows for n in flow["nodes"]):
-        resource(headers, "Deep Link", operation)
+        resource(headers, "Deep Link", operation, p)
     if operation == "Update" and any(
         n.get("trigger") == "Schedule" for flow in flows for n in flow["nodes"]
     ):

@@ -199,3 +199,34 @@ OCI Speech nhận MP3, WAV, FLAC, M4A, MP4 hoặc MOV tối đa 32 MB mỗi lầ
 Để kích hoạt, dùng image có OCI SDK sau proxy IAM của Fusion, xác thực người dùng Studio Designer thuộc nhóm Studio. Thêm file_transcribe vào STUDIO_OCI_OPERATIONS. Cấu hình OCI_REGION, OCI_AI_COMPARTMENT_ID, OCI_STORAGE_NAMESPACE, OCI_MEDIA_BUCKET và OCI_RESULT_BUCKET. Cấp quyền tối thiểu cho instance principal để tạo và đọc tác vụ Speech, tạo đối tượng trong studio-input/ và liệt kê, đọc kết quả trong studio-results/. Cấp quyền dịch vụ Speech đọc đầu vào và ghi đầu ra. Dùng bucket riêng, cấu hình chính sách tự xóa tệp theo yêu cầu bảo mật trước khi bật. Chỉ dùng vùng hỗ trợ mô hình và loại tệp cần thiết.
 
 Mã tra cứu gắn với người dùng trên một tiến trình trong tối đa một giờ. Dùng định tuyến theo phiên nếu triển khai nhiều bản sao. Bản DEV độc lập không gửi tệp ra dịch vụ ngoài.
+
+## Workspace ERP, SCM, HCM và CX
+
+Chọn **Hệ thống nghiệp vụ** và mở phân hệ. Thanh trên cùng và khung Ask Oracle giữ nguyên vị trí. Cuộn trong thẻ để đọc nội dung dài. Đặt con trỏ trên khoảng trống giữa các thẻ để cuộn cả vùng làm việc. Dùng Tab và phím mũi tên để đọc từng vùng có tiêu điểm. Trên điện thoại, đóng thanh bên bằng × để trở lại bảng đang xem.
+
+### Cấp quyền ở môi trường có IAM
+
+Bản DEV mặc định chỉ dùng dữ liệu minh họa, tách theo phiên. Không công khai bản này hoặc đưa dữ liệu thật vào tệp mẫu. Các thay đổi và phiếu DEV chỉ ghi vào kho ứng dụng. Tích hợp bên dưới dùng Fusion GET để giới hạn bản ghi, chưa gửi giao dịch tới ERP, SCM, HCM hoặc CX.
+
+1. Trong Policy, chọn nhóm ERP, SCM, HCM hoặc CX. Xuất JSON sau khi kiểm tra các quyền tài nguyên độc lập. Người quản trị duyệt và gắn tệp tương ứng vào thư mục chỉ đọc của dịch vụ Python, ví dụ `/run/policies/SCM.json`. Bản nháp trên trình duyệt không cấp quyền. Mỗi nhóm cần một tệp. Không lưu token vào cấu hình.
+2. Thêm tệp `<nhóm>.resource.json` cho mỗi nhóm được bật. Ánh xạ khóa `site:recordId` của dữ liệu minh họa tới mã duy nhất phía Fusion, tối đa 256 mã. Chẳng hạn, với HCM, tệp `HCM.resource.json` có dạng sau.
+
+```json
+{"path":"/hcmRestApi/resources/11.13.18.05/workers","field":"PersonNumber","records":{"0:0":"1001","0:1":"1002"}}
+```
+
+3. Đặt `STUDIO_BUSINESS_POLICY_DIR` trỏ đến thư mục đã gắn. Đặt `STUDIO_FUSION_ORIGIN` là gốc HTTPS của tenant, không kèm đường dẫn. Với Compose riêng sau IAM, thêm `-f fusion-agent-mvp/compose.business.yaml` sau tệp compose.adb.yaml và đặt `STUDIO_BUSINESS_POLICY_DIR` thành đường dẫn tuyệt đối trên máy chủ.
+4. Chỉ cho phép IAM proxy tin cậy truy cập gateway. Proxy phải xóa header X-Studio-* và X-Fusion-* do trình duyệt gửi, xác thực danh tính, kiểm tra chữ ký, issuer, audience, thời hạn và ràng buộc token cho từng yêu cầu trước khi đặt lại các header. Gửi cùng bí mật `STUDIO_PROXY_SECRET` tối thiểu 32 ký tự cho proxy, gateway và dịch vụ. Dùng TLS giữa các máy. Đặt X-Studio-Subject, X-Studio-Teams (ví dụ Studio,SCM), X-Studio-Roles, X-Studio-Actor, X-Studio-Trigger và X-Studio-Secret. X-Fusion-Token-Subject phải khớp subject. X-Fusion-User-Token là token truy cập của người hoặc dịch vụ đang chạy. Không ghi các header này vào log.
+
+| Quyền trong SCM | Giới hạn |
+| --- | --- |
+| Studio Designer | Quyền từng phân hệ và từng tài nguyên trong cấu hình đã duyệt. Thiết kế không cấp quyền chạy. |
+| SCM Viewer | Đọc dữ liệu được phép. |
+| SCM Employee, SCM Manager, SCM Administrator | Cần bật đúng persona trong run. |
+| SCM Approver | Phê duyệt yêu cầu đang chờ của người khác trong phạm vi Fusion. |
+| SCM Monitor | Lịch sử chi tiết của mình. Xem các lượt khác cần thêm Studio Designer và All runs. |
+| SCM Automation | Chỉ một vai trò với Actor Service và đúng subject. Trigger REST, Email hoặc Schedule phải được bật. Schedule cần thêm X-Fusion-Privileges chứa ORA_DR_BATCH_JOB_MANAGER_DUTY. |
+
+Thay SCM bằng ERP, HCM hoặc CX cho các phân hệ tương ứng. Người dùng có Actor User và Trigger Manual. Mỗi lần đọc, chạy, duyệt và xem lịch sử đều yêu cầu Fusion trả về mã bản ghi được phép. Nếu thiếu cấu hình, thiếu token hoặc Fusion từ chối thì không mở rộng phạm vi. Không dùng tài khoản quản trị thay thế.
+
+Chạy `python -m unittest discover -s tests -p 'test_operating.py'` để kiểm tra hai danh tính, bản ghi ngoài phạm vi, quyền tài khoản dịch vụ, duyệt tách người và giới hạn lịch sử bằng API thử nghiệm. Khi kết nối tenant, kiểm tra lại ánh xạ và các trường hợp này bằng danh tính thử đã được cấp quyền thực.
