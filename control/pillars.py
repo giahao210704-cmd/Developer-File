@@ -36,7 +36,7 @@ def permission(headers, role):
 
 
 def handle(handler, owner, store, domain):
-    if domain not in PREFIX:
+    if domain not in (*PREFIX, "all"):
         raise ValueError()
     approve = permission(handler.headers, "Approver")
     if handler.command != "POST" or handler.headers.get_content_type() != "application/json":
@@ -45,7 +45,26 @@ def handle(handler, owner, store, domain):
     if not 0 < size <= 8192 or handler.headers.get("Sec-Fetch-Site") == "cross-site":
         raise PermissionError()
     data = json.loads(handler.rfile.read(size))
-    if not isinstance(data, dict) or data.get("command") not in ("load","start","advance","status","approve","reject"):
+    if not isinstance(data, dict) or data.get("command") not in ("load","start","advance","status","approve","reject","history"):
+        raise ValueError()
+    if data["command"] == "history":
+        # Scope every history read to the owner resolved by the authenticated request.
+        # Only return projections, never a complete worker or an approval credential.
+        with store.transaction() as cursor:
+            cursor.execute("SELECT payload FROM studio_business_run WHERE owner_id=:owner", {"owner":owner})
+            result = []
+            for (raw,) in cursor:
+                run = json.loads(raw.read() if hasattr(raw,"read") else raw)
+                if domain != "all" and run["domain"] != domain:
+                    continue
+                entry = {key:run[key] for key in ("domain","site","status","runId","revision","history",
+                         "quantity","transactionId","appId","version") if key in run}
+                entry["recordId"] = run["record"]["id"]
+                result.append(entry)
+        result.sort(key=lambda r:r["history"][-1][1], reverse=True)
+        return {"runs":result, "storage":store.backend, "canApprove":approve,
+                "canStart":permission(handler.headers, "Operator")}
+    if domain == "all":
         raise ValueError()
     site = data.get("site",0)
     if type(site) != int or not 0 <= site < (len(FIXTURE["sites"]) if domain == "scm" else 1):
@@ -81,7 +100,12 @@ def handle(handler, owner, store, domain):
             buffer = data.get("buffer",0)
             if type(buffer) != int or not 0 <= buffer <= (50 if domain == "scm" else 0):
                 raise ValueError()
+            app_id, version = data.get("appId",""), data.get("version",0)
+            if (not isinstance(app_id, str) or not re.fullmatch("[A-Za-z0-9_-]{0,64}", app_id)
+                    or type(version) != int or not 0 <= version <= 2**31-1):
+                raise ValueError()
             run = dict(domain=domain,site=site,runId=rid,revision=1,record=item,buffer=buffer,
+                       appId=app_id, version=version,
                        patternId="business.approval",status="read",
                        approver="Business Approver",history=[["read",int(time.time())]])
             cursor.execute("INSERT INTO studio_business_run (owner_id,run_id,revision,payload)"

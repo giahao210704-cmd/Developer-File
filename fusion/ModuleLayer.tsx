@@ -1,3 +1,4 @@
+import { SystemMenu } from './SystemMenu'
 import { PromptTools } from './PromptTools'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUp, ArrowRight, LayoutTemplate, Search, X } from 'lucide-react'
@@ -87,6 +88,7 @@ export function ModuleLayer({
     <section className={'catalogPage moduleLayer ' + className} aria-label={tr(title)}>
       <header className="catalogTitle">
         <h1>{tr(title)}</h1>
+        <SystemMenu always />
         <LanguagePicker />
       </header>
       <div className="moduleQuery">

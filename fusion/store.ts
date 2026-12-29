@@ -1,3 +1,5 @@
+import { isBusiness } from './business'
+import { workspaceDraft, lead, workspaceFacts } from './systemLink'
 import { type Insight, reason, prepareOutreach, outreachFor, layers } from './framework'
 import { convertClassic, fusionBindings } from './fusion'
 import { create } from 'zustand'
@@ -140,7 +142,12 @@ export function restore() {
         data.lastRun.status = 'Failed'
         data.lastRun.logs.push('Interrupted by reload. Start a new simulation.')
       }
-      set({ ...data, app, role: app.roles.includes('COO') ? 'COO' : app.roles[0] || 'COO' })
+      set({
+        ...data,
+        app,
+        agent: app.business ? lead(app, app.business) : app.widgets[0]?.agent || 'Inventory',
+        role: app.roles.includes('COO') ? 'COO' : app.roles[0] || 'COO',
+      })
     }
   } catch (err) {
     if (err instanceof DOMException) set({ storageError: true })
@@ -172,9 +179,19 @@ export function undo(redo = false) {
   )
   save(true)
 }
+export function openSystemLayer(d: NonNullable<App['business']>, screen: Screen, agent?: string) {
+  if (state().app.business !== d)
+    focusProject(state().projects.find((p) => p.draft.business === d)?.draft ?? workspaceDraft(d))
+  set({ agent: agent ?? lead(state().app, d) })
+  go(screen)
+}
 export function go(screen: Screen, push = true) {
-  const live = screen === 'workspace'
+  if (isBusiness(screen) && state().app.business !== screen) {
+    const linked = state().projects.find((p) => p.draft.business === screen)
+    focusProject(linked?.draft ?? workspaceDraft(screen))
+  }
   const project = state().projects.find((p) => p.draft.id === state().active)
+  const live = screen === 'workspace' || (isBusiness(screen) && project?.released?.business === screen)
   const app = live && project?.released ? project.released : state().app
   set({
     screen,
@@ -202,7 +219,7 @@ export function go(screen: Screen, push = true) {
     history.pushState(null, '', target)
   }
 }
-export function activate(app: App, guided = false) {
+function focusProject(app: App, guided = false) {
   const projects = state().projects.filter((p) => p.draft.id !== app.id)
   const project = state().projects.find((p) => p.draft.id === app.id) || { draft: app, version: 0 }
   set({
@@ -213,10 +230,13 @@ export function activate(app: App, guided = false) {
     selected: '',
     past: [],
     future: [],
-    agent: app.widgets[0]?.agent || 'Inventory',
+    agent: app.business ? lead(app, app.business) : app.widgets[0]?.agent || 'Inventory',
     role: app.roles.includes('COO') ? 'COO' : app.roles[0] || 'COO',
   })
   save(true)
+}
+export function activate(app: App, guided = false) {
+  focusProject(app, guided)
   go('builder')
 }
 export function publish(note = '') {
@@ -357,6 +377,7 @@ async function advance(start: Run) {
   let data: Snapshot
   try {
     data = await readRetail(run.source)
+    if (run.app.business) data.business = workspaceFacts(run.app.business)
     if (state().lastRun?.id !== run.id) return
     if (start.index && start.revision !== data.revision)
       throw Error('Retail data changed. Restart the workflow.')
@@ -432,6 +453,7 @@ async function advance(start: Run) {
       }
       if (node.type === 'Refresh') {
         data = await readRetail(run.source)
+        if (run.app.business) data.business = workspaceFacts(run.app.business)
         if (state().lastRun?.id !== run.id) return
         set({ refreshed: data })
         message = node.title + ' · ' + data.source

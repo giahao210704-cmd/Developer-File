@@ -1,3 +1,4 @@
+import { pillar } from './systemLink'
 import { useEffect, useState, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { motion } from 'motion/react'
@@ -174,6 +175,20 @@ export function Navigation({
           </button>
         ))}
         <div className="railLayers">
+          {app.business && (
+            <button
+              className="backToBusiness"
+              onClick={() => {
+                drawer(false)
+                modal('business-link')
+              }}
+            >
+              <Network />
+              <span>
+                {pillar[app.business]} · {app.name}
+              </span>
+            </button>
+          )}
           <FullScreen nav />
           <button
             aria-label={tr('Application delivery')}

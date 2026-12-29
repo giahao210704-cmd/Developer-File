@@ -1,3 +1,4 @@
+import { SystemRuns } from './SystemRuns'
 import { PageFrame } from './PageFrame'
 import { Motif, executiveAdvisor } from './Patterns'
 import { DockMenu } from './Dock'
@@ -655,6 +656,7 @@ export function Connectors({ app }: { app: App }) {
           {tr('Create Connector Definition')}
         </button>
       </div>
+      <SystemRuns screen="connectors" query={q} />
       {storage && <WorkflowStorage />}
       {!!found.length && <h2>{tr('Configured connectors')}</h2>}
       {!found.length && !storage && <NoMatches reset={() => search('')} />}

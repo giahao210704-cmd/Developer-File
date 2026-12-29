@@ -1,3 +1,4 @@
+import { pillar } from './systemLink'
 import { tr } from './locale'
 import { useState } from 'react'
 import { Bot, Check, Play, Search, ShieldCheck, ArrowLeft, Boxes } from 'lucide-react'
@@ -32,7 +33,7 @@ const sections = [
 const memory = new Map<string, string>()
 export function Agents({ app, data }: { app: App; data: Snapshot }) {
   const [query, search] = useState(''),
-    [domain, filter] = useState('All'),
+    [domain, filter] = useState<string>(app.business ? pillar[app.business] : 'All'),
     [tab, choose] = useState<(typeof sections)[number]>('General')
   const { agent, role } = useStudio()
   const current = app.agents.find((a) => a.id === agent) || app.agents[0]

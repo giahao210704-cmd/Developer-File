@@ -1,3 +1,4 @@
+import { sectionTitle } from './systemLink'
 import { useEffect, useRef, useState } from 'react'
 import {
   X,
@@ -14,7 +15,7 @@ import { BarChart, FunnelChart, ScatterChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import data from '../data/pillars.json'
-import { t, useSaved, businessTitles } from './business'
+import { t, useSaved } from './business'
 import { tr } from './locale'
 import type { Context } from './BusinessWorkspace'
 import { useQuietMotion } from './motion'
@@ -72,7 +73,7 @@ export function Talent({ b, nav, tools, review }: Context) {
   const tabs = [
     'Overall Competencies',
     'Potential',
-    'Performance Vs Potential',
+    sectionTitle(b.app, b.domain, 0, 'Performance Vs Potential'),
     'Talent Score',
     'Goals Vs Competencies',
   ]
@@ -92,7 +93,7 @@ export function Talent({ b, nav, tools, review }: Context) {
     <div className="people">
       <div className="bizTop">
         {nav}
-        <h1>{businessTitles.talent}</h1>
+        <h1>{b.app.name}</h1>
         {tools}
         <button
           onClick={() => {
@@ -135,7 +136,7 @@ export function Talent({ b, nav, tools, review }: Context) {
               {t('Holding Area', 'Chưa xếp loại')}
             </button>
             <button onClick={() => display(!show)}>
-              {t('Plans and Pools', 'Kế hoạch và nguồn lực')}
+              {sectionTitle(b.app, b.domain, 1, t('Plans and Pools', 'Kế hoạch và nguồn lực'))}
             </button>
             <select
               aria-label={t('Move selection', 'Chuyển nhóm')}
@@ -244,7 +245,7 @@ export function Talent({ b, nav, tools, review }: Context) {
         {show && (
           <aside className="peopleSide">
             <div className="bizRow">
-              <h2>{t('Plans and Pools', 'Kế hoạch và nguồn lực')}</h2>
+              <h2>{sectionTitle(b.app, b.domain, 1, t('Plans and Pools', 'Kế hoạch và nguồn lực'))}</h2>
               <button aria-label={tr('Close')} onClick={() => display(false)}>
                 <X />
               </button>
@@ -403,7 +404,7 @@ export function Pipeline({ b, nav, tools, review }: Context) {
   }
   const table = (
     <section>
-      <h2>{t('Top Deals at Risk', 'Cơ hội có rủi ro')}</h2>
+      <h2>{sectionTitle(b.app, b.domain, 1, t('Top Deals at Risk', 'Cơ hội có rủi ro'))}</h2>
       <div className="riskTable">
         <header>
           <span>{t('Opportunity', 'Cơ hội')}</span>
@@ -432,7 +433,7 @@ export function Pipeline({ b, nav, tools, review }: Context) {
       <div className="bizTop">
         {nav}
         <ChartScatter />
-        <h1>{businessTitles.cx}</h1>
+        <h1>{b.app.name}</h1>
         <nav>
           {['Data', 'Visualize', 'Present'].map((s, i) => (
             <button key={s} aria-pressed={i === tab} onClick={() => set(i)}>
@@ -519,7 +520,12 @@ export function Pipeline({ b, nav, tools, review }: Context) {
           {tab !== 0 && (
             <>
               <Chart
-                title={t('Open Opportunity Revenue Trend', 'Xu hướng doanh thu cơ hội')}
+                title={sectionTitle(
+                  b.app,
+                  b.domain,
+                  0,
+                  t('Open Opportunity Revenue Trend', 'Xu hướng doanh thu cơ hội'),
+                )}
                 options={{
                   grid,
                   xAxis: { type: 'category', data: months, axisLabel: { rotate: 45, interval: 0 } },

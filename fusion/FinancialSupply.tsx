@@ -1,3 +1,4 @@
+import { sectionTitle } from './systemLink'
 import { useState } from 'react'
 import { ChevronRight, PackageOpen } from 'lucide-react'
 import data from '../data/pillars.json'
@@ -117,7 +118,7 @@ export function ERP({ b, review }: Context) {
   const [ledger, select] = useState('')
   return (
     <>
-      <div className="bizSummary">
+      <div className="bizSummary" hidden={!b.app.summary}>
         {t(
           'The February period-end validation for ZCST-Vision Ops shows pending inventory processing, cost processing, final accounting and transaction transfers. Review the exceptions before closing the period.',
           'Kỳ tháng 2 của ZCST-Vision Ops còn các giao dịch tồn kho, chi phí, hạch toán và kết chuyển cần xử lý trước khi đóng sổ.',
@@ -126,7 +127,14 @@ export function ERP({ b, review }: Context) {
       <div className="bizGrid">
         <div>
           <article>
-            <h3>{t('Period Close Validation Exceptions', 'Ngoại lệ khi đóng kỳ')}</h3>
+            <h3>
+              {sectionTitle(
+                b.app,
+                b.domain,
+                0,
+                t('Period Close Validation Exceptions', 'Ngoại lệ khi đóng kỳ'),
+              )}
+            </h3>
             <h2>{t('Cost Accounting Process Errors', 'Lỗi kế toán chi phí')}</h2>
             <p>
               {t(
@@ -150,7 +158,9 @@ export function ERP({ b, review }: Context) {
             ))}
           </article>
           <article>
-            <h3>{t('Subledger Period Status', 'Trạng thái sổ phụ')}</h3>
+            <h3>
+              {sectionTitle(b.app, b.domain, 2, t('Subledger Period Status', 'Trạng thái sổ phụ'))}
+            </h3>
             <h2>{t('Period', 'Kỳ')} · Feb-26</h2>
             {['General Ledger', 'Account Payables', 'Account Receivables', 'Cost Accounting'].map(
               (s) => (
@@ -167,7 +177,9 @@ export function ERP({ b, review }: Context) {
         </div>
         <div>
           <article>
-            <h3>{t('Inventory Valuations', 'Định giá hàng tồn kho')}</h3>
+            <h3>
+              {sectionTitle(b.app, b.domain, 1, t('Inventory Valuations', 'Định giá hàng tồn kho'))}
+            </h3>
             <h2>
               {t(
                 'Inventory Valuation Summary Across Key Periods and Changes',
@@ -186,7 +198,7 @@ export function ERP({ b, review }: Context) {
             </button>
           </article>
           <article>
-            <h3>{t('Gross Margins', 'Biên lợi nhuận')}</h3>
+            <h3>{sectionTitle(b.app, b.domain, 3, t('Gross Margins', 'Biên lợi nhuận'))}</h3>
             <h2>
               {t(
                 'Gross Margin Trend Analysis: Revenue and Margin Changes',
@@ -215,7 +227,7 @@ export function SCM({ b, review }: Context) {
   const current = list.find((r) => r.id === b.selected.id) ?? list[0] ?? b.selected
   return (
     <>
-      <div className="bizSummary">
+      <div className="bizSummary" hidden={!b.app.summary}>
         <h2>
           {t(
             'Kanban Shortages and Delays Require Immediate Attention',
@@ -230,7 +242,7 @@ export function SCM({ b, review }: Context) {
       <div className="bizGrid">
         <div>
           <article data-pattern="kanban.shortage">
-            <h3>{t('Stock Anomalies', 'Bất thường tồn kho')}</h3>
+            <h3>{sectionTitle(b.app, b.domain, 0, t('Stock Anomalies', 'Bất thường tồn kho'))}</h3>
             <h2>{t('Kanban items at risk', 'Mặt hàng có nguy cơ thiếu')}</h2>
             <input
               className="bizFilter"
@@ -277,7 +289,9 @@ export function SCM({ b, review }: Context) {
             )}
           </article>
           <article>
-            <h3>{t('Supplier Performance', 'Hiệu suất nhà cung cấp')}</h3>
+            <h3>
+              {sectionTitle(b.app, b.domain, 2, t('Supplier Performance', 'Hiệu suất nhà cung cấp'))}
+            </h3>
             <h2>{t('Kanban Supplier Lead Time Deviation', 'Độ trễ giao hàng Kanban')}</h2>
             {b.records.map((r) => (
               <div className="leadTime" key={r.id}>
@@ -290,7 +304,7 @@ export function SCM({ b, review }: Context) {
         </div>
         <div>
           <article>
-            <h3>{t('Supply Exceptions', 'Ngoại lệ nguồn cung')}</h3>
+            <h3>{sectionTitle(b.app, b.domain, 1, t('Supply Exceptions', 'Ngoại lệ nguồn cung'))}</h3>
             <h2>{t('Top Unmoved Kanban Cards by Item', 'Các thẻ Kanban không dịch chuyển')}</h2>
             <p>
               {t(
@@ -314,7 +328,7 @@ export function SCM({ b, review }: Context) {
             ))}
           </article>
           <article>
-            <h3>{t('Kanban Planning', 'Kế hoạch Kanban')}</h3>
+            <h3>{sectionTitle(b.app, b.domain, 3, t('Kanban Planning', 'Kế hoạch Kanban'))}</h3>
             <h2>{label(b.selected)}</h2>
             <button className="bizSolid" onClick={() => change(!mode)}>
               {t('View details', 'Xem chi tiết')}

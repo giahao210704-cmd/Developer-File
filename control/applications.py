@@ -18,6 +18,7 @@ FIELDS = {
     "code",
     "description",
     "domain",
+    "business",
     "source",
     "summary",
     "columns",
@@ -127,6 +128,8 @@ def validate_framework(app):
 def validate(app):
     if not isinstance(app, dict) or app.keys() - FIELDS:
         raise ValueError()
+    if "business" in app and app["business"] not in tuple(pillars.PREFIX):
+        raise ValueError("Unsupported workspace")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", app["id"]):
         raise ValueError()
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,59}", app["code"]):

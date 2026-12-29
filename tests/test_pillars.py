@@ -55,6 +55,19 @@ class BusinessRuns(unittest.TestCase):
         with self.assertRaises(Conflict):
             self.call("reject", role="Approver", revision=4)
 
+    def test_history_follows_session_and_workspace(self):
+        self.call("start", recordId="CM65002", appId="SCM1", version=2, site=1)
+        self.assertEqual(self.call("history", domain="all", owner="other")["runs"], [])
+        self.assertEqual(self.call("history", domain="erp")["runs"], [])
+        history = self.call("history", domain="all")
+        self.assertFalse(history["canApprove"])
+        self.assertNotIn("record", history["runs"][0])
+        self.assertEqual(history["runs"][0]["site"], 1)
+        self.assertEqual(history["runs"][0]["appId"], "SCM1")
+        self.assertEqual(history["runs"][0]["version"], 2)
+        with self.assertRaises(ValueError):
+            self.call("start", domain="all", recordId="CM65002")
+
     def test_reject(self):
         self.call("start", recordId="CM65002")
         self.call("advance", revision=1)

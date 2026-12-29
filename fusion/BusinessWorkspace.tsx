@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useImperativeHandle, type Ref, type ReactNode } from 'react'
 import {
+  Pencil,
   ArrowUp,
   ArrowLeft,
   ChevronDown,
@@ -20,7 +21,6 @@ import {
 } from 'lucide-react'
 import fixture from '../data/pillars.json'
 import {
-  businessTitles,
   id,
   label,
   t,
@@ -33,7 +33,11 @@ import {
 } from './business'
 import { PromptTools } from './PromptTools'
 import { Logo } from './ui'
-import { go, modal } from './store'
+import { SystemMenu } from './SystemMenu'
+import { lead } from './systemLink'
+import { deliveryFile } from './framework'
+import { check, saveFile, newMessage, type Message as Communication, type App } from './schema'
+import { go, modal, useStudio } from './store'
 import { tr } from './locale'
 import { FullScreen } from './WorkspaceControls'
 import { ERP, SCM, Art } from './FinancialSupply'
@@ -307,10 +311,10 @@ function Tasks({ b, open, review }: Context) {
       </div>
       <div className="bizComms">
         <h3>{tr('Communications')}</h3>
-        <button onClick={() => open('draft')}>
+        <button aria-label={tr('Communications')} onClick={() => open('draft')}>
           <Mail />
           <span>
-            {t('Email', 'Email')} · {forms[b.domain]}
+            {b.app.comms[0]?.title || forms[b.domain]}
             <small>{t('Summary and next steps', 'Tóm tắt và việc cần làm')}</small>
           </span>
           <ChevronRight />
@@ -320,44 +324,68 @@ function Tasks({ b, open, review }: Context) {
   )
 }
 function Draft({ b }: { b: Business }) {
-  const [text, edit] = useState(
-    businessTitles[b.domain] +
-      '\n\n' +
-      explain(b) +
-      '\n\n' +
-      (b.run?.transactionId && b.run.record.id === b.selected.id
-        ? b.run.transactionId
-        : t('For review', 'Để xem xét')),
+  const [selected, select] = useState(0)
+  const [fallback] = useState(() => newMessage('Email', forms[b.domain]))
+  const message = b.app.comms[selected] ?? fallback
+  return (
+    <>
+      {b.app.comms.length > 1 && (
+        <div className="bizFields">
+          <label>
+            {tr('Communications')}
+            <select value={selected} onChange={(e) => select(Number(e.target.value))}>
+              {b.app.comms.map((m, i) => (
+                <option key={m.id} value={i}>
+                  {m.title} · {m.channel}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      <DraftForm key={message.id} message={message} b={b} />
+    </>
   )
-  const [to, recipient] = useState('')
-  function save() {
-    const blob = new Blob(
-      [
-        'To: ' +
-          to +
-          '\r\nSubject: ' +
-          businessTitles[b.domain] +
-          '\r\nX-Unsent: 1\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' +
-          text,
-      ],
-      { type: 'message/rfc822' },
+}
+function DraftForm({ b, message }: { b: Business; message: Communication }) {
+  const template = b.app.documents?.find(
+    (doc) => doc.published && doc.id === message.template && doc.type === message.channel,
+  )
+  const [text, edit] = useState(() => {
+    const detail = explain(b)
+    const receipt =
+      b.run?.transactionId && b.run.record.id === b.selected.id
+        ? b.run.transactionId
+        : t('For review', 'Để xem xét')
+    const parts = template?.sections.map((s) =>
+      s.static || !s.fill ? s.content : [s.content, detail].filter(Boolean).join('\n'),
     )
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = forms[b.domain] + '.eml'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1500)
+    return [b.app.name, message.content, ...(parts?.length ? parts : [detail]), receipt]
+      .filter(Boolean)
+      .join('\n\n')
+  })
+  const email = message.channel === 'Email'
+  const [to, recipient] = useState(() => message.recipients.filter((r) => r.includes('@')).join(', '))
+  function save() {
+    const output = deliveryFile(
+      { ...message, channel: email ? 'Email' : 'Text', recipients: to.split(',') },
+      text,
+    )
+    saveFile(output.name, output.payload, output.mime)
   }
   return (
     <div className="bizFields">
-      <label>
-        {t('Recipient', 'Người nhận')}
-        <input type="email" value={to} onChange={(e) => recipient(e.target.value)} />
-      </label>
+      <h3>{message.title}</h3>
+      {email && (
+        <label>
+          {t('Recipient', 'Người nhận')}
+          <input type="email" multiple value={to} onChange={(e) => recipient(e.target.value)} />
+        </label>
+      )}
       <textarea rows={10} value={text} onChange={(e) => edit(e.target.value)} />
       <button className="bizSolid" disabled={!text.trim()} onClick={save}>
         <Download />
-        {t('Download draft', 'Tải thư nháp')}
+        {email ? t('Download draft', 'Tải thư nháp') : t('Download text', 'Tải văn bản')}
       </button>
       <button className="bizSolid" onClick={() => window.print()}>
         <FileText />
@@ -371,7 +399,24 @@ function Configure({ b, open }: Context) {
   const [v, set] = useState(b.buffer)
   return (
     <div className="bizFields">
-      <h3>{forms[b.domain]} Advisor</h3>
+      <h3>
+        {b.app.name} · {b.version ? 'v' + b.version : tr('Draft')}
+      </h3>
+      {b.app.widgets.map((w) => {
+        const a = b.app.agents.find((a) => a.id === w.agent)
+        return (
+          <div className="configStage" key={w.id}>
+            <Workflow />
+            <div>
+              {tr(w.title)}
+              <small>
+                {a?.name} · {a?.model}
+              </small>
+            </div>
+          </div>
+        )
+      })}
+      <h3>{tr('Workflow')}</h3>
       {steps(b).map((s, i) => (
         <div className="configStage" key={s}>
           <b>{i + 1}</b>
@@ -413,6 +458,16 @@ function Configure({ b, open }: Context) {
           </button>
         </>
       )}
+      <button className="bizSolid" onClick={() => go('builder')}>
+        <Pencil />
+        {tr('Edit in Builder')}
+      </button>
+      <button className="bizSolid" onClick={() => go('actions')}>
+        {tr('Action Editor')}
+      </button>
+      <button className="bizSolid" onClick={() => go('models')}>
+        {tr('Models')}
+      </button>
       <button className="bizSolid" onClick={() => go('workflows')}>
         <Workflow />
         {tr('Workflows')}
@@ -437,7 +492,7 @@ function Chat({
   open: (s: Mode) => void
   visible: boolean
 }) {
-  const [conversationId] = useSaved(b.key + 'thread', id())
+  const [conversationId] = useSaved(b.key + '.' + b.app.id + '.thread', id())
   const [history, write] = useSaved<Message[]>(conversationId, [])
   const [draft, type] = useState('')
   const [typing, stream] = useState(false)
@@ -453,7 +508,7 @@ function Chat({
     else if (typing) mark(true)
   }, [history, visible, typing])
   function ask(q: string) {
-    if (!q.trim() || typing) return false
+    if (!b.allowed || b.app.askEnabled === false || !q.trim() || typing) return false
     const match =
       b.records.find(
         (r) =>
@@ -550,7 +605,7 @@ function Chat({
           value={draft}
           maxLength={2000}
           onChange={(e) => type(e.target.value)}
-          placeholder="Ask Oracle"
+          placeholder={b.app.askPrompt || 'Ask Oracle'}
         />
         <PromptTools value={draft} change={type} max={2000} />
         <button disabled={!draft.trim() || typing} aria-label={tr('Send')}>
@@ -560,15 +615,44 @@ function Chat({
     </div>
   )
 }
-export function BusinessWorkspace({ domain }: { domain: Domain }) {
+type WorkspaceProps = { domain: Domain; app: App; version: number }
+export function BusinessWorkspace({ domain, app, version }: WorkspaceProps) {
   const [site, choose] = useSaved('scm.warehouse', 0)
   const wh = domain === 'scm' && fixture.sites[site] ? site : 0
-  return <Desk key={domain + wh} domain={domain} site={wh} choose={choose} />
+  return (
+    <Desk
+      key={app.id + domain + wh}
+      app={app}
+      version={version}
+      domain={domain}
+      site={wh}
+      choose={choose}
+    />
+  )
 }
-function Desk({ domain, site, choose }: { domain: Domain; site: number; choose: (v: number) => void }) {
-  const b = useBusiness(domain, site)
+function Desk({
+  domain,
+  site,
+  choose,
+  app,
+  version,
+}: WorkspaceProps & { site: number; choose: (v: number) => void }) {
+  const role = useStudio((s) => s.role)
+  const preview = useStudio((s) => s.screen === 'preview')
+  const agent = app.agents.find((a) => a.id === lead(app, domain))
+  const allowed =
+    app.roles.includes(role) &&
+    !!agent?.roles.includes(role) &&
+    agent.tools.includes('Read retail snapshot')
+  const b = useBusiness(domain, site, app, version, allowed)
   const light = domain === 'cx' || domain === 'talent'
-  const [mode, open] = useState<Mode>(light || window.innerWidth <= 950 ? 'closed' : 'tasks')
+  const [mode, open] = useState<Mode>(
+    !offline() && sessionStorage.getItem(b.key + '.reopen')
+      ? 'tasks'
+      : light || window.innerWidth <= 950
+        ? 'closed'
+        : 'tasks',
+  )
   const [search, input] = useState('')
   const questions = useRef<(q: string) => boolean>(null)
   function review(record: RecordItem) {
@@ -598,7 +682,31 @@ function Desk({ domain, site, choose }: { domain: Domain; site: number; choose: 
   )
   const tools = (
     <>
-      <button title="Ask Oracle" aria-label="Ask Oracle" onClick={() => open('chat')}>
+      <SystemMenu />
+      {preview ? (
+        <button className="bizPublish" onClick={() => modal(check(app).length ? 'validate' : 'publish')}>
+          {tr('Publish')}
+        </button>
+      ) : (
+        version > 0 && (
+          <span className="bizVersion" title={tr('Published') + ' v' + version}>
+            v{version}
+          </span>
+        )
+      )}
+      <button
+        aria-label={tr('Edit in Builder')}
+        title={tr('Edit in Builder')}
+        onClick={() => go('builder')}
+      >
+        <Pencil />
+      </button>
+      <button
+        hidden={app.askEnabled === false || !allowed}
+        title="Ask Oracle"
+        aria-label="Ask Oracle"
+        onClick={() => open('chat')}
+      >
         <MessageCircle />
       </button>
       <button
@@ -617,24 +725,26 @@ function Desk({ domain, site, choose }: { domain: Domain; site: number; choose: 
       <Art />
       <header className="bizHead">
         <div>
-          <h1>{businessTitles[domain]}</h1>
+          <h1>{app.name}</h1>
           {domain === 'erp' ? (
             <small>Cost Organization: ZCST-Vision Ops, Cost Book: ZCST-Vision Ops, Period: Feb-26</small>
           ) : (
             <label>
               {fixture.sites[site].code} · SCM FLOW MFG DISCRETE ORG{' '}
-              <select
-                aria-label={t('Warehouse', 'Kho')}
-                value={site}
-                onChange={(e) => choose(+e.target.value)}
-              >
-                {fixture.sites.map((s, i) => (
-                  <option key={s.code} value={i}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown />
+              <span className="sitePicker">
+                <select
+                  aria-label={t('Warehouse', 'Kho')}
+                  value={site}
+                  onChange={(e) => choose(+e.target.value)}
+                >
+                  {fixture.sites.map((s, i) => (
+                    <option key={s.code} value={i}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown />
+              </span>
             </label>
           )}
         </div>
@@ -644,6 +754,7 @@ function Desk({ domain, site, choose }: { domain: Domain; site: number; choose: 
         </div>
       </header>
       <form
+        hidden={app.askEnabled === false || !allowed}
         className="bizInput mainQuestion"
         onSubmit={(e) => {
           e.preventDefault()
@@ -657,7 +768,7 @@ function Desk({ domain, site, choose }: { domain: Domain; site: number; choose: 
         <input
           aria-label="Ask Oracle"
           maxLength={2000}
-          placeholder="Ask Oracle"
+          placeholder={b.app.askPrompt || 'Ask Oracle'}
           value={search}
           onChange={(e) => input(e.target.value)}
         />
@@ -712,13 +823,19 @@ function Desk({ domain, site, choose }: { domain: Domain; site: number; choose: 
           </button>
         )}
         {b.loading && !b.error && <p role="status">{tr('Loading')}</p>}
-        {(offline() || (!b.canStart && !b.loading)) && (
+        {!allowed ? (
           <small>
-            {t(
-              'Read only. Connect the DEV backend to run workflows.',
-              'Chỉ xem. Cần backend DEV để chạy quy trình.',
-            )}
+            {t('Check the agent role and read permission.', 'Kiểm tra vai trò và quyền đọc của tác tử.')}
           </small>
+        ) : (
+          (offline() || (!b.canStart && !b.loading)) && (
+            <small>
+              {t(
+                'Read only. Connect the DEV backend to run workflows.',
+                'Chỉ xem. Cần backend DEV để chạy quy trình.',
+              )}
+            </small>
+          )
         )}
         {mode === 'tasks' && (
           <>

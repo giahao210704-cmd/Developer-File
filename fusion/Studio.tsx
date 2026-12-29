@@ -1,4 +1,6 @@
 'use client'
+import { workspaceFacts } from './systemLink'
+import { SystemMenu, SystemDialog } from './SystemMenu'
 import { BusinessWorkspace, isBusiness } from './BusinessWorkspace'
 import { Robotics } from './Robotics'
 import { FullScreen } from './WorkspaceControls'
@@ -101,6 +103,7 @@ function Shell() {
     refetchInterval: app.refresh ? app.refresh * 60000 : false,
     enabled: ready,
   })
+  const data = q.data && app.business ? { ...q.data, business: workspaceFacts(app.business) } : q.data
   const client = useQueryClient()
   const refreshed = useStudio((s) => s.refreshed)
   useEffect(() => {
@@ -233,6 +236,7 @@ function Shell() {
             ['Agent runtime', () => modal('agent-runtime'), Workflow],
             ['Studio home', () => go('home'), HomeIcon],
             ['Global navigation', () => modal('navigation'), Grid2X2],
+            ['Oracle Fusion Business Systems', () => modal('business-link'), Grid2X2],
             ['Team Management Agent', () => modal('team-management'), Users],
             ['Review changes', () => modal('delivery'), FileCheck2],
             ['Persona access', () => go('policy'), ShieldCheck],
@@ -250,6 +254,7 @@ function Shell() {
           {release ? tr('Published') + ' v' + project.version : tr(runtime ? 'Preview' : 'Draft')}
         </span>
       </div>
+      {app.business && <SystemMenu />}
       <FullScreen />
     </div>
   )
@@ -388,8 +393,12 @@ function Shell() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: timing.page, ease: timing.ease }}
         >
-          {isBusiness(screen) ? (
-            <BusinessWorkspace domain={screen} />
+          {isBusiness(screen) || (runtime && app.business) ? (
+            <BusinessWorkspace
+              domain={isBusiness(screen) ? screen : app.business!}
+              app={app}
+              version={release ? project.version : 0}
+            />
           ) : screen === 'home' ? (
             <Home />
           ) : screen === 'management' ? (
@@ -400,8 +409,8 @@ function Shell() {
             <Resources app={draft} />
           ) : screen === 'marketplace' ? (
             <Patterns marketplace />
-          ) : screen === 'documents' && q.data ? (
-            <Documents app={draft} data={q.data} />
+          ) : screen === 'documents' && data ? (
+            <Documents app={draft} data={data} />
           ) : screen === 'connectors' ? (
             <Connectors app={draft} />
           ) : screen === 'policies' ? (
@@ -413,8 +422,8 @@ function Shell() {
               <button className="btn" onClick={() => void q.refetch()}>
                 {tr('Retry')}
               </button>
-            ) : q.data ? (
-              <Systems app={draft} data={q.data} />
+            ) : data ? (
+              <Systems app={draft} data={data} />
             ) : (
               <Busy />
             )
@@ -431,24 +440,26 @@ function Shell() {
                 {tr('Retry')}
               </button>
             </div>
-          ) : !q.data ? (
+          ) : !data ? (
             <div className="skeleton" />
           ) : screen === 'generate' ? (
             <Generate />
           ) : screen === 'teams' ? (
             <Teams app={draft} />
           ) : screen === 'agents' ? (
-            <Agents app={draft} data={q.data} />
+            <Agents app={draft} data={data} />
           ) : screen === 'actions' ? (
             <Flow app={draft} />
           ) : (
-            <Boards app={app} runtime={runtime} data={q.data} heading={heading} controls={controls} />
+            <Boards app={app} runtime={runtime} data={data} heading={heading} controls={controls} />
           )}
         </motion.div>
         {hasDock && <PublishDock />}
-        {dialog.startsWith('delivery') ? (
-          q.data ? (
-            <Delivery data={q.data} initial={dialog.split(':')[1]} />
+        {dialog === 'business-link' ? (
+          <SystemDialog />
+        ) : dialog.startsWith('delivery') ? (
+          data ? (
+            <Delivery data={data} initial={dialog.split(':')[1]} />
           ) : (
             <Window title="Application delivery">
               {q.isError ? <button onClick={() => void q.refetch()}>{tr('Retry')}</button> : <Busy />}
@@ -463,10 +474,10 @@ function Shell() {
             <Patterns workflows={dialog === 'workflow-patterns'} team={screen === 'management'} />
           </Window>
         ) : (
-          q.data && (
+          data && (
             <Overlays
               dialog={dialog}
-              data={q.data}
+              data={data}
               app={app}
               runtime={runtime}
               offline={offline}

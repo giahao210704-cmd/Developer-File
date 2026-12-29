@@ -1,3 +1,4 @@
+import { ownsBinding, type BusinessFacts } from './systemLink'
 import { tr, phrase, locale } from './locale'
 import { describeTable, sampleValue } from './source'
 import { z } from 'zod'
@@ -58,7 +59,7 @@ export const snapshotSchema = z.object({
   plan: z.number(),
   stock: z.number(),
 })
-export type Snapshot = z.infer<typeof snapshotSchema>
+export type Snapshot = z.infer<typeof snapshotSchema> & { business?: BusinessFacts }
 export function snapshot(source: App['source'], result?: z.infer<typeof sampleSchema>): Snapshot {
   const rows = (result?.rows ?? records).filter((r) => source === sources[0] || r[1] === source)
   if (!rows.length || (result && rows.length !== result.rows.length))
@@ -151,6 +152,7 @@ export async function askRetail(data: Snapshot, question: string) {
   )
 }
 export function metric(s: Snapshot, k: Binding) {
+  if (s.business && ownsBinding(s.business.domain, k)) return s.business.metric
   switch (k) {
     case 'Inventory':
       return {
@@ -235,6 +237,7 @@ export function metric(s: Snapshot, k: Binding) {
   }
 }
 export function summary(app: App, s: Snapshot) {
+  if (s.business && app.business === s.business.domain) return s.business.metric.insight
   const used = Array.from(new Set(app.widgets.filter((w) => !w.table).map((w) => w.binding)))
   if (!used.length && app.widgets[0]?.table) return describeTable(app.widgets[0].table)
   if (!used.length) return 'Add an agent or widget to start the summary.'
@@ -328,7 +331,7 @@ export function evaluate(
     unit: m.unit,
     value: m.value,
     risk: m.risk,
-    source: s.source,
+    source: s.business && ownsBinding(s.business.domain, binding) ? s.business.source : s.source,
     insight:
       [m.insight, ...extras].join(' ') +
       (context && !short ? ' Reference — ' + context.slice(0, 100) : ''),

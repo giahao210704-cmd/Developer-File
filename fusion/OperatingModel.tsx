@@ -1,3 +1,4 @@
+import { SystemRuns } from './SystemRuns'
 import { PersonaAccess } from './PersonaAccess'
 import { tr } from './locale'
 import { ModuleLayer, NoMatches, matches } from './ModuleLayer'
@@ -687,6 +688,7 @@ export function OperatingModel({ screen, app }: { screen: Screen; app: App }) {
         </>
       }
     >
+      <SystemRuns screen={screen} query={query} revision={revision} />
       {!(screen === 'policy' && personas) && (
         <p className="moduleNotice">
           {tr('DEV simulation · Sample data only. This workspace does not update Oracle Fusion.')}

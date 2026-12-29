@@ -1,3 +1,5 @@
+import { pillar } from './systemLink'
+import { useStudio } from './store'
 import { PromptTools } from './PromptTools'
 import { ArrowUp as SubmitArrow } from 'lucide-react'
 import { useState } from 'react'
@@ -211,8 +213,9 @@ export function Patterns({
   workflows?: boolean
   marketplace?: boolean
 }) {
+  const bound = useStudio((s) => s.app.business)
   const [query, search] = useState(''),
-    [family, filter] = useState(team ? 'HCM' : 'Family'),
+    [family, filter] = useState<string>(team ? 'HCM' : bound ? pillar[bound] : 'Family'),
     [type, kind] = useState(workflows ? 'Workflow' : 'Type'),
     [product, select] = useState('Product')
   const [model, choose] = useState<Agent['model']>('GPT-OSS-120B')
@@ -239,6 +242,7 @@ export function Patterns({
       return
     }
     const app = createApp(name, agents, undefined, tr(desc), domain)
+    if (bound && domain === pillar[bound]) app.business = bound
     app.subtitle = tr(desc)
     app.agents = app.agents.map((a) => (agents.includes(a.id) ? { ...a, model, task: tr(desc) } : a))
     if (name === 'Invoice Inquiry') app.control = invoiceGraph()

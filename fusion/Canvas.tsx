@@ -1,3 +1,4 @@
+import { lead } from './systemLink'
 import { AskBrand, PromptTools } from './PromptTools'
 import { examples, planChange } from './BusinessIntent'
 import { reason } from './framework'
@@ -803,6 +804,15 @@ function Ask({
         submitted('')
         modal('team-management:' + workerNumber(input))
         type('')
+        return
+      }
+      if (dock && mode !== 'build' && app.business && data.business?.domain === app.business) {
+        const agent = app.agents.find((a) => a.id === lead(app, app.business!))
+        if (!agent || !app.roles.includes(role) || app.askEnabled === false)
+          throw Error(tr('Access restricted'))
+        const result = evaluate(agent, data, role, input)
+        type('')
+        respond(result.insight)
         return
       }
       if (dock && mode !== 'build') {

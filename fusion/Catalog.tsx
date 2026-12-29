@@ -1,3 +1,6 @@
+import { workspaceFacts, pillar, reviewNames } from './systemLink'
+import { SystemMenu } from './SystemMenu'
+import { openSystemLayer } from './store'
 import thumbs from './workspaceShots.json'
 import { businessRoutes, businessTitles, businessAreas } from './business'
 import { useState } from 'react'
@@ -22,7 +25,7 @@ import { invoiceGraph, graphSchema, inspectGraph, type Graph } from './control'
 import { edit, go, notify, set, useStudio } from './store'
 import { Icon, Logo, Window } from './ui'
 import { tr, locale, LanguagePicker } from './locale'
-import { metric, type Snapshot } from './retail'
+import { type Snapshot } from './retail'
 
 import { ModuleLayer, NoMatches, SearchBar, matches } from './ModuleLayer'
 import { PageFrame } from './PageFrame'
@@ -96,6 +99,12 @@ export function Workflows({ app }: { app: App }) {
       paged
       actions={
         <>
+          {app.business && (
+            <button onClick={() => go('actions')}>
+              <Workflow />
+              {tr(reviewNames[app.business])}
+            </button>
+          )}
           <button
             onClick={() => {
               const g = invoiceGraph()
@@ -234,10 +243,10 @@ const departments = [
   'Human Capital Management',
   'Customer Experience',
 ]
-const measures = ['Financial', 'Inventory', 'Workforce', 'Sales'] as const
-export function Systems({ app, data }: { app: App; data: Snapshot }) {
-  const [selected, choose] = useState(0)
+export function Systems({ app }: { app: App; data: Snapshot }) {
+  const [selected, choose] = useState<number>(app.business ? businessRoutes.indexOf(app.business) : 0)
   const domain = domains[selected]
+  const facts = workspaceFacts(businessRoutes[selected])
   const agents = app.agents.filter((a) => domainOf(a.id) === domain)
   return (
     <section className="catalogPage systemsPage auto">
@@ -269,7 +278,7 @@ export function Systems({ app, data }: { app: App; data: Snapshot }) {
         </div>
         <div className="archAgents">
           {domain === 'HCM' && (
-            <button onClick={() => go('management')}>
+            <button onClick={() => openSystemLayer('talent', 'management')}>
               <Users />
               {tr('Team Management Agent')}
               <ArrowRight />
@@ -278,14 +287,13 @@ export function Systems({ app, data }: { app: App; data: Snapshot }) {
           <h2>
             {domain} · {tr('Agent registry')}
           </h2>
-          <p>{metric(data, measures[selected]).insight}</p>
+          <p>{facts.metric.insight}</p>
           <div>
             {agents.map((a) => (
               <button
                 key={a.id}
                 onClick={() => {
-                  set({ agent: a.id })
-                  go('agents')
+                  openSystemLayer(businessRoutes[selected], 'agents', a.id)
                 }}
               >
                 <Bot />
@@ -296,20 +304,20 @@ export function Systems({ app, data }: { app: App; data: Snapshot }) {
           </div>
         </div>
         <div className="archLinks">
-          <button onClick={() => go('models')}>
+          <button onClick={() => openSystemLayer(businessRoutes[selected], 'models')}>
             <Logo />
             {tr('Models')}
             <small>{[...new Set(agents.map((a) => a.model))].join(' · ')}</small>
           </button>
-          <button onClick={() => go('workflows')}>
+          <button onClick={() => openSystemLayer(businessRoutes[selected], 'workflows')}>
             <Workflow />
             {tr('Workflows')}
-            <small>{app.control?.name || tr('Invoice Inquiry')}</small>
+            <small>{reviewNames[businessRoutes[selected]]}</small>
           </button>
           <button onClick={() => go(businessRoutes[selected])}>
             <Database />
             {tr('Workspace')}
-            <small>{tr(data.source)}</small>
+            <small>{facts.source}</small>
           </button>
         </div>
       </div>
@@ -380,6 +388,7 @@ export function Models({ app }: { app: App }) {
     <section className="catalogPage auto">
       <div className="catalogTitle">
         <h1>{tr('Models')}</h1>
+        <SystemMenu always />
         <LanguagePicker />
       </div>
       <div className="modelTarget">
@@ -406,7 +415,7 @@ export function Models({ app }: { app: App }) {
 
 export function Resources({ app }: { app: App }) {
   const [query, search] = useState(''),
-    [family, filter] = useState('All'),
+    [family, filter] = useState<string>(app.business ? pillar[app.business] : 'All'),
     [sort, order] = useState('Name')
   const used = new Set(app.widgets.map((w) => w.agent))
   const rows = app.agents

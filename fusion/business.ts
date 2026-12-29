@@ -1,3 +1,4 @@
+import type { App } from './schema'
 import { useEffect, useState, useRef } from 'react'
 import { z } from 'zod'
 import fixture from '../data/pillars.json'
@@ -39,8 +40,12 @@ const item = z.object({
 })
 export type RecordItem = z.infer<typeof item>
 export const label = (r: RecordItem) => t(r.name, r.vi || r.name)
-const runSchema = z.object({
+export const runSchema = z.object({
   runId: z.string(),
+  domain: z.enum(businessRoutes),
+  site: z.number().int().nonnegative(),
+  appId: z.string().optional(),
+  version: z.number().optional(),
   status: z.enum(['read', 'calculate', 'waiting', 'approved', 'rejected']),
   revision: z.number(),
   patternId: z.literal('business.approval'),
@@ -58,12 +63,12 @@ const schema = z.object({
   canStart: z.boolean(),
 })
 export const offline = () => !location.protocol.startsWith('http')
-function rows(d: Domain, site: number): RecordItem[] {
+export function rows(d: Domain, site: number): RecordItem[] {
   if (d === 'erp') return fixture.exceptions
   if (d === 'scm')
     return fixture.products.map((r, i) => {
       const { targets, stock } = fixture.sites[site]
-      return { ...r, target: targets[i], stock: stock[i], quantity: targets[i] - stock[i] }
+      return { ...r, target: targets[i], stock: stock[i], quantity: Math.max(0, targets[i] - stock[i]) }
     })
   if (d === 'talent') return fixture.people.map((name, i) => ({ id: String(i), name }))
   return fixture.pipeline.map((d, i) => ({
@@ -91,7 +96,8 @@ export function useSaved<T>(key: string, initial: T) {
   }, [key, v])
   return [v, set] as const
 }
-export function useBusiness(d: Domain, site: number) {
+export function useBusiness(d: Domain, site: number, app: App, version: number, allowed: boolean) {
+  const appId = app.id
   const [snapshot, set] = useState({
     records: rows(d, site),
     patternId: d + '.records',
@@ -99,6 +105,7 @@ export function useBusiness(d: Domain, site: number) {
     canApprove: false,
   })
   const key = 'business.' + d + '.' + site
+  const runKey = key + '.' + app.id + '.runId'
   const [run, update] = useState<Run>()
   const [error, warn] = useState('')
   const [busy, wait] = useState(false)
@@ -123,12 +130,13 @@ export function useBusiness(d: Domain, site: number) {
     return req.json()
   }
   async function send(cmd: string, record = selected) {
+    if (!allowed && cmd === 'start') return
     if (lock.current || offline() || (cmd === 'start' && !!error)) return
     if (cmd === 'start' && pending) {
       show(true)
       return
     }
-    const stored = sessionStorage.getItem(key + '.runId')
+    const stored = sessionStorage.getItem(runKey) ?? sessionStorage.getItem(key + '.runId')
     const rid = cmd === 'start' ? id() : stored
     if (cmd !== 'load' && !rid) return
     lock.current = true
@@ -144,17 +152,34 @@ export function useBusiness(d: Domain, site: number) {
         if (!rid) return
         cmd = 'status'
       }
-      if (cmd === 'start') sessionStorage.setItem(key + '.runId', rid!)
+      if (cmd === 'start') sessionStorage.setItem(runKey, rid!)
       const result = runSchema.parse(
-        await call({ command: cmd, runId: rid, revision: run?.revision, recordId: record.id, buffer }),
+        await call({
+          command: cmd,
+          runId: rid,
+          revision: run?.revision,
+          recordId: record.id,
+          buffer,
+          appId,
+          version,
+        }),
       )
       if (result.runId !== rid) throw Error()
+      sessionStorage.setItem(runKey, result.runId)
+      sessionStorage.removeItem(key + '.runId')
       update(result)
-      if (cmd === 'start' || !['approved', 'rejected'].includes(result.status)) show(true)
+      if (
+        cmd === 'start' ||
+        !['approved', 'rejected'].includes(result.status) ||
+        sessionStorage.getItem(key + '.reopen')
+      )
+        show(true)
+      sessionStorage.removeItem(key + '.reopen')
     } catch (e) {
       if (scope.current.signal.aborted) return
       const problem = (e as Error).message
       if (problem === '403' && cmd === 'status') {
+        sessionStorage.removeItem(runKey)
         sessionStorage.removeItem(key + '.runId')
         update(undefined)
       }
@@ -202,6 +227,10 @@ export function useBusiness(d: Domain, site: number) {
   }, [retrying, busy])
   return {
     ...snapshot,
+    app,
+    version,
+    allowed,
+    canStart: snapshot.canStart && allowed,
     key,
     retrying,
     domain: d,

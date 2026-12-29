@@ -1,5 +1,17 @@
 # Vận hành agent trong ứng dụng Fusion
 
+## Từ Fusion Business Systems đến Builder
+
+Mở `/systems/` và chọn ERP, SCM, HCM hoặc CX. Nút có mã hệ thống trong tiêu đề mở các lớp của Studio. Chọn biểu tượng bút chì để chỉnh sửa trong Builder. Với ứng dụng khác, mở **Application menu → Oracle Fusion Business Systems**, chọn một hệ thống rồi chọn **Link this draft**. Để bỏ liên kết, chọn **Unlink draft** trong cùng hộp thoại.
+
+- Bản nháp, cấu hình tác tử và phiên bản phát hành được lưu trong trình duyệt. **Preview** dùng bản nháp. Workspace dùng phiên bản đã phát hành cho hệ thống đó nếu có. Xuất JSON trước khi chuyển thiết bị.
+- Trên SCM, chọn kho Hà Nội và mã CM65061. Khi dự phòng bằng 0, đề xuất là 22 sản phẩm. **Communications** tạo thư nháp để xem xét. Không có thư nào được gửi khi tải tệp.
+- **Approvals** hiển thị các phiếu chờ duyệt. **Monitoring and Evaluation** hiển thị cả quyết định và mã giao dịch. Chọn một dòng để mở lại đúng bản ghi. Trình duyệt lấy trạng thái theo `runId`. Dữ liệu phiên trình duyệt không cấp quyền duyệt.
+- Chỉ các phiếu của chủ phiên do máy chủ xác định được trả về từ `POST /api/fusion/applications?business=all` với nội dung `{"command":"history"}`. Các trường `appId` và `version` dùng để đối chiếu, không có giá trị cấp quyền. Ở chế độ proxy, dịch vụ kiểm tra riêng quyền Business Operator và Business Approver.
+- Bốn workspace dùng bộ dữ liệu DEV trong `data/pillars.json`. Phiếu và mã giao dịch DEV được ghi vào kho dữ liệu của dịch vụ. Cấu hình mặc định dùng SQLite. Để triển khai trên tenant thật cần danh tính đã xác thực và kết nối nghiệp vụ được cấp quyền. Bản HTML độc lập không thực thi giao dịch.
+
+## Chạy tác tử
+
 Mở **Applications → Retail Executive Workspace → biểu tượng robot cạnh Ask Oracle**. Có thể mở cùng hộp thoại từ App framework, Playground và Operations console. Chọn vị trí agent trước khi chọn tác vụ. Đổi vị trí, công cụ, API hay mô hình sẽ tách lịch sử để tránh lẫn dữ liệu.
 
 ```mermaid

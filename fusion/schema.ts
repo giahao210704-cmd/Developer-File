@@ -243,6 +243,7 @@ export const templateSchema = z.object({
 })
 export type DocumentTemplate = z.infer<typeof templateSchema>
 export const definition = z.object({
+  business: z.enum(['erp','scm','talent','cx']).optional(),
   documents: z.array(templateSchema).optional(),
   connectors: z
     .array(

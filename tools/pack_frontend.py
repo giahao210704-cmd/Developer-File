@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "frontend-release"
 OFFLINE = OUT / "Fusion-Agent-Studio-Motion.html"
+SYSTEMS = OUT / "Fusion-Business-Systems.html"
 ARCHIVE = OFFLINE.with_suffix(".zip")
 RUNTIME = OUT / "Fusion-DEV.zip"
 CONFIG = [
@@ -121,7 +122,7 @@ def package(with_runtime=False):
     ):
         raise SystemExit("Run npm run build first.")
     OUT.mkdir(exist_ok=True)
-    subprocess.run(["node", "tools/fusion-offline.mjs", str(OFFLINE)], check=True)
+    subprocess.run(["node", "tools/fusion-offline.mjs", str(OFFLINE), str(SYSTEMS)], check=True)
     manifest = json.loads(Path("package.json").read_text())
     manifest["scripts"] = {
         key: manifest["scripts"][key]
@@ -149,7 +150,7 @@ def package(with_runtime=False):
     with zipfile.ZipFile(ARCHIVE) as archive:
         if archive.testzip() is not None:
             raise ValueError("Corrupt frontend archive")
-    releases = [OFFLINE, ARCHIVE]
+    releases = [OFFLINE, SYSTEMS, ARCHIVE]
     if with_runtime:
         package_runtime()
         releases.append(RUNTIME)

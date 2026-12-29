@@ -194,6 +194,12 @@
   color: inherit;
   flex-wrap: wrap;
 }
+.bizHead .sitePicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
 .bizHead label select {
   padding: 1px 2px;
   font-size: 13px;
@@ -1180,5 +1186,268 @@
     background: white;
     color: black;
     white-space: pre-wrap;
+  }
+}
+
+/* The workspace switcher stays within each page header and shares its theme. */
+button.systemMenu,
+.biz button.systemMenu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  min-height: 31px;
+  padding: 4px 9px;
+  border-radius: 5px;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 22%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+  transition: background-color 140ms;
+}
+.systemMenu svg {
+  width: 16px;
+  height: 16px;
+}
+.systemMenu svg:last-child {
+  width: 13px;
+}
+.catalogTitle .systemMenu {
+  margin-inline-start: auto;
+}
+.bizQuick {
+  flex: none;
+}
+.bizHead h1 {
+  overflow-wrap: anywhere;
+}
+.window.wide:has(.systemPicker) {
+  width: 800px;
+  background: #072e3b;
+  color: #f4f8fa;
+}
+.systemPicker {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  font-size: 14px;
+}
+.linkChoices,
+.layerLinks {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.systemPicker button,
+.systemRuns button {
+  border: 1px solid #8cbbc138;
+  border-radius: 6px;
+  background: #ffffff05;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  text-align: start;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.35;
+  transition:
+    background 140ms,
+    border-color 140ms;
+}
+.systemPicker .linkChoices button {
+  display: grid;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.linkChoices img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.85;
+  object-fit: cover;
+  object-position: top;
+}
+.linkChoices strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+}
+.systemPicker svg,
+.systemRuns svg,
+.systemAccess svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.systemPicker button:not(:disabled):hover,
+.systemRuns button:hover,
+.systemMenu:hover {
+  background: #64c1bd21;
+}
+.systemPicker .linkChoices [aria-pressed='true'] {
+  border-color: #f2ca84;
+  box-shadow: 0 0 0 1px #f2ca84;
+}
+.selectionInfo,
+.systemHeading,
+.linkDraft,
+.systemAccess {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.selectionInfo > div {
+  flex: 1 1 235px;
+}
+.selectionInfo small,
+.systemHeading small,
+.systemRuns small {
+  display: block;
+  color: #bcd1d4;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 2px;
+}
+.selectionInfo button {
+  background: #f8f8f6;
+  color: #15282b;
+  flex-shrink: 0;
+}
+.systemPicker .selectionInfo button:hover {
+  background: #cbe7e8;
+}
+.linkDraft,
+.systemHeading {
+  border-top: 1px solid #9cbbbf44;
+  padding-top: 14px;
+}
+.linkDraft button {
+  color: #f2ca84;
+}
+.systemHeading span {
+  font-weight: 600;
+}
+.layerLinks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.layerLinks button {
+  min-height: 42px;
+}
+.systemAccess,
+.systemRuns {
+  margin: 8px 0 20px;
+}
+.systemAccess {
+  justify-content: flex-start;
+  gap: 12px;
+  border-block: 1px solid #83a2ac55;
+  padding: 14px 4px;
+}
+.systemAccess span {
+  margin-inline-end: auto;
+}
+.systemRuns h2 {
+  margin: 12px 0;
+  font-size: 17px;
+}
+.systemRuns button {
+  display: grid;
+  width: 100%;
+  margin-bottom: 6px;
+  grid-template-columns: 60px minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr) 20px;
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.redNav button.backToBusiness {
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+}
+.redNav .backToBusiness span {
+  white-space: normal;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1150px) {
+  .bizHead {
+    flex-wrap: wrap;
+  }
+  .bizHead > div:first-child {
+    max-width: 100%;
+  }
+}
+@media (max-width: 740px) {
+  .window.wide:has(.systemPicker) {
+    padding: 15px;
+  }
+  .layerLinks,
+  .linkChoices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .layerLinks button {
+    padding: 9px;
+    gap: 6px;
+  }
+  .systemRuns button {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .systemRuns button strong {
+    grid-column: 1/-1;
+  }
+  .systemRuns button > svg {
+    display: none;
+  }
+  .systemRuns button > small {
+    grid-column: 1/-1;
+  }
+  .catalogTitle .systemMenu {
+    margin-inline-start: 0;
+  }
+  .biz button.systemMenu {
+    gap: 4px;
+    padding: 3px 6px;
+  }
+}
+
+.biz .bizQuick {
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
+}
+.biz .bizPublish,
+.biz .bizPublish:not(:disabled):hover {
+  color: #192e30;
+  background: #fafafa;
+  padding: 6px 11px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.biz .bizPublish:not(:disabled):hover {
+  background: #e2f2f5;
+}
+.biz .bizVersion {
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  padding: 4px;
+}
+@media (max-width: 760px) {
+  .biz .bizQuick .bizPublish {
+    order: 1;
+  }
+  .biz .bizQuick .systemMenu > svg:first-child {
+    display: none;
   }
 }
