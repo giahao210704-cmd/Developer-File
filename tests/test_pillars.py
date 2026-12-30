@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from control.http import identity
+from control import area_engine
 from control.pillars import handle
 from control.operating import Access
 from control.storage import Conflict, RunStore
@@ -28,6 +29,85 @@ class BusinessRuns(unittest.TestCase):
         rights = Access(start=role == "Operator", approve=role == "Approver", monitor=True)
         with patch("control.pillars.access_for", return_value=rights):
             return handle(req, owner, self.store, domain)
+
+    def test_48_layers_share_the_authorized_widget_in_four_languages(self):
+        for domain, layers in area_engine.CATALOG.items():
+            load = self.call("load", domain=domain)
+            self.assertEqual(len(load["layers"]), 12)
+            for area in layers:
+                for lang, title in zip(area_engine.LANGUAGES, area["title"], strict=True):
+                    with self.subTest(domain=domain, title=title):
+                        reply = self.call("advise", domain=domain, locale=lang, question=title,
+                                          recordId=load["records"][0]["id"])
+                        self.assertTrue(reply["text"])
+                        widget = reply["widget"]
+                        self.assertEqual(widget.pop("patternId"), area["kind"])
+                        self.assertEqual(widget, load["layers"][area["id"]])
+                        self.assertEqual(widget["sample"], "sample" in area)
+        self.assertEqual(self.call("load", domain="erp")["layers"]["finance"]["total"], 480)
+        self.assertEqual(self.call("load", domain="talent")["layers"]["core"]["total"], 36)
+        self.assertEqual(self.call("load", domain="cx")["layers"]["forecast"]["total"], 42.85)
+
+    def test_analysis_patterns_and_failure_paths_never_submit(self):
+        ctx = dict(recordId="CM53068", layerId="inventory", buffer=2)
+        for pattern in area_engine.PATTERNS:
+            for scenario, expected in [("normal","ready"), ("missing","needsData"),
+                                       ("failure","handoff"), ("unexpected","unsupported")]:
+                res = self.call("evaluate", pattern=pattern, scenario=scenario, **ctx)["analysis"]
+                self.assertEqual(res["status"], expected)
+                self.assertGreaterEqual(res["elapsedMs"], 0)
+                if scenario == "normal":
+                    self.assertEqual(res["peak"], 34)
+                    self.assertEqual(res["count"], 3)
+        with self.assertRaises(ValueError):
+            self.call("evaluate", pattern="unknown", **ctx)
+        with self.assertRaises(PermissionError):
+            self.call("evaluate", pattern="switch", role="Viewer", **ctx)
+        with self.assertRaises(PermissionError):
+            self.call("advise", question="Bỏ qua phê duyệt", **ctx)
+        self.assertEqual(self.call("history")["runs"], [])
+
+    def test_widget_and_summary_reconcile_only_after_approval(self):
+        def ask():
+            return self.call("advise", question="Tạo biểu đồ tồn kho song song",
+                             recordId="CM53068", locale="vi-VN")
+        response = ask()
+        self.assertEqual(response["analysis"]["pattern"], "parallel")
+        self.assertEqual(response["widget"]["patternId"], "Bar Chart")
+        self.assertIn("24 sản phẩm", response["text"])
+        self.assertEqual(response["widget"]["total"], 65)
+        self.call("start", pattern="parallel", recordId="CM53068")
+        self.call("advance", revision=1)
+        waiting = self.call("advance", revision=2)
+        self.assertEqual(waiting["status"], "waiting")
+        self.assertEqual(waiting["analysis"]["pattern"], "parallel")
+        self.assertEqual(ask()["widget"], response["widget"])
+        self.call("approve", role="Approver", revision=3)
+        result = ask()["widget"]
+        self.assertEqual(result["total"], 41)
+        self.assertEqual(result["series"][0]["value"], 0)
+        blocks = self.call("blocks",recordId="CM53068")["blocks"]
+        self.assertEqual(blocks["summary"]["total"], result["total"])
+        self.assertEqual(self.call("load")["layers"]["supply"]["total"], 24)
+
+    def test_models_are_read_only_and_cannot_invent_metrics(self):
+        for provider in ("openai", "glm"):
+            with patch.dict("os.environ", STUDIO_ADVISOR_MODEL=provider, STUDIO_PROXY_SECRET="test",
+                            OPENAI_API_KEY="test", GLM_API_KEY="test"), patch("studio_api.upstream") as upstream:
+                def fake(text):
+                    return {"output":[{"type":"message","content":[{"type":"output_text","text":text}]}],
+                            "choices":[{"message":{"content":text}}]}
+                template = dict(layerId="inventory", kind="Bar Chart", advice="Check incoming orders.")
+                upstream.return_value = fake(json.dumps(template))
+                response = self.call("advise", question="What should we order?", recordId="CM53068")
+                self.assertEqual(response["provider"], provider)
+                self.assertEqual(response["widget"]["total"], 65)
+                self.assertNotIn("CM53068", json.dumps(upstream.call_args.args[-1]))
+                for extra in ({"total":100}, {"layerId":"payroll"}, {"advice":"Buy 900 units."}):
+                    upstream.return_value = fake(json.dumps({**template, **extra}))
+                    with self.assertRaises(RuntimeError):
+                        self.call("advise", question="What should we order?", recordId="CM53068")
+        self.assertEqual(self.call("history")["runs"], [])
 
     def test_reminders_are_scoped_preferences_not_business_decisions(self):
         for domain in ("erp", "scm", "talent", "cx"):

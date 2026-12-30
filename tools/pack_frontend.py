@@ -27,7 +27,7 @@ CONFIG = [
     "data/CallAPI.json",
     "data/approved-tools.json",
     "data/workflow.json",
-    "data/pillars.json",
+    "data/areas.json", "data/pillars.json",
     "control/personas.json",
     "index.html",
     "builder/index.html",
@@ -68,7 +68,7 @@ def package_runtime():
     paths = [
         ".dockerignore", "deploy/Containerfile", "requirements.txt", "server.py",
         "studio_api.py", "generation_api.py", "source_api.py", "assistant_api.py",
-        "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json", "data/pillars.json",
+        "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json", "data/areas.json", "data/pillars.json",
         "allocation/*.py", "allocation/demo.json", "allocation/definition.json",
         "control/*.py", "control/*.sql", "control/personas.json",
         "fusion-agent-mvp/compose.runtime.yaml", "fusion-agent-mvp/compose.robotics.yaml",
@@ -123,6 +123,18 @@ def package(with_runtime=False):
         raise SystemExit("Run npm run build first.")
     OUT.mkdir(exist_ok=True)
     subprocess.run(["node", "tools/fusion-offline.mjs", str(OFFLINE), str(SYSTEMS)], check=True)
+    # Embed read-only projections computed from the checked-in synthetic catalogue only.
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from control.pillars import FIXTURE, records
+    from control.area_engine import CATALOG, projections
+    datasets = {f"{d}.{i}":projections(d,records(d,i),FIXTURE,{"grids":{}},0,True)
+                for d in CATALOG for i in range(len(FIXTURE["sites"]) if d=="scm" else 1)}
+    samples = json.dumps(datasets,ensure_ascii=False).replace("<",r"\u003c")
+    for path in (OFFLINE, SYSTEMS):
+        html = path.read_text(encoding="utf8")
+        tag = '<script type="application/json" id="area-samples">'+samples+'</script>'
+        path.write_text(html.replace("<body>","<body>"+tag,1),encoding="utf8")
     manifest = json.loads(Path("package.json").read_text())
     manifest["scripts"] = {
         key: manifest["scripts"][key]

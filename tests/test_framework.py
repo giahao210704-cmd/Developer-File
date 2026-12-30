@@ -48,6 +48,19 @@ class FrameworkValidation(unittest.TestCase):
             with self.subTest(domain=domain, ids=ids), self.assertRaises(ValueError):
                 validate(self.app)
 
+    def test_business_layer_agent_and_analysis_are_bound(self):
+        self.app["business"] = "scm"
+        self.slot.update(agent="Inventory", layerId="inventory", pattern="parallel")
+        validate(self.app)
+        for name, value in [("layerId", "payroll"), ("agent", "Sales"),
+                            ("pattern", "automatic"), ("table", {"name":"other"})]:
+            before = self.slot.copy()
+            self.slot[name] = value
+            with self.subTest(field=name), self.assertRaises(ValueError):
+                validate(self.app)
+            self.slot.clear()
+            self.slot.update(before)
+
     def test_invalid_slot_binding(self):
         for field, value in (
             ("actionId", "missing"),

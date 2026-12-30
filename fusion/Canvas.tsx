@@ -1,4 +1,15 @@
-import { lead, pillar, areaTemplates, canReadLayer, ownsBinding } from './systemLink'
+import { areaWidget, LayerDisplay, LayerAnswer } from './AreaPanel'
+import {
+  areas,
+  localName,
+  askArea,
+  suggestedDomain,
+  layerValue,
+  type Advice,
+  type Context,
+} from './areaData'
+import { offline, loadSnapshot } from './business'
+import { lead, pillar, canReadLayer, ownsBinding, selectedSite, workspaceFacts } from './systemLink'
 import { BusinessValue } from './BusinessValue'
 import { AskBrand, PromptTools } from './PromptTools'
 import { examples, planChange } from './BusinessIntent'
@@ -212,6 +223,12 @@ export function RenderWidget({
         {tr('Access restricted')} · {tr(agent?.name ?? w.agent)}
       </Empty>
     )
+  if (w.layerId) {
+    const ctx = d.business
+    const result = ctx && layerValue(ctx.layers, w.layerId, ctx.records, ctx.buffer)
+    if (!ctx || ctx.domain !== app.business || !result) return <Empty>{tr('Access restricted')}</Empty>
+    return <LayerDisplay domain={ctx.domain} value={result} kind={w.kind} pick={pick} />
+  }
   if (
     !w.table &&
     d.business &&
@@ -763,6 +780,11 @@ function Ask({
   runtime: boolean
   dock?: boolean
 }) {
+  const [suggestion, suggest] = useState<{ answer: Advice; ctx: Context }>()
+  const resultCard = suggestion &&
+    (!app.business ||
+      (app.business === suggestion.ctx.domain &&
+        selectedSite(app.business) === suggestion.ctx.site)) && <LayerAnswer app={app} {...suggestion} />
   const [proposal, propose] = useState<{ base: App; patch: Partial<App>; changes: string[] }>()
   const [finance, recommend] = useState(false)
   const [scope, focus] = useState('')
@@ -816,6 +838,7 @@ function Ask({
       fail('')
     }
     mark(false)
+    suggest(undefined)
     share(false)
     setReply('')
     try {
@@ -825,13 +848,49 @@ function Ask({
         type('')
         return
       }
-      if (dock && mode !== 'build' && app.business && data.business?.domain === app.business) {
-        const agent = app.agents.find((a) => a.id === lead(app, app.business!))
-        if (!agent || !app.roles.includes(role) || app.askEnabled === false)
+      const target =
+        app.business ??
+        (!runtime && /workflow|quy trình|widget|biểu đồ|chart|ワークフロー|سير العمل/i.test(input)
+          ? suggestedDomain(input)
+          : undefined)
+      if (
+        !offline() &&
+        !team &&
+        !route &&
+        !record &&
+        !slot?.table &&
+        scope !== 'payables-flow' &&
+        scope !== 'retail-insights' &&
+        target &&
+        (runtime ||
+          mode !== 'build' ||
+          !planChange(app, input).changes.length ||
+          /workflow|quy trình|分析|سير العمل|widget|biểu đồ|chart/i.test(input))
+      ) {
+        const agent = app.agents.find((a) => a.id === lead(app, target))
+        if (
+          !agent?.roles.includes(role) ||
+          !agent.tools.includes('Read retail snapshot') ||
+          !app.roles.includes(role) ||
+          app.askEnabled === false ||
+          (slot && !canReadLayer(app, slot, role))
+        )
           throw Error(tr('Access restricted'))
-        const result = evaluate(agent, data, role, input)
+        const task = new AbortController()
+        controller.current = task
+        wait(true)
+        propose(undefined)
+        recommend(false)
+        const fresh = await loadSnapshot(target, selectedSite(target), task.signal)
+        const facts = workspaceFacts(target, fresh.records)
+        const ctx = { domain: target, site: facts.site, recordId: facts.record.id, buffer: facts.buffer }
+        const answer = await askArea(ctx, input, task.signal, slot?.layerId)
+        if (task.signal.aborted) return
+        if (!canReadLayer(app, areaWidget(ctx.domain, answer), role))
+          throw Error(tr('Access restricted'))
         type('')
-        respond(result.insight)
+        respond(answer.text)
+        suggest({ ctx: { ...ctx, recordId: answer.recordId }, answer })
         return
       }
       if (dock && mode !== 'build') {
@@ -1162,6 +1221,7 @@ function Ask({
               ))}
             </div>
           )}
+          {resultCard}
           {proposal && (
             <div className="pendingChanges">
               {proposal.changes.map((c, i) => (
@@ -1296,7 +1356,7 @@ function Ask({
         <input
           value={input}
           disabled={loading}
-          maxLength={4000}
+          maxLength={app.business ? 2000 : 4000}
           readOnly={live.unconfirmed}
           onChange={(e) => type(e.target.value)}
           aria-label={tr('Ask AI')}
@@ -1317,6 +1377,7 @@ function Ask({
           <Icon i={X} on={() => setReply('')} name="Dismiss answer" />
 
           <p>{reply}</p>
+          {resultCard}
           {team && review && (
             <div className="chips">
               {['Approve', 'Reject'].map((choice) => (
@@ -1581,11 +1642,15 @@ export function Library({ app, section }: { app: App; section: boolean }) {
   const entries = kinds.filter(
     (k) => (!allowed || allowed.includes(k)) && k.toLowerCase().includes(query.toLowerCase()),
   )
-  function add(k: Widget['kind'], id: Widget['agent'], t: string, b?: Binding) {
+  function add(k: Widget['kind'], id: Widget['agent'], t: string, b?: Binding, layerId?: string) {
     const allowedKinds = app.agents.find((a) => a.id === id)?.permissions ?? kinds
     if (!allowedKinds.includes(k))
       return notify('This widget is disabled in ' + id + ' Agent permissions.')
     const w = makeWidget(id, k, t || undefined)
+    if (layerId) {
+      w.layerId = layerId
+      w.height = 320
+    }
     w.binding = b || defaultBinding(id)
     if (section) w.span = 12
     if (app.business) {
@@ -1607,28 +1672,39 @@ export function Library({ app, section }: { app: App; section: boolean }) {
         <div className="areaLibrary">
           <div className="areaHead">
             <strong>{pillar[app.business]}</strong>
-            <span>{app.name}</span>
+            <span>{tr(app.name)}</span>
           </div>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+            aria-label={tr('Search')}
+            placeholder={tr('Search')}
+          />
           <div className="grid2">
-            {areaTemplates(app.business).map(({ agent: id, kind, title }) => {
-              const a = app.agents.find((a) => a.id === id)!
-              const disabled = a.permissions && !a.permissions.includes(kind)
-              return (
-                <button
-                  key={title}
-                  className="option"
-                  disabled={disabled}
-                  title={disabled ? tr('Check Security and Tools') : tr(title)}
-                  onClick={() => add(kind, id, title)}
-                >
-                  <Plus />
-                  <span>{tr(title)}</span>
-                  <small>
-                    {tr(a.name)} · {tr(kind)}
-                  </small>
-                </button>
+            {areas(app.business)
+              .filter((a) =>
+                label([...a.title, ...a.terms, ...a.metric].join(' ')).includes(label(query.trim())),
               )
-            })}
+              .map((area) => {
+                const { agent: id, kind } = area
+                const title = localName(area.title)
+                const a = app.agents.find((a) => a.id === id)!
+                const disabled = a.permissions && !a.permissions.includes(kind)
+                return (
+                  <button
+                    key={title}
+                    className="option"
+                    disabled={disabled}
+                    title={disabled ? tr('Check Security and Tools') : tr(a.name) + ' · ' + tr(kind)}
+                    onClick={() => add(kind, id, title, undefined, area.id)}
+                  >
+                    <Plus />
+                    <span>{tr(title)}</span>
+                    <small>{localName(area.metric)}</small>
+                  </button>
+                )
+              })}
             <button className="option" onClick={() => modal('widget')}>
               <Settings2 />
               <span>{tr('Custom widget')}</span>

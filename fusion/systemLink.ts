@@ -1,5 +1,5 @@
 import fixture from '../data/pillars.json'
-import { businessTitles, businessAreas, rows, label, type Domain, type RecordItem } from './business'
+import { businessTitles, currentLayers, rows, label, type Domain, type RecordItem } from './business'
 import {
   createApp,
   defaultBinding,
@@ -93,42 +93,9 @@ export function sectionTitle(app: App, d: Domain, index: number, localized: stri
   const custom = app.widgets.find((w) => nativeIndex(app, d, w) === index)?.title
   return custom && custom !== title ? custom : localized
 }
-// Business areas are templates. Each insertion gets its own widget ID, even for the same agent.
-const areaDefaults: Record<Domain, [Agent['id'], Widget['kind']][]> = {
-  erp: [
-    ['Financial', 'Bar Chart'],
-    ['Invoice', 'Data Table'],
-    ['Invoice', 'Record List'],
-    ['Cost Intelligence', 'KPI Card'],
-    ['Budget', 'Insight Card'],
-  ],
-  scm: [
-    ['Inventory', 'Data Table'],
-    ['Forecasting', 'Bar Chart'],
-    ['Logistics', 'Record List'],
-    ['Procurement', 'KPI Card'],
-    ['Forecasting', 'Insight Card'],
-  ],
-  talent: [
-    ['Recruitment', 'Record List'],
-    ['Workforce', 'Data Table'],
-    ['Performance', 'Record Detail'],
-    ['Performance', 'Insight Card'],
-    ['Payroll', 'Record List'],
-  ],
-  cx: [
-    ['Sales', 'Bar Chart'],
-    ['Customer Service', 'Record Detail'],
-    ['Marketing', 'Record List'],
-    ['Revenue', 'Data Table'],
-  ],
-}
-export function areaTemplates(d: Domain) {
-  return areaDefaults[d].map(([agent, kind], index) => ({ title: businessAreas[d][index], agent, kind }))
-}
 export function workspaceDraft(d: Domain): App {
   const selected = sections[d].map(([, id]) => id)
-  const app = createApp(businessTitles[d], selected, undefined, businessAreas[d].join(' · '), pillar[d])
+  const app = createApp(businessTitles[d], selected, undefined, reviewNames[d], pillar[d])
   app.business = d
   for (const agent of app.agents) {
     if (domainOf(agent.id) !== pillar[d]) continue
@@ -246,7 +213,16 @@ export function businessFacts(
     const name = [source, d === 'erp' || d === 'scm' ? r.id : '', label(r)].filter(Boolean).join(' · ')
     return { ...value, change: reviewNames[d], insight: name + ' · ' + value.value + ' ' + value.unit }
   }
-  return { domain: d, source, record, metric: fact(record), records, buffer }
+  return {
+    domain: d,
+    site,
+    source,
+    record,
+    metric: fact(record),
+    records,
+    buffer,
+    layers: currentLayers(d, site),
+  }
 }
 export type BusinessFacts = ReturnType<typeof workspaceFacts>
 export function ownsBinding(d: Domain, k: Binding) {

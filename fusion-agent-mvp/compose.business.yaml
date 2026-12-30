@@ -2,6 +2,11 @@
 services:
   studio:
     environment:
+      STUDIO_ADVISOR_MODEL: ${STUDIO_ADVISOR_MODEL:-local}
+      OPENAI_API_KEY:
+      OPENAI_MODEL:
+      GLM_API_KEY:
+      GLM_MODEL:
       STUDIO_FUSION_ORIGIN: ${STUDIO_FUSION_ORIGIN:?Set the HTTPS origin of the Fusion tenant}
       STUDIO_BUSINESS_POLICY_DIR: /run/policies
     volumes:

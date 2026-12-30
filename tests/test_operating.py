@@ -79,13 +79,26 @@ class BusinessPolicy(unittest.TestCase):
                 self.assertEqual(user["summary"]["total"],user["widgets"]["series"][0]["value"])
                 self.assertEqual(user["ask"]["records"], [user["communications"]["record"]])
                 self.assertNotIn("private", json.dumps(user))
-                for cmd in ("ask","blocks","start"):
+                for cmd in ("ask","blocks","start","advise","evaluate"):
                     with self.assertRaises(PermissionError):
                         self.call(cmd,"employee",team+" Employee",domain=d,recordId=key,question="all")
         with self.assertRaises(PermissionError):
             self.call("place","employee","HCM Employee","talent",people=["0"],stateRevision=0,tab=0,group=3)
         with self.assertRaises(PermissionError):
             self.call("load",site=1)
+
+    def test_advisor_only_projects_fusion_permitted_rows(self):
+        first, second = [r["id"] for r in records("scm",0)[:2]]
+        req = dict(recordId=second, question="Tồn kho", locale="vi-VN")
+        manager = self.call("advise", **req)
+        employee = self.call("advise", "employee", "SCM Employee", **req)
+        self.assertEqual(len(manager["widget"]["series"]), 2)
+        self.assertEqual(len(employee["widget"]["series"]), 1)
+        self.assertNotIn(first, json.dumps(employee))
+        self.assertFalse(employee["canDesign"])
+        self.assertNotIn("maintenance", self.call("load")["layers"])
+        with self.assertRaises(PermissionError):
+            self.call("advise", layerId="maintenance", **req)
 
     def test_separate_design_and_resource_grants(self):
         h = self.headers("manager","Studio Designer","SCM")

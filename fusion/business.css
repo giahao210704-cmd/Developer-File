@@ -120,7 +120,7 @@
   outline: 2px solid #eac277;
   outline-offset: 1px;
 }
-.biz button:has(> svg:only-child):not(.bizSolid) {
+.biz button:has(> svg:only-child):not(.bizSolid, .areaButtons button) {
   width: 30px;
   height: 30px;
   flex-shrink: 0;
@@ -1477,7 +1477,7 @@ button.systemMenu,
   align-content: center;
   gap: 5px 9px;
   min-width: 0;
-  min-height: 90px;
+  min-height: 74px;
   font-size: 14px;
   overflow-wrap: anywhere;
 }
@@ -2522,4 +2522,298 @@ button.systemMenu,
 .teamPolicyRoles {
   display: block;
   margin-top: 8px;
+}
+
+/* Business views share the same measured, scrollable content in chat, tiles and the canvas. */
+.redFrame .areaLibrary .option {
+  height: auto;
+  white-space: normal;
+  line-height: 1.45;
+  text-align: start;
+}
+.redFrame .areaLibrary .option :is(span, small) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.redFrame .areaLibrary input[type='search'] {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  padding: 10px;
+}
+.areaView,
+.areaReply,
+.areaPlan,
+.areaSettings {
+  min-width: 0;
+  max-width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.areaReply {
+  margin-block: 10px 16px;
+  padding: 12px;
+  border: 1px solid #829da366;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  flex: none;
+}
+.areaView {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+.areaReply .areaView {
+  max-height: min(36dvh, 290px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.areaReply > header,
+.areaMetric,
+.areaButtons,
+.areaTest,
+.areaPlan summary {
+  display: flex;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.areaReply > header {
+  margin-block-end: 9px;
+}
+.areaMetric {
+  grid-column: 1/-1;
+}
+.areaMetric > strong {
+  font-size: 1.24em;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.areaMetric small,
+.areaReply > header small {
+  font-size: 11px;
+  line-height: 1.6;
+  padding-inline: 6px;
+  background: #829da330;
+  border-radius: 4px;
+}
+.areaRow,
+.biz .areaRow {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  border: 0;
+  border-bottom: 1px solid #829da343;
+  background: transparent;
+  text-align: start;
+  color: inherit;
+  white-space: normal;
+  font-size: 14px;
+  line-height: 22px;
+  padding: 6px 0;
+}
+.areaRow b {
+  font-weight: 600;
+  margin-inline-start: auto;
+}
+.areaView button.areaRow:hover {
+  background: #829da323;
+}
+.areaView[data-bars='true'] .areaRow {
+  border-bottom: 0;
+  row-gap: 5px;
+}
+.areaView .areaBars.chart {
+  display: block;
+  height: 4px;
+  min-height: 4px;
+  flex: 0 0 100%;
+  background: #839ba72c;
+  border-radius: 2px;
+}
+.areaBars.chart > svg {
+  display: block;
+  width: 100%;
+  height: 4px;
+  fill: var(--area-color, #45bcb6);
+  stroke: none;
+}
+[dir='rtl'] .areaBars.chart > svg {
+  transform: scaleX(-1);
+}
+.areaView[data-compact='true'] .areaRow {
+  font-size: 13px;
+  line-height: 20px;
+}
+.areaView[data-compact='true'] .areaMetric {
+  font-size: 13px;
+}
+.areaMetric {
+  justify-content: space-between;
+}
+.areaMetric strong {
+  margin-inline-start: auto;
+}
+.areaReply .areaMetric small {
+  color: inherit;
+  font-size: 11px;
+}
+.redFrame .areaButtons button {
+  width: fit-content;
+  height: auto;
+  min-height: 34px;
+}
+.areaButtons button span {
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.biz :is(.people, .sales) .areaView {
+  --area-color: #167678;
+}
+.areaReply .areaButtons {
+  justify-content: start;
+  margin-block-start: 10px;
+}
+.redFrame .areaButtons button,
+.areaPlan summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: start;
+  max-width: 100%;
+  min-width: 0;
+  gap: 6px;
+  line-height: 1.5;
+  color: inherit;
+  background: #719da62a;
+  padding: 7px 10px;
+  border-radius: 5px;
+  border: 1px solid #829da346;
+  font-size: 13px;
+  white-space: normal;
+  text-align: start;
+}
+.areaReply :is(button, summary) > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.areaReply button:disabled {
+  opacity: 0.5;
+}
+.redFrame .areaPlan summary,
+.areaSettings summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.areaPlan {
+  margin-top: 10px;
+  border-top: 1px solid #829da346;
+}
+.redFrame .areaPlan summary {
+  background: none;
+  border: 0;
+  width: 100%;
+  padding-inline: 0;
+  padding-block: 10px 4px;
+}
+.areaPlan summary svg:last-child {
+  margin-inline-start: auto;
+}
+.areaPlan[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.areaPlan summary span {
+  min-width: 0;
+  flex: 1;
+}
+.areaPlan summary::-webkit-details-marker {
+  display: none;
+}
+.areaReply .areaPlan label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  margin-block: 9px;
+}
+.redFrame .areaReply .areaPlan :is(input, select) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  font: inherit;
+  border: 1px solid #829da375;
+  background: #829da314;
+  color: inherit;
+  padding: 8px;
+  height: auto;
+  border-radius: 4px;
+}
+.areaPlan select option {
+  background: Canvas;
+  color: CanvasText;
+}
+.areaReply .areaPlan small {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.areaReply .areaTest {
+  font-size: 12px;
+  padding-block: 6px;
+  border-bottom: 1px solid #829da345;
+}
+.areaReply .areaTest b {
+  font-weight: 600;
+}
+.areaReply .areaTest small {
+  opacity: 0.85;
+}
+.redFrame .response:has(.areaReply) {
+  max-block-size: 55dvh;
+  overflow: auto;
+}
+.redFrame .areaReply :focus-visible,
+.areaSettings summary:focus-visible {
+  outline: 2px solid #d99841;
+  outline-offset: -2px;
+}
+.redFrame .areaButtons button:hover:not(:disabled) {
+  background: #709da64a;
+}
+.redFrame .areaSettings .configStage > div {
+  min-width: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .areaBars rect {
+    transform-box: fill-box;
+    transform-origin: left;
+    animation: areaGrow 240ms ease-out;
+  }
+  .areaReply,
+  .areaTest {
+    animation: areaEntry 145ms ease-out;
+  }
+  @keyframes areaGrow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes areaEntry {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+  }
 }

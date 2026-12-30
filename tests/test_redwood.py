@@ -93,11 +93,71 @@ class RedwoodUI(unittest.TestCase):
                 expect(p.locator(".riskTable button")).to_have_count(3)
             p.locator(".biz button[aria-label='Oracle Fusion Business Systems']").click()
 
+    def test_builder_generates_a_reviewable_workflow_from_the_linked_snapshot(self):
+        p = self.p
+        p.goto(self.url + "scm/")
+        p.locator(".biz .systemMenu").click()
+        p.locator(".layerLinks").get_by_role("button", name="Edit in Builder").click()
+        p.locator(".canvasColumn>.panelTitle .icon").first.click()
+        field = p.locator('.assistantDock .ask input[aria-label="Ask AI"]')
+        field.fill("Create a parallel inventory workflow with bar chart")
+        field.press("Enter")
+        card = p.locator(".assistantDock .areaReply")
+        expect(card).to_contain_text("65 units")
+        card.locator("summary").click()
+        card.get_by_role("button", name="Test", exact=True).click()
+        card.get_by_role("button", name="Save workflow").click()
+        expect(card.get_by_role("button", name="Action Editor")).to_be_visible()
+        p.locator(".canvasFooter").get_by_role("button", name="Preview", exact=True).first.click()
+        section = p.locator(".linkedSection")
+        expect(section).to_contain_text("65 units")
+        section.get_by_role("button", name="Review replenishment needs").click()
+        expect(p.locator(".window .badge")).to_have_text("Approval")
+        expect(p.locator(".window .logs")).to_contain_text("Parallel paths")
+        self.click("Approve & continue")
+        expect(p.locator(".window .badge")).to_have_text("Completed")
+        self.assertEqual(p.request.post(self.url+"api/fusion/applications?business=scm",
+                         data={"command":"history"}).json()["runs"], [])
+
+    def test_area_advisor_workflow_with_human_review(self):
+        p = self.p
+        p.goto(self.url + "scm/")
+        prompt = p.locator(".mainQuestion input").first
+        prompt.fill("Create a parallel inventory workflow with bar chart")
+        prompt.press("Enter")
+        reply = p.locator(".bizChat .areaReply")
+        expect(reply.locator(".areaMetric")).to_contain_text("65 units")
+        expect(reply.locator(".areaBars")).to_have_count(3)
+        reply.locator("summary").click()
+        expect(reply.locator("select")).to_have_value("parallel")
+        save = reply.get_by_role("button", name="Save workflow")
+        expect(save).to_be_disabled()
+        reply.get_by_role("button", name="Test", exact=True).click()
+        expect(reply.locator(".areaTest")).to_have_count(4)
+        expect(reply).to_contain_text("Retry, then refer")
+        expect(save).to_be_enabled()
+        for width in [390, 1440]:
+            p.set_viewport_size({"width":width,"height":844})
+            self.assertTrue(reply.locator("button, input, select, summary").evaluate_all(
+                "items => items.every(e => e.scrollWidth <= e.clientWidth+1 && e.scrollHeight <= e.clientHeight+1)"))
+        save.click()
+        card = p.locator(".linkedSection")
+        expect(card.locator(".areaMetric")).to_contain_text("65 units")
+        expect(p.locator(".businessRun")).to_have_count(0)
+        p.locator(".bizChat").get_by_role("button", name=re.compile("^Review")).click()
+        run = p.locator(".businessRun")
+        expect(run).to_contain_text("Parallel paths")
+        expect(run).to_contain_text("Await approval")
+        expect(run.locator(".receipt")).to_have_count(0)
+        run.get_by_role("button", name="Approve", exact=True).click()
+        expect(run.locator(".receipt code")).to_have_text(re.compile("^DEV-PR-"))
+        expect(card.locator(".areaMetric")).to_contain_text("41 units")
+
     def test_business_sections_in_all_four_builders(self):
         p = self.p
         for domain, area, count in [
-            ("erp", "Finance", 5), ("scm", "Inventory", 5),
-            ("talent", "Recruitment", 5), ("cx", "Sales", 4),
+            ("erp", "Financial Management", 12), ("scm", "Inventory Management", 12),
+            ("talent", "Recruiting", 12), ("cx", "Sales Automation", 12),
         ]:
             with self.subTest(domain=domain):
                 p.goto(self.url + domain + "/")
@@ -118,7 +178,8 @@ class RedwoodUI(unittest.TestCase):
                 expect(card).to_have_attribute("data-slot", slot)
                 expect(card.locator("h3")).to_have_text(name)
                 if domain in ("erp", "cx"):
-                    expect(card.locator(".chart svg")).to_be_visible()
+                    expect(card.locator(".chart svg").first).to_be_visible()
+                    self.assertEqual(card.locator(".chart svg").count(), card.locator(".areaRow").count())
                 else:
                     expect(card.get_by_role("listitem").first).to_be_visible()
                 card.locator("header button").click()

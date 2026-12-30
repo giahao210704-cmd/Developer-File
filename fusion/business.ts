@@ -1,3 +1,4 @@
+import { areas, layerMap, offlineLayers, patternSchema, analysisSchema } from './areaData'
 import type { App } from './schema'
 import { useEffect, useState, useRef } from 'react'
 import { z } from 'zod'
@@ -14,12 +15,9 @@ export const businessTitles = {
   talent: 'FY 25 Talent Review Meeting',
   cx: 'Sales Pipeline - Sales Review',
 }
-export const businessAreas = {
-  erp: ['Finance', 'Accounting', 'Procurement', 'Cost Management', 'Financial Close'],
-  scm: ['Inventory', 'Forecasting', 'Logistics', 'Manufacturing', 'Supply Planning'],
-  talent: ['Recruitment', 'Workforce', 'Performance', 'Talent', 'Human Resources'],
-  cx: ['Sales', 'Customer Service', 'Marketing', 'Customer Intelligence'],
-}
+export const businessAreas = Object.fromEntries(
+  businessRoutes.map((d) => [d, areas(d).map((a) => a.title[0])]),
+) as Record<Domain, string[]>
 export function t(en: string, vi: string) {
   return locale() === 'vi-VN' ? vi : tr(en)
 }
@@ -61,6 +59,8 @@ export type RecordItem = z.infer<typeof item>
 export const label = (r: RecordItem) => t(r.name, r.vi || r.name)
 export const runSchema = z.object({
   proposal: proposal.optional(),
+  pattern: patternSchema.optional(),
+  analysis: analysisSchema.optional(),
   canReview: z.boolean().optional(),
   runId: z.string(),
   domain: z.enum(businessRoutes),
@@ -124,6 +124,7 @@ const schema = z.object({
   patternId: z.string(),
   canApprove: z.boolean(),
   canStart: z.boolean(),
+  layers: layerMap.optional(),
   canDesign: z.boolean().optional(),
   scopeKey: z.string().optional(),
 })
@@ -138,6 +139,9 @@ function remember(d: Domain, site: number, raw: unknown) {
   if (data.patternId !== d + '.records' || !data.records.length) throw Error('Invalid business data')
   current.set(d + '.' + site, data)
   return data
+}
+export function currentLayers(d: Domain, site: number) {
+  return current.get(d + '.' + site)?.layers ?? offlineLayers(d, site)
 }
 export async function loadSnapshot(d: Domain, site: number, signal: AbortSignal) {
   const response = await fetch('/api/fusion/applications?business=' + d, {
@@ -331,6 +335,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
           revision: run?.revision,
           recordId: record.id,
           sectionId,
+          pattern: app.widgets.find((w) => w.id === sectionId)?.pattern,
           buffer,
           appId,
           version,

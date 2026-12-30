@@ -1,3 +1,4 @@
+import { defaultArea } from './areaData'
 import { useState } from 'react'
 import {
   Bot,
@@ -18,7 +19,7 @@ import {
 import { type Business, departments, label, offline, t } from './business'
 import { phrase, tr, locale } from './locale'
 import { canReadLayer, pillar, businessValue } from './systemLink'
-import { go, modal, set, useStudio } from './store'
+import { go, modal, set, useStudio, runWorkflow } from './store'
 import { editSection } from './WorkspaceSections'
 import type { Context, Mode } from './BusinessWorkspace'
 
@@ -319,14 +320,20 @@ export function SectionList({
           <button
             className="bizSolid"
             disabled={!b.canStart || b.busy || !!b.error || !!current.table}
-            onClick={() => review(record, current.id)}
+            onClick={() =>
+              current.layerId && current.layerId !== defaultArea[b.domain]
+                ? runWorkflow(false, b.app, current.actionId, current.id)
+                : review(record, current.id)
+            }
           >
             <Workflow />
-            {b.pending
-              ? tr('Priority Actions')
-              : record.transactionId
-                ? t('Receipt', 'Biên nhận')
-                : t('Review action', 'Xem xét đề xuất')}
+            {current.layerId && current.layerId !== defaultArea[b.domain]
+              ? tr('Run workflow')
+              : b.pending
+                ? tr('Priority Actions')
+                : record.transactionId
+                  ? t('Receipt', 'Biên nhận')
+                  : t('Review action', 'Xem xét đề xuất')}
           </button>
         </div>
       )}

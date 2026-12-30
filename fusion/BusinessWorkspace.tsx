@@ -1,3 +1,5 @@
+import { areaWidget, LayerAnswer } from './AreaPanel'
+import { askArea, areas, defaultArea, patternName, type Advice } from './areaData'
 import { BlockTabs, BusinessSummary, SectionList, blockName } from './BusinessSidebar'
 import { WorkspaceSections } from './WorkspaceSections'
 import type { Snapshot } from './retail'
@@ -36,7 +38,7 @@ import {
 import { PromptTools } from './PromptTools'
 import { Logo } from './ui'
 import { SystemMenu } from './SystemMenu'
-import { lead, hasPanel } from './systemLink'
+import { lead, hasPanel, canReadLayer } from './systemLink'
 import { deliveryFile } from './framework'
 import { check, saveFile, newMessage, type Message as Communication, type App } from './schema'
 import { go, modal, useStudio } from './store'
@@ -182,6 +184,12 @@ function RunPanel({ b }: { b: Business }) {
         )}
       </div>
       {run.sectionId && <strong>{b.app.widgets.find((w) => w.id === run.sectionId)?.title}</strong>}
+      {run.analysis && (
+        <small>
+          {patternName(run.analysis.pattern)} · {run.analysis.count ?? 0} {tr('Records')} ·{' '}
+          {run.analysis.elapsedMs} ms
+        </small>
+      )}
       <div className="trace">
         {steps(b)
           .slice(0, b.closed ? 2 : progress + 1)
@@ -481,20 +489,35 @@ function Configure({ b, open }: Context) {
       <h3>
         {b.app.name} · {b.version ? 'v' + b.version : tr('Draft')}
       </h3>
-      {b.app.widgets.map((w) => {
-        const a = b.app.agents.find((a) => a.id === w.agent)
-        return (
-          <div className="configStage" key={w.id}>
-            <Workflow />
-            <div>
-              {tr(w.title)}
-              <small>
-                {a?.name} · {a?.model}
-              </small>
+      <details className="areaSettings">
+        <summary>
+          {t('Agent sections', 'Các mục tác tử')} ({b.app.widgets.length})
+        </summary>
+        {b.app.widgets.map((w) => {
+          const a = b.app.agents.find((a) => a.id === w.agent)
+          return (
+            <div className="configStage" key={w.id}>
+              <Workflow />
+              <div>
+                {tr(w.title)}
+                <small>
+                  {a?.name} · {a?.model}
+                </small>
+              </div>
             </div>
-          </div>
-        )
-      })}
+          )
+        })}
+      </details>
+      <button
+        className="bizSolid"
+        onClick={() => {
+          go('builder')
+          modal('section')
+        }}
+      >
+        <Layers />
+        {tr('Add section')} · {areas(b.domain).length}
+      </button>
       <h3>{tr('Workflow')}</h3>
       {steps(b).map((s, i) => (
         <div className="configStage" key={s}>
@@ -575,12 +598,16 @@ function Chat({
   const [history, write] = useSaved<Message[]>(conversationId, [])
   const [draft, type] = useState('')
   const [typing, stream] = useState(false)
+  const [last, display] = useState<{ answer: Advice; buffer: number }>()
+  const [savedSection, pin] = useState('')
+  const role = useStudio((s) => s.role)
   const end = useRef(true),
     box = useRef<HTMLDivElement>(null),
     task = useRef<number>(0)
   const [jump, mark] = useState(false)
   const controller = useRef<AbortController | null>(null)
   const [failed, retry] = useState('')
+  const [denied, deny] = useState(false)
   function stop() {
     window.clearTimeout(task.current)
     controller.current?.abort()
@@ -613,6 +640,9 @@ function Chat({
     const reply = { messageId: id(), text: '', user: false }
     const prev = repeat ? history : [...history.slice(-28), msg]
     retry('')
+    deny(false)
+    display(undefined)
+    pin('')
     write(prev)
     type('')
     stream(true)
@@ -621,30 +651,41 @@ function Chat({
     const request = new AbortController()
     controller.current = request
     async function answerQuestion() {
-      let records: RecordItem[]
+      let answer: string
+      let response: Advice | undefined
       try {
-        if (offline()) records = /\ball\b|tất cả|toàn bộ|tổng|すべて|جميع/i.test(q) ? b.records : [match]
-        else {
-          const context = await b.readBlocks(match.id, request.signal, q.trim())
+        if (offline()) {
+          const records = /\ball\b|tất cả|toàn bộ|tổng|すべて|جميع/i.test(q) ? b.records : [match]
+          answer = records.map((r) => explain(b, r)).join('\n\n')
+        } else {
+          response = await askArea(
+            { domain: b.domain, site: b.site, recordId: match.id, buffer: b.buffer },
+            q.trim(),
+            request.signal,
+          )
           if (request.signal.aborted) return
-          records = context.blocks.ask.records
-          b.pick(context.recordId)
+          if (!canReadLayer(b.app, areaWidget(b.domain, response), role))
+            throw Error(tr('Access restricted'))
+          answer = response.text
+          b.pick(response.recordId)
         }
-      } catch {
+      } catch (error) {
         if (!request.signal.aborted) {
           stream(false)
-          retry(q)
+          if (error instanceof Error && error.message === tr('Access restricted')) deny(true)
+          else retry(q)
         }
         return
       }
-      const answer = records.map((r) => explain(b, r)).join('\n\n')
       let n = 0
       function tick() {
         if (request.signal.aborted) return
         n += 7
         write([...prev, { ...reply, text: answer.slice(0, n) }])
-        if (n >= answer.length) stream(false)
-        else task.current = window.setTimeout(tick, 45)
+        if (n >= answer.length) {
+          stream(false)
+          if (response) display({ answer: response, buffer: b.buffer })
+        } else task.current = window.setTimeout(tick, 45)
       }
       tick()
     }
@@ -671,25 +712,55 @@ function Chat({
             {m.text}
           </p>
         ))}
+        {last &&
+          last.answer.site === b.site &&
+          last.buffer === b.buffer &&
+          last.answer.stateRevision === b.stateRevision && (
+            <LayerAnswer
+              app={b.app}
+              ctx={{ domain: b.domain, site: b.site, recordId: last.answer.recordId, buffer: b.buffer }}
+              onSaved={pin}
+              answer={last.answer}
+            />
+          )}
         {typing && history.at(-1)?.user && (
           <small>{t('Preparing an answer', 'Đang chuẩn bị câu trả lời')}</small>
         )}
+        {denied && <p role="alert">{tr('Access restricted')}</p>}
         {!typing && failed && (
           <button className="bizSolid" onClick={() => ask(failed, true)}>
             {t('Could not load the answer. Retry', 'Chưa lấy được dữ liệu. Thử lại')}
           </button>
         )}
-        {!typing && !failed && (
+        {!typing && !denied && !failed && (
           <>
-            <button
-              className="bizSolid"
-              onClick={() => ask(t('Summarize all records', 'Tóm tắt tất cả bản ghi'))}
-            >
-              {t('Summarize all records', 'Tóm tắt tất cả bản ghi')}
-            </button>
-            <button className="bizSolid" onClick={() => review(b.selected)}>
-              {t('Review', 'Xem xét')} · {label(b.selected)}
-            </button>
+            {!last && (
+              <button
+                className="bizSolid"
+                onClick={() => ask(t('Summarize all records', 'Tóm tắt tất cả bản ghi'))}
+              >
+                {t('Summarize all records', 'Tóm tắt tất cả bản ghi')}
+              </button>
+            )}
+            {(!last ||
+              (last.answer.widget.layerId === defaultArea[b.domain] &&
+                last.answer.recordId === b.selected.id &&
+                last.buffer === b.buffer &&
+                last.answer.stateRevision === b.stateRevision)) && (
+              <button
+                className="bizSolid"
+                onClick={() =>
+                  review(
+                    b.selected,
+                    b.app.widgets.find(
+                      (w) => w.id === savedSection && w.layerId === last?.answer.widget.layerId,
+                    )?.id,
+                  )
+                }
+              >
+                {t('Review', 'Xem xét')} · {label(b.selected)}
+              </button>
+            )}
           </>
         )}
       </div>

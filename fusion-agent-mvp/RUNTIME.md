@@ -12,6 +12,35 @@ Chọn mã hệ thống → **Add section**, hoặc chọn **Add section** trong
 - Chỉ các phiếu của chủ phiên do máy chủ xác định được trả về từ `POST /api/fusion/applications?business=all` với nội dung `{"command":"history"}`. Các trường `appId` và `version` dùng để đối chiếu, không có giá trị cấp quyền. Ở chế độ proxy, dịch vụ kiểm tra riêng quyền Business Operator và Business Approver.
 - Bốn workspace dùng bộ dữ liệu DEV trong `data/pillars.json`. Phiếu và mã giao dịch DEV được ghi vào kho dữ liệu của dịch vụ. Cấu hình mặc định dùng SQLite. Để triển khai trên tenant thật cần danh tính đã xác thực và kết nối nghiệp vụ được cấp quyền. Bản HTML độc lập không thực thi giao dịch.
 
+## Tạo widget và quy trình từ Ask Oracle
+
+Trong SCM, chọn Thảo Điền, dự phòng 0 và CM53068. Nhập **Tạo quy trình phân tích tồn kho song song và biểu đồ**. Với dữ liệu ban đầu, widget hiển thị 65 sản phẩm cho cả kho, trong đó CM53068 cần 24.
+
+1. Chọn **Thêm vào bản nháp** để giữ widget, hoặc mở **Quy trình** và đặt tên kết quả cần đạt.
+2. Chọn cách phân tích và nhấn **Kiểm thử**. Bốn ca chỉ đọc kiểm tra dữ liệu hợp lệ, thiếu dữ liệu, lỗi cần chuyển xử lý và yêu cầu ngoài phạm vi. Ba ca ngoại lệ dùng tín hiệu thử có kiểm soát.
+3. Chọn **Lưu quy trình** để gắn hành động vào widget. Khi chạy, hệ thống giữ số liệu, mở đúng mục, chờ người duyệt, lập bản tin nháp và làm mới. Nếu phạm vi, dữ liệu hoặc cấu hình đổi trước khi duyệt, chạy lại để xem số liệu mới.
+4. Để tạo phiếu mua DEV riêng, chọn **Xem xét** trong cuộc trò chuyện hoặc mở **Hành động**. Sau khi backend xác nhận phê duyệt, số lượng còn cần mua giảm xuống 41, số đã yêu cầu tăng lên 24. Tồn vật lý giữ nguyên cho tới khi nhập kho. Nếu bị ngắt kết nối, tra trạng thái theo mã lượt chạy.
+
+Mỗi phân hệ có 12 mẫu phân tích trong `data/areas.json`. Các chỉ số có nhãn **Minh họa** sử dụng dữ liệu bổ sung cho DEV. API có kiểm soát phạm vi Fusion loại các chỉ số này khỏi kết quả. Mẫu phân tích là góc nhìn dữ liệu. Các giao dịch hỗ trợ được liệt kê ở mục **Đồng bộ bản ghi DEV**.
+
+### API cho quy trình
+
+Gửi JSON bằng POST đến `/api/fusion/applications?business=scm`. Các giá trị khác là `erp`, `talent` và `cx`. Dùng mã bản ghi từ `load` của người dùng hiện tại.
+
+```json
+{"command":"advise","question":"Tạo biểu đồ tồn kho song song","recordId":"CM53068","site":0,"buffer":0,"locale":"vi-VN"}
+```
+
+Kết quả gồm `text`, `widget` với `layerId`, `patternId`, chuỗi số liệu và tổng, cùng `analysis` và `stateRevision`. Chỉ lưu định nghĩa hiển thị vào bản nháp. Khi mở lại, ứng dụng đọc số liệu theo phạm vi hiện hành.
+
+```json
+{"command":"evaluate","layerId":"inventory","recordId":"CM53068","site":0,"buffer":0,"pattern":"mixed","scenario":"normal"}
+```
+
+Phân tích hỗ trợ `chain` để đọc và tổng hợp, `parallel` để tính tổng và cực đại đồng thời, `iterate` để chọn các dòng dương, `switch` để dừng khi tổng không dương và `mixed` để kết hợp. Mỗi kết quả ghi trạng thái, các bước và thời gian xử lý. Các ca thử có tên `normal`, `missing`, `failure` và `unexpected`. Phép phân tích chỉ đọc. Tạo hoặc quyết định phiếu đi qua API riêng, kiểm tra quyền và phiên bản của phiếu.
+
+Mặc định `STUDIO_ADVISOR_MODEL=local` phân loại theo từ khóa và tạo câu trả lời từ dữ liệu DEV. Trên hạ tầng riêng có xác thực proxy, dùng cấu hình trong `fusion-agent-mvp/compose.business.yaml` của kho mã nguồn. Chọn `openai` với `OPENAI_API_KEY` và `OPENAI_MODEL` hoặc `glm` với `GLM_API_KEY` và `GLM_MODEL` trong kho bí mật máy chủ. Khi bật, nhà cung cấp nhận câu hỏi nguyên văn, ngôn ngữ và danh mục chỉ số. Hãy kiểm tra chính sách dữ liệu trước khi bật. Backend tự tính số liệu, kiểm tra loại widget và giới hạn kết quả theo quyền. Mô hình không nhận token Fusion hay quyền thực hiện giao dịch.
+
 ## Sáu khối trong thanh bên
 
 Mở thanh bên bằng biểu tượng bảng bên cạnh nút toàn màn hình. Chuyển giữa các khối giữ nguyên kho và dòng nghiệp vụ. Chọn biểu tượng cơ sở dữ liệu → **Save version** để lưu một bản riêng trên máy chủ. Chọn một phiên bản để mở bản sao trong Builder. **Publish** cập nhật bản phát hành trong trình duyệt.

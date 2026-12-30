@@ -1,3 +1,4 @@
+import { areas, localName, displayTotal, layerValue, unitLabel } from './areaData'
 import { phrase, tr } from './locale'
 import { evaluate, evaluateInput, type Snapshot } from './retail'
 import {
@@ -34,6 +35,42 @@ function readSlot(app: App, widget: Widget, data: Snapshot, role: Role) {
     (agent.permissions && !agent.permissions.includes(widget.kind))
   )
     throw Error(tr('Access restricted'))
+  if (widget.layerId) {
+    const facts = data.business
+    const area = app.business && areas(app.business).find((a) => a.id === widget.layerId)
+    const value = facts && layerValue(facts.layers, widget.layerId, facts.records, facts.buffer)
+    if (
+      !area ||
+      !agent.roles.includes(role) ||
+      area.agent !== agent.id ||
+      !facts ||
+      facts.domain !== app.business ||
+      !value ||
+      !agent.tools.includes('Read retail snapshot')
+    )
+      throw Error(tr('Access restricted'))
+    return {
+      agent: agent.id,
+      metric: widget.binding,
+      value: value.total,
+      unit: unitLabel(value) || tr('Records'),
+      source: facts.source,
+      insight: [
+        facts.source,
+        localName(area.metric),
+        displayTotal(value),
+        ...value.series
+          .filter((p) => p.recordId === facts.record.id)
+          .map((p) => facts.record.id + ' · ' + p.value),
+        value.sample ? phrase('Illustrative', 'Minh họa', 'サンプル', 'توضيحي') : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      risk:
+        ['ap', 'risk', 'inventory', 'talent', 'customer', 'quality', 'maintenance'].includes(area.id) &&
+        value.total > 0,
+    }
+  }
   return widget.table
     ? evaluateInput(app, { agent: agent.id, inputWidget: widget.id }, data, role, widget.prompt)
     : evaluate(agent, data, role, widget.prompt, widget.binding)

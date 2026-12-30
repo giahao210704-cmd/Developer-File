@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from .business_blocks import read_blocks
+from . import area_engine as engine
 from .business_state import Workspace
 from .storage import Conflict
 from .operating import access_for, TEAMS
@@ -37,6 +38,7 @@ def visible_run(run, access, own):
     if not access.monitor:
         result["history"] = run["history"][-1:]
         result.pop("decidedBy", None)
+        result.pop("analysis", None)
     if access.scope is not None:
         result["canReview"] = access.approve and not own and run["status"] == "waiting"
     return result
@@ -87,7 +89,7 @@ def history(headers, owner, store, domain, queue):
 
 PREFERENCES = ("dismissReminder", "restoreReminders")
 TALENT_EDITS = ("place", "createPlan", "assignPlan")
-READS = ("load", "blocks", "ask")
+READS = ("load", "blocks", "ask", "advise", "evaluate")
 
 
 def handle(handler, owner, store, domain):
@@ -115,9 +117,30 @@ def handle(handler, owner, store, domain):
     if access.machine and cmd not in ("start", "status", "advance"):
         raise PermissionError()
     rows = [r for r in records(domain, site) if access.permits(site, r["id"])]
-    if not rows or (cmd in ("ask","blocks","start") and access.scope is not None
+    if not rows or (cmd in ("ask","blocks","start","advise","evaluate") and access.scope is not None
                     and not access.permits(site, data.get("recordId"))):
         raise PermissionError()
+    if cmd in ("advise","evaluate"):
+        if data.get("domain",domain) != domain:
+            raise ValueError("Mismatched workspace")
+        # Close the transaction before making any provider request.
+        with store.transaction() as cursor:
+            state = Workspace(cursor, owner, domain, site)
+            rows = state.apply(rows)
+            talent = state.talent()
+        projection = read_blocks(domain, site, rows, dict(data,command="ask" if cmd=="advise" else "blocks"),
+                                 can_start, approve)
+        layers = engine.projections(domain, rows, FIXTURE, talent, projection["buffer"], access.scope is None)
+        if cmd == "evaluate":
+            if not (access.design or can_start):
+                raise PermissionError()
+            area = engine.definition(domain,data.get("layerId"))
+            if area["id"] not in layers:
+                raise PermissionError()
+            return {"stateRevision":state.revision,"layerId":area["id"],
+                    "analysis":engine.analyze(layers[area["id"]]["series"],data.get("pattern"),
+                                              data.get("scenario","normal"))}
+        return engine.advise(domain, site, data, layers, projection["recordId"], state.revision, access)
     if cmd in (*READS, *PREFERENCES, *TALENT_EDITS):
         with store.transaction() as cursor:
             state = Workspace(cursor, owner, domain, site)
@@ -136,6 +159,7 @@ def handle(handler, owner, store, domain):
                 return {**result, "stateRevision":state.revision}
             result = {"patternId":domain+".records", "records":rows, "canApprove":approve,
                       "canDesign":access.design,
+                      "layers":engine.projections(domain, rows, FIXTURE, state.talent(), 0, access.scope is None),
                       "dismissed":[v for v in state.data.get("dismissed", []) if access.permits(site, v.split(":")[-1])],
                       "stateRevision":state.revision, "canStart":can_start, "storage":store.backend}
             if domain == "talent":
@@ -184,6 +208,7 @@ def handle(handler, owner, store, domain):
                 if not can_start:
                     raise PermissionError()
                 if (run["record"]["id"] != data["recordId"]
+                        or run.get("pattern","chain") != data.get("pattern",run.get("pattern","chain"))
                         or run["buffer"] != data.get("buffer", run["buffer"])
                         or run.get("appId", "") != data.get("appId", "")
                         or run.get("version", 0) != data.get("version", 0)
@@ -208,10 +233,17 @@ def handle(handler, owner, store, domain):
                 raise ValueError()
             workspace = Workspace(cursor, owner, domain, site)
             proposal = workspace.proposal(domain, item, buffer, FIXTURE)
+            pattern = data.get("pattern","chain")
+            layer = engine.definition(domain, engine.DEFAULT[domain])
+            projection = engine.project(layer, workspace.apply([item]), FIXTURE, workspace.talent(),
+                                        buffer, access.scope is None)
+            analysis = engine.analyze(projection["series"],pattern)
+            if domain=="scm" and proposal["ordered"] <= 0:
+                raise Conflict()
             run = dict(proposal=proposal,sectionId=section_id,domain=domain,site=site,runId=rid,revision=1,record=item,buffer=buffer,
                        appId=app_id, version=version,
                        patternId="business.approval",status="read",
-                       trigger=access.trigger,
+                       trigger=access.trigger, pattern=pattern, analysis=analysis,
                        approver=(TEAMS[domain] if access.scope is not None else "Business") + " Approver",history=[["read",int(time.time())]])
             cursor.execute("INSERT INTO studio_business_run (owner_id,run_id,revision,payload)"
                            " VALUES(:owner,:rid,1,:payload)",{**bind,"payload":json.dumps(run)})

@@ -10,7 +10,7 @@ import oracledb
 
 from .business_blocks import manifest
 from .personas import app_access
-from . import workspace, speech_jobs, pillars
+from . import workspace, speech_jobs, pillars, area_engine
 
 PATH = "/api/fusion/applications"
 MAX_SIZE = 2_000_000
@@ -118,6 +118,10 @@ def validate_framework(app):
         if any(not isinstance(i, str) or i not in valid for i in ids) or len(ids) != len(set(ids)):
             raise ValueError("Invalid section reference")
     for slot in app["widgets"]:
+        if "layerId" in slot:
+            area = area_engine.definition(app.get("business"), slot["layerId"])
+            if slot.get("table") or slot.get("agent") != area["agent"] or slot.get("pattern","chain") not in area_engine.PATTERNS:
+                raise ValueError("Invalid business layer binding")
         if slot.get("orchestration", "Workflow") not in ("Workflow", "Supervisor Team"):
             raise ValueError("Invalid orchestration")
         if "actionId" in slot and not any(a["id"] == slot["actionId"] for a in actions):

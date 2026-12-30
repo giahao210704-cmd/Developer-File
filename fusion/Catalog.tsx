@@ -276,7 +276,9 @@ export function Systems({ app }: { app: App; data: Snapshot }) {
                     businessTitles[screen],
                 )}
               </strong>
-              <small>{businessAreas[screen].map((s) => tr(s)).join(' · ')}</small>
+              <small>
+                {businessAreas[screen].length} {tr('Agent sections')} · {tr(reviewNames[screen])}
+              </small>
             </button>
           ))}
         </div>

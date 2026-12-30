@@ -1,3 +1,4 @@
+import { analysisSchema, postArea, patternName } from './areaData'
 import { isBusiness, loadSnapshot, offline } from './business'
 import { workspaceDraft, lead, workspaceFacts, restorePanels, selectedSite } from './systemLink'
 import { type Insight, reason, prepareOutreach, outreachFor, layers } from './framework'
@@ -32,6 +33,8 @@ type Run = {
 
   revision?: string
   businessContext?: string
+  businessRevision?: number
+  businessScope?: string
   scope?: string
   sectionId?: string
   id: string
@@ -174,6 +177,15 @@ export function audit(title: string, detail: string, appId = state().active) {
 export function edit(delta: Partial<App>, record = true) {
   const { app, past } = state()
   const next = { ...app, ...delta }
+  if (next.business !== app.business || delta.widgets)
+    next.widgets = next.widgets.map((w) =>
+      w.layerId &&
+      (next.business !== app.business ||
+        !!w.table ||
+        app.widgets.some((prev) => prev.id === w.id && prev.agent !== w.agent))
+        ? { ...w, layerId: undefined, pattern: undefined }
+        : w,
+    )
   if (next.businessPanels) {
     if (next.business !== next.businessPanels.domain) delete next.businessPanels
     else if (delta.widgets)
@@ -430,8 +442,25 @@ async function advance(start: Run) {
   try {
     data = await readRetail(run.source)
     if (run.app.business) {
-      if (!offline())
-        await loadSnapshot(run.app.business, selectedSite(run.app.business), AbortSignal.timeout(15000))
+      if (!offline()) {
+        const snapshot = await loadSnapshot(
+          run.app.business,
+          selectedSite(run.app.business),
+          AbortSignal.timeout(15000),
+        )
+        const layer = run.app.widgets.find((w) => w.id === run.widgetId)?.layerId
+        if (layer) {
+          if (!snapshot.canStart || !snapshot.layers?.[layer]) throw Error('Access restricted')
+          if (
+            start.index &&
+            (start.businessRevision !== snapshot.stateRevision ||
+              start.businessScope !== snapshot.scopeKey)
+          )
+            throw Error('Business record changed. Restart the workflow.')
+          run.businessRevision = snapshot.stateRevision
+          run.businessScope = snapshot.scopeKey
+        }
+      }
       const facts = workspaceFacts(run.app.business)
       if (start.businessContext !== contextKey(facts))
         throw Error('Business record changed. Restart the workflow.')
@@ -491,11 +520,41 @@ async function advance(start: Run) {
       if (node.type === 'Preserve') {
         const widget = run.app.widgets.find((w) => w.id === run.widgetId)
         if (!widget) throw Error('Select an agent slot.')
+        if (widget.layerId && widget.pattern && data.business && !offline()) {
+          const { domain, site, buffer, record } = data.business
+          const res = await postArea(
+            { domain, site, buffer, recordId: record.id },
+            { command: 'evaluate', layerId: widget.layerId, pattern: widget.pattern },
+            AbortSignal.timeout(15000),
+          )
+          if (state().lastRun?.id !== run.id) return
+          if (res.stateRevision !== run.businessRevision)
+            throw Error('Business record changed. Restart the workflow.')
+          const analysis = analysisSchema.parse(res.analysis)
+          if (
+            res.layerId !== widget.layerId ||
+            analysis.pattern !== widget.pattern ||
+            analysis.status === 'needsData'
+          )
+            throw Error('Check the source data.')
+          if (analysis.status === 'noAction') {
+            run.status = 'Skipped'
+            run.logs.push('No action required.')
+            commitRun(run)
+            return
+          }
+          if (analysis.status !== 'ready') throw Error('Review required.')
+          run.logs.push(
+            [patternName(analysis.pattern), analysis.count, analysis.elapsedMs + ' ms'].join(' · '),
+          )
+        }
         run.preserved = reason(run.app, widget, data, run.role)
         run.scope = runScope(run.preserved.primary.source, data)
         run.value = run.preserved.primary.value
         run.approved = false
-        message = node.title + ' · ' + widget.title + ' · ' + run.preserved.primary.insight
+        message = widget.layerId
+          ? run.preserved.primary.insight
+          : node.title + ' · ' + widget.title + ' · ' + run.preserved.primary.insight
       }
       if (node.type === 'Navigate') {
         if (!run.preserved || state().active !== run.appId) throw Error('Workspace unavailable.')
