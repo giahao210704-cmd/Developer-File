@@ -11,6 +11,7 @@ import '../fusion/runtime.css'
 import '../fusion/motion.css'
 import '../fusion/Builder.css'
 import '../fusion/business.css'
+import '../fusion/experts.css'
 export const metadata = {
   applicationName: 'Oracle Fusion Agentic Application',
   manifest: '/fusion.webmanifest',

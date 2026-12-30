@@ -1,3 +1,4 @@
+import { ExpertWindow } from './ExpertDesk'
 import { areaWidget, LayerAnswer } from './AreaPanel'
 import { askArea, areas, defaultArea, patternName, type Advice } from './areaData'
 import { BlockTabs, BusinessSummary, SectionList, blockName } from './BusinessSidebar'
@@ -5,6 +6,7 @@ import { WorkspaceSections } from './WorkspaceSections'
 import type { Snapshot } from './retail'
 import { useEffect, useState, useRef, useImperativeHandle, type Ref, type ReactNode } from 'react'
 import {
+  LayoutGrid,
   Layers,
   Pencil,
   ArrowUp,
@@ -599,7 +601,7 @@ function Chat({
   visible,
   send,
 }: {
-  send: Ref<(q: string) => boolean>
+  send: Ref<(q: string, repeat?: boolean, topicId?: string) => boolean>
   b: Business
   review: (r: RecordItem, sectionId?: string) => void
   open: (s: Mode) => void
@@ -618,6 +620,7 @@ function Chat({
   const [jump, mark] = useState(false)
   const controller = useRef<AbortController | null>(null)
   const [failed, retry] = useState('')
+  const [failedTopic, keepTopic] = useState<string>()
   const [denied, deny] = useState(false)
   function stop() {
     window.clearTimeout(task.current)
@@ -638,7 +641,7 @@ function Chat({
     if (el && end.current) el.scrollTop = el.scrollHeight
     else if (typing) mark(true)
   }, [history, visible, typing])
-  function ask(q: string, repeat = false) {
+  function ask(q: string, repeat = false, topicId?: string) {
     if (!b.allowed || b.app.askEnabled === false || !q.trim() || typing) return false
     const match =
       b.records.find(
@@ -673,6 +676,14 @@ function Chat({
             { domain: b.domain, site: b.site, recordId: match.id, buffer: b.buffer },
             q.trim(),
             request.signal,
+            undefined,
+            topicId,
+            last &&
+              last.answer.recordId === match.id &&
+              last.answer.stateRevision === b.stateRevision &&
+              last.buffer === b.buffer
+              ? last.answer.topicId
+              : undefined,
           )
           if (request.signal.aborted) return
           if (!canReadLayer(b.app, areaWidget(b.domain, response), role))
@@ -684,14 +695,19 @@ function Chat({
         if (!request.signal.aborted) {
           stream(false)
           if (error instanceof Error && error.message === tr('Access restricted')) deny(true)
-          else retry(q)
+          else {
+            retry(q)
+            keepTopic(topicId)
+          }
         }
         return
       }
       let n = 0
       function tick() {
         if (request.signal.aborted) return
+        // Avoid rendering half a surrogate pair while revealing the answer.
         n += 7
+        if (n < answer.length && /[\uD800-\uDBFF]/.test(answer.charAt(n - 1))) n++
         write([...prev, { ...reply, text: answer.slice(0, n) }])
         if (n >= answer.length) {
           stream(false)
@@ -739,7 +755,7 @@ function Chat({
         )}
         {denied && <p role="alert">{tr('Access restricted')}</p>}
         {!typing && failed && (
-          <button className="bizSolid" onClick={() => ask(failed, true)}>
+          <button className="bizSolid" onClick={() => ask(failed, true, failedTopic)}>
             {t('Could not load the answer. Retry', 'Chưa lấy được dữ liệu. Thử lại')}
           </button>
         )}
@@ -754,7 +770,8 @@ function Chat({
               </button>
             )}
             {(!last ||
-              (last.answer.widget.layerId === defaultArea[b.domain] &&
+              (!last.answer.calculation &&
+                last.answer.widget.layerId === defaultArea[b.domain] &&
                 last.answer.recordId === b.selected.id &&
                 last.buffer === b.buffer &&
                 last.answer.stateRevision === b.stateRevision)) && (
@@ -786,12 +803,6 @@ function Chat({
           {t('Go to latest', 'Đến phản hồi mới')}
         </button>
       )}
-      {typing && (
-        <button onClick={stop}>
-          <Square />
-          {t('Stop response', 'Dừng trả lời')}
-        </button>
-      )}
       <form
         className="bizInput"
         onSubmit={(e) => {
@@ -808,9 +819,20 @@ function Chat({
           placeholder={b.app.askPrompt || 'Ask Oracle'}
         />
         <PromptTools value={draft} change={type} max={2000} />
-        <button disabled={!draft.trim() || typing} aria-label={tr('Send')}>
-          <ArrowUp />
-        </button>
+        {typing ? (
+          <button
+            type="button"
+            key="stop"
+            aria-label={t('Stop response', 'Dừng trả lời')}
+            onClick={stop}
+          >
+            <Square size={14} fill="currentColor" aria-hidden="true" />
+          </button>
+        ) : (
+          <button key="send" disabled={!draft.trim()} aria-label={tr('Send')}>
+            <ArrowUp />
+          </button>
+        )}
       </form>
     </div>
   )
@@ -858,7 +880,7 @@ function Desk({
           : 'tasks',
   )
   const [search, input] = useState('')
-  const questions = useRef<(q: string) => boolean>(null)
+  const questions = useRef<(q: string, repeat?: boolean, topicId?: string) => boolean>(null)
   function review(record: RecordItem, sectionId?: string) {
     b.pick(record.id)
     open('tasks')
@@ -885,9 +907,20 @@ function Desk({
     </>
   )
   const [all, showAll] = useState(false)
+  const [browse, explore] = useState(false)
   const tools = (
     <>
       <SystemMenu />
+      {allowed && (
+        <button
+          className="expertToggle"
+          aria-label={t('Business functions', 'Nghiệp vụ')}
+          title={t('Business functions', 'Nghiệp vụ')}
+          onClick={() => explore(true)}
+        >
+          <LayoutGrid />
+        </button>
+      )}
       <button
         className="sectionToggle"
         aria-label={t('Agent sections', 'Các mục tác tử')}
@@ -1028,6 +1061,13 @@ function Desk({
       className={'biz ' + domain + (mode === 'closed' ? ' noPanel' : '')}
       data-pattern={b.patternId}
     >
+      {browse && (
+        <ExpertWindow
+          b={b}
+          close={() => explore(false)}
+          send={(q, id) => questions.current?.(q, false, id)}
+        />
+      )}
       <div className="bizMain">
         {!light ? (
           <>

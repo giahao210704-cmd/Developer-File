@@ -99,6 +99,10 @@ class BusinessPolicy(unittest.TestCase):
         self.assertNotIn("maintenance", self.call("load")["layers"])
         with self.assertRaises(PermissionError):
             self.call("advise", layerId="maintenance", **req)
+        with self.assertRaises(PermissionError):
+            self.call("advise", topicId="scm.asset-management", **req)
+        with self.assertRaises(PermissionError):
+            self.call("advise", question="What next?", previousTopicId="scm.asset-management", recordId=second)
 
     def test_separate_design_and_resource_grants(self):
         h = self.headers("manager","Studio Designer","SCM")

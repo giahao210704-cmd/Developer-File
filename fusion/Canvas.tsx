@@ -1,9 +1,11 @@
+import { ExpertDesk } from './ExpertDesk'
 import { areaWidget, LayerDisplay, LayerAnswer } from './AreaPanel'
 import {
   areas,
   localName,
   askArea,
   suggestedDomain,
+  topicDomain,
   layerValue,
   type Advice,
   type Context,
@@ -48,6 +50,7 @@ import { animate, motion } from 'motion/react'
 import { timing, useQuietMotion } from './motion'
 import {
   ArrowDown,
+  Square,
   ArrowUp,
   ArrowUpRight,
   Boxes,
@@ -789,6 +792,7 @@ function Ask({
   const [finance, recommend] = useState(false)
   const [scope, focus] = useState('')
   const [loading, wait] = useState(false)
+  const [cancellable, setCancellable] = useState(false)
   const [review, mark] = useState(false)
   const [canShare, share] = useState(false)
   const routes = (app.teams ?? []).flatMap((t) =>
@@ -850,7 +854,9 @@ function Ask({
       }
       const target =
         app.business ??
-        (!runtime && /workflow|quy trình|widget|biểu đồ|chart|ワークフロー|سير العمل/i.test(input)
+        (!runtime &&
+        (topicDomain(input) ||
+          /workflow|quy trình|widget|biểu đồ|chart|ワークフロー|سير العمل/i.test(input))
           ? suggestedDomain(input)
           : undefined)
       if (
@@ -878,13 +884,21 @@ function Ask({
           throw Error(tr('Access restricted'))
         const task = new AbortController()
         controller.current = task
+        setCancellable(true)
         wait(true)
         propose(undefined)
         recommend(false)
         const fresh = await loadSnapshot(target, selectedSite(target), task.signal)
         const facts = workspaceFacts(target, fresh.records)
         const ctx = { domain: target, site: facts.site, recordId: facts.record.id, buffer: facts.buffer }
-        const answer = await askArea(ctx, input, task.signal, slot?.layerId)
+        const priorTopic =
+          suggestion?.ctx.domain === ctx.domain &&
+          suggestion.ctx.site === ctx.site &&
+          suggestion.ctx.recordId === ctx.recordId &&
+          fresh.stateRevision === suggestion.answer.stateRevision
+            ? suggestion.answer.topicId
+            : undefined
+        const answer = await askArea(ctx, input, task.signal, slot?.layerId, slot?.topicId, priorTopic)
         if (task.signal.aborted) return
         if (!canReadLayer(app, areaWidget(ctx.domain, answer), role))
           throw Error(tr('Access restricted'))
@@ -901,6 +915,7 @@ function Ask({
         if (!agent) throw Error(tr('Access restricted'))
         const task = new AbortController()
         controller.current = task
+        setCancellable(true)
         wait(true)
         type('')
         const prior = messages
@@ -1067,6 +1082,11 @@ function Ask({
       } else respond(ask(input, app, role, data))
       type('')
     } catch (e) {
+      if (controller.current?.signal.aborted) {
+        submitted('')
+        type(input)
+        return
+      }
       const message = tr(e instanceof Error ? e.message : String(e))
       if (dock) {
         type(input)
@@ -1074,6 +1094,8 @@ function Ask({
       } else respond(message)
     } finally {
       wait(false)
+      controller.current = null
+      setCancellable(false)
     }
   }
   return (
@@ -1363,9 +1385,25 @@ function Ask({
           title={app.askPrompt || 'Ask Oracle'}
         />
         <PromptTools value={input} change={type} disabled={loading || live.unconfirmed} />
-        <button type="submit" aria-label={tr('Ask')} disabled={!input.trim() || loading || memory.busy}>
-          <ArrowUp />
-        </button>
+        {cancellable ? (
+          <button
+            key="stop"
+            type="button"
+            aria-label={phrase('Stop response', 'Dừng trả lời', '応答を停止', 'إيقاف الرد')}
+            onClick={() => controller.current?.abort()}
+          >
+            <Square fill="currentColor" aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            key="submit"
+            type="submit"
+            aria-label={tr('Ask')}
+            disabled={!input.trim() || loading || memory.busy}
+          >
+            <ArrowUp />
+          </button>
+        )}
       </form>
       {loading && !dock && (
         <div role="status" className={runtime ? 'skeleton' : 'response'}>
@@ -1642,13 +1680,22 @@ export function Library({ app, section }: { app: App; section: boolean }) {
   const entries = kinds.filter(
     (k) => (!allowed || allowed.includes(k)) && k.toLowerCase().includes(query.toLowerCase()),
   )
-  function add(k: Widget['kind'], id: Widget['agent'], t: string, b?: Binding, layerId?: string) {
+  const [specialists, expand] = useState(false)
+  function add(
+    k: Widget['kind'],
+    id: Widget['agent'],
+    t: string,
+    b?: Binding,
+    layerId?: string,
+    topicId?: string,
+  ) {
     const allowedKinds = app.agents.find((a) => a.id === id)?.permissions ?? kinds
     if (!allowedKinds.includes(k))
       return notify('This widget is disabled in ' + id + ' Agent permissions.')
     const w = makeWidget(id, k, t || undefined)
     if (layerId) {
       w.layerId = layerId
+      w.topicId = topicId
       w.height = 320
     }
     w.binding = b || defaultBinding(id)
@@ -1673,46 +1720,63 @@ export function Library({ app, section }: { app: App; section: boolean }) {
           <div className="areaHead">
             <strong>{pillar[app.business]}</strong>
             <span>{tr(app.name)}</span>
-          </div>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-            aria-label={tr('Search')}
-            placeholder={tr('Search')}
-          />
-          <div className="grid2">
-            {areas(app.business)
-              .filter((a) =>
-                label([...a.title, ...a.terms, ...a.metric].join(' ')).includes(label(query.trim())),
-              )
-              .map((area) => {
-                const { agent: id, kind } = area
-                const title = localName(area.title)
-                const a = app.agents.find((a) => a.id === id)!
-                const disabled = a.permissions && !a.permissions.includes(kind)
-                return (
-                  <button
-                    key={title}
-                    className="option"
-                    disabled={disabled}
-                    title={disabled ? tr('Check Security and Tools') : tr(a.name) + ' · ' + tr(kind)}
-                    onClick={() => add(kind, id, title, undefined, area.id)}
-                  >
-                    <Plus />
-                    <span>{tr(title)}</span>
-                    <small>{localName(area.metric)}</small>
-                  </button>
-                )
-              })}
-            <button className="option" onClick={() => modal('widget')}>
-              <Settings2 />
-              <span>{tr('Custom widget')}</span>
-              <small>
-                {tr('Agent')} · {tr('Widget type')}
-              </small>
+            <button className="btn mini" aria-pressed={specialists} onClick={() => expand(!specialists)}>
+              {specialists
+                ? tr('Back')
+                : phrase('Business functions', 'Nghiệp vụ', '業務機能', 'وظائف الأعمال')}
             </button>
           </div>
+          {specialists ? (
+            <ExpertDesk
+              domain={app.business}
+              choose={(topic) => {
+                const area = areas(app.business!).find((a) => a.id === topic.layerId)!
+                add(area.kind, area.agent, localName(topic.title), undefined, area.id, topic.id)
+              }}
+            />
+          ) : (
+            <>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                aria-label={tr('Search')}
+                placeholder={tr('Search')}
+              />
+              <div className="grid2">
+                {areas(app.business)
+                  .filter((a) =>
+                    label([...a.title, ...a.terms, ...a.metric].join(' ')).includes(label(query.trim())),
+                  )
+                  .map((area) => {
+                    const { agent: id, kind } = area
+                    const title = localName(area.title)
+                    const a = app.agents.find((a) => a.id === id)!
+                    const disabled = a.permissions && !a.permissions.includes(kind)
+                    return (
+                      <button
+                        key={title}
+                        className="option"
+                        disabled={disabled}
+                        title={disabled ? tr('Check Security and Tools') : tr(a.name) + ' · ' + tr(kind)}
+                        onClick={() => add(kind, id, title, undefined, area.id)}
+                      >
+                        <Plus />
+                        <span>{tr(title)}</span>
+                        <small>{localName(area.metric)}</small>
+                      </button>
+                    )
+                  })}
+                <button className="option" onClick={() => modal('widget')}>
+                  <Settings2 />
+                  <span>{tr('Custom widget')}</span>
+                  <small>
+                    {tr('Agent')} · {tr('Widget type')}
+                  </small>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       ) : section ? (
         <div className="grid2">

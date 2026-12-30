@@ -24,7 +24,7 @@ if [[ "${RUN_TESTS:-0}" == 1 ]]; then
     '
   )
 fi
-tar -czf fusion-studio.tar.gz --exclude=__pycache__ --exclude='*.pem' --exclude='*.key' --exclude='*.p12' --exclude='*.jks' --exclude='*.ora' --exclude='*.sso' --exclude='*.csv' --exclude='*.parquet' --exclude='*.ipynb' --exclude='*.sqlite3*' --exclude='.env*' dist server.py studio_api.py generation_api.py source_api.py assistant_api.py data/CallAPI.json data/approved-tools.json data/workflow.json data/areas.json data/pillars.json control requirements.txt allocation .dockerignore deploy/Containerfile deploy/forma.container deploy/oci.sh
+tar -czf fusion-studio.tar.gz --exclude=__pycache__ --exclude='*.pem' --exclude='*.key' --exclude='*.p12' --exclude='*.jks' --exclude='*.ora' --exclude='*.sso' --exclude='*.csv' --exclude='*.parquet' --exclude='*.ipynb' --exclude='*.sqlite3*' --exclude='.env*' dist server.py studio_api.py generation_api.py source_api.py assistant_api.py data/CallAPI.json data/approved-tools.json data/workflow.json data/areas.json data/specialists.json data/pillars.json control requirements.txt allocation .dockerignore deploy/Containerfile deploy/forma.container deploy/oci.sh
 if [[ "$mode" == build ]]; then exit 0; fi
 
 name=${CONTAINER_NAME:-oracle-studio-dev}

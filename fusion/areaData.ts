@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import groups from '../data/specialists.json'
 import catalog from '../data/areas.json'
 import { locale, phrase, tr } from './locale'
 import type { Widget } from './schema'
@@ -23,6 +24,26 @@ export type Area = {
   terms: string[]
   unit: string
   sample?: unknown
+}
+export type Topic = (typeof groups)[number]['topics'][number]
+export const blocks = (domain: Domain) => groups.filter((g) => g.domain === domain)
+const topics = new Map(groups.flatMap((g) => g.topics.map((v) => [v.id, v] as const)))
+export const topicFor = (id?: string) => (id ? topics.get(id) : undefined)
+export const keywords = (s: string) =>
+  s
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\d]+/gu, ' ')
+    .trim()
+export function topicDomain(input: string) {
+  const q = ' ' + keywords(input) + ' '
+  const match = groups.filter((g) =>
+    g.topics.some((v) => v.title.some((s) => q.includes(' ' + keywords(s) + ' '))),
+  )
+  const domains = new Set(match.map((g) => g.domain))
+  return domains.size === 1 ? (match[0].domain as Domain) : undefined
 }
 export const areas = (d: Domain) => catalog[d] as Area[]
 export const defaultArea = { erp: 'risk', scm: 'inventory', talent: 'talent', cx: 'sales' }
@@ -60,6 +81,15 @@ export const adviceSchema = z.object({
   recordId: z.string(),
   stateRevision: z.number(),
   provider: z.string(),
+  topicId: z.string().optional(),
+  specialist: z.string().optional(),
+  calculation: z
+    .object({
+      method: z.literal('EOQ'),
+      status: z.enum(['ready', 'needsData']),
+      units: z.number().positive().optional(),
+    })
+    .optional(),
   text: z.string(),
   domain: z.string(),
   site: z.number(),
@@ -116,6 +146,7 @@ export function suggestedDomain(input: string) {
     (Object.keys(catalog) as Domain[]).find((d) =>
       new RegExp('\\b' + (d === 'talent' ? 'hcm' : d) + '\\b', 'i').test(text),
     ) ??
+    topicDomain(input) ??
     (Object.keys(catalog) as Domain[]).find((d) =>
       areas(d).some((a) => a.title.some((n) => text.includes(n.toLowerCase()))),
     )
@@ -143,11 +174,23 @@ export async function postArea(ctx: Context, body: object, signal: AbortSignal) 
     )
   return response.json()
 }
-export async function askArea(ctx: Context, question: string, signal: AbortSignal, layerId?: string) {
+export async function askArea(
+  ctx: Context,
+  question: string,
+  signal: AbortSignal,
+  layerId?: string,
+  topicId?: string,
+  previousTopicId?: string,
+) {
   const answer = adviceSchema.parse(
-    await postArea(ctx, { command: 'advise', question, layerId }, signal),
+    await postArea(ctx, { command: 'advise', question, layerId, topicId, previousTopicId }, signal),
   )
   if (
+    (topicId && answer.topicId !== topicId) ||
+    (answer.topicId &&
+      (!answer.topicId.startsWith(ctx.domain + '.') ||
+        topicFor(answer.topicId)?.layerId !== answer.widget.layerId ||
+        topicFor(answer.topicId)?.specialist !== answer.specialist)) ||
     answer.domain !== ctx.domain ||
     answer.site !== ctx.site ||
     (layerId && layerId !== answer.widget.layerId) ||

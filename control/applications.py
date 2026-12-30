@@ -118,6 +118,10 @@ def validate_framework(app):
         if any(not isinstance(i, str) or i not in valid for i in ids) or len(ids) != len(set(ids)):
             raise ValueError("Invalid section reference")
     for slot in app["widgets"]:
+        if "topicId" in slot:
+            if not slot.get("layerId") or not app.get("business"):
+                raise ValueError("Missing topic layer")
+            area_engine.experts.validate(app["business"], slot["topicId"], slot["layerId"])
         if "layerId" in slot:
             area = area_engine.definition(app.get("business"), slot["layerId"])
             if slot.get("table") or slot.get("agent") != area["agent"] or slot.get("pattern","chain") not in area_engine.PATTERNS:

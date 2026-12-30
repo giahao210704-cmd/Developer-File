@@ -12,5 +12,6 @@ import './runtime.css'
 import './motion.css'
 import './Builder.css'
 import './business.css'
+import './experts.css'
 import Studio from './Studio'
 createRoot(document.getElementById('app')!).render(<Studio />)

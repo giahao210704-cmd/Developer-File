@@ -183,7 +183,7 @@ export function edit(delta: Partial<App>, record = true) {
       (next.business !== app.business ||
         !!w.table ||
         app.widgets.some((prev) => prev.id === w.id && prev.agent !== w.agent))
-        ? { ...w, layerId: undefined, pattern: undefined }
+        ? { ...w, layerId: undefined, topicId: undefined, pattern: undefined }
         : w,
     )
   if (next.businessPanels) {
@@ -524,7 +524,12 @@ async function advance(start: Run) {
           const { domain, site, buffer, record } = data.business
           const res = await postArea(
             { domain, site, buffer, recordId: record.id },
-            { command: 'evaluate', layerId: widget.layerId, pattern: widget.pattern },
+            {
+              command: 'evaluate',
+              layerId: widget.layerId,
+              topicId: widget.topicId,
+              pattern: widget.pattern,
+            },
             AbortSignal.timeout(15000),
           )
           if (state().lastRun?.id !== run.id) return

@@ -135,6 +135,8 @@ def handle(handler, owner, store, domain):
             if not (access.design or can_start):
                 raise PermissionError()
             area = engine.definition(domain,data.get("layerId"))
+            if "topicId" in data:
+                engine.experts.validate(domain, data["topicId"], area["id"])
             if area["id"] not in layers:
                 raise PermissionError()
             return {"stateRevision":state.revision,"layerId":area["id"],

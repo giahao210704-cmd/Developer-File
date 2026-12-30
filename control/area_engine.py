@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 import re
 import time
-import unicodedata
+from . import experts
+from .experts import normalize
 
 import studio_api
 
@@ -13,6 +14,7 @@ CATALOG = json.loads((Path(__file__).resolve().parents[1] / "data" / "areas.json
 LANGUAGES = ("en-US", "vi-VN", "ja-JP", "ar-AE")
 PATTERNS = ("chain", "parallel", "switch", "iterate", "mixed")
 KINDS = ("Bar Chart", "Data Table", "Record List", "KPI Card", "Priority List")
+AGGREGATIONS = {"finance":"latest", "analytics":"latest", "opportunities":"mean", "logistics":"max"}
 DEFAULT = {"erp": "risk", "scm": "inventory", "talent": "talent", "cx": "sales"}
 
 
@@ -23,11 +25,6 @@ def definition(domain, key):
     return area
 
 
-def normalize(value):
-    return " ".join("".join(c for c in unicodedata.normalize("NFD", value.lower().replace("đ", "d"))
-                            if unicodedata.category(c) != "Mn").split())
-
-
 def intent(domain, question, preferred):
     q = normalize(question)
     matches = [(len(term), a["id"]) for a in CATALOG[domain]
@@ -35,19 +32,22 @@ def intent(domain, question, preferred):
                if (term := normalize(phrase)) in q]
     key = max(matches)[1] if matches else preferred or DEFAULT[domain]
     area = definition(domain, key)
-    kind = area["kind"]
-    for name, pattern in (("Bar Chart", r"chart|bieu do|グラフ|رسم"),
-                          ("KPI Card", r"\bkpi\b|the chi so|指標|مؤشر"),
-                          ("Data Table", r"table|bang du lieu|lap bang|一覧表|جدول"),
-                          ("Record List", r"danh sach|list|リスト|قائمة")):
-        if re.search(pattern, q):
-            kind = name
-            break
+    kind = requested_visual(q, area["kind"])
     pattern = next((p for p, term in (
         ("mixed", "mixed|ket hop|混合|مختلط"), ("parallel", "parallel|song song|並列|متوازي"),
         ("switch", "switch|re nhanh|dieu kien|分岐|شرط"), ("iterate", "iterat|lap qua|tung ma|反復|تكرار")
     ) if re.search(term, q)), "chain")
     return area, kind, pattern
+
+
+def requested_visual(q, default):
+    for name, pattern in (("Bar Chart", r"chart|bieu do|グラフ|رسم"),
+                          ("KPI Card", r"\bkpi\b|the chi so|指標|مؤشر"),
+                          ("Data Table", r"table|bang du lieu|lap bang|一覧表|جدول"),
+                          ("Record List", r"danh sach|list|リスト|قائمة")):
+        if re.search(pattern, q):
+            return name
+    return default
 
 
 def project(area, rows, fixture, talent, buffer, isolated):
@@ -116,7 +116,7 @@ def project(area, rows, fixture, talent, buffer, isolated):
                     continue
             point(value, rid if "stock" in row else row["name"], rid)
     # Do not add periods together, or sum probabilities and delay days.
-    reducer = {"finance":"latest", "analytics":"latest", "opportunities":"mean", "logistics":"max"}.get(key,"sum")
+    reducer = AGGREGATIONS.get(key, "sum")
     values = [p["value"] for p in points] or [0]
     total = {"sum":sum(values), "mean":sum(values)/len(values), "latest":values[0], "max":max(values)}[reducer]
     return {"layerId":key, "series":points, "total":round(total,2), "unit":area["unit"],
@@ -166,7 +166,7 @@ def analyze(points, pattern, scenario="normal"):
     return result
 
 
-def model_reply(domain, question, locale, area, kind):
+def model_reply(domain, question, locale, area, kind, topic=None):
     """Optional server-side NLU. Never grant a tool, receive data rows or choose the authority."""
     provider = os.getenv("STUDIO_ADVISOR_MODEL","local")
     if provider == "local":
@@ -181,6 +181,10 @@ def model_reply(domain, question, locale, area, kind):
              " without numbers, promises of execution or references to private information. "
              "Choose a layer and a visual only from " + json.dumps({
                  "layers":{a["id"]:a["title"][0] for a in CATALOG[domain]}, "kinds":KINDS}))
+    if topic:
+        guide += " Stay within the assigned specialty. Use exactly this layerId. " + json.dumps({
+            "layerId": topic["layerId"], "specialist": topic["specialist"],
+            "topic": topic["title"][0], "check": topic["step"][0]}, ensure_ascii=False)
     try:
         if provider == "openai":
             body = {"model":os.getenv("OPENAI_MODEL","gpt-4.1-mini"), "store":False,
@@ -197,6 +201,8 @@ def model_reply(domain, question, locale, area, kind):
             answer = response["choices"][0]["message"]["content"]
         obj = json.loads(answer)
         if set(obj) != {"layerId","kind","advice"} or obj["kind"] not in KINDS:
+            raise ValueError()
+        if topic and obj["layerId"] != topic["layerId"]:
             raise ValueError()
         advice = obj["advice"]
         if not isinstance(advice,str) or len(advice)>300 or re.search(r"\d|https?://",advice):
@@ -218,8 +224,23 @@ def advise(domain, site, data, layers, selection, revision, access):
     if data.get("layerId") is not None and (not isinstance(data["layerId"], str) or data["layerId"] not in layers):
         raise PermissionError()
     area, kind, suggested = intent(domain,question,data.get("layerId"))
-    area, kind, advice, provider = model_reply(domain,question,locale,area,kind)
-    if data.get("layerId"):
+    topic = experts.resolve(domain, data, area, CATALOG[domain])
+    details = {}
+    if topic:
+        target = definition(domain, topic["layerId"])
+        if target["id"] not in layers:
+            raise PermissionError()
+        kind = requested_visual(normalize(question), target["kind"])
+        area = target
+        details["topicId"] = topic["id"]
+        details["specialist"] = topic["specialist"]
+    if domain == "scm" and topic and topic["id"] == "scm.stock-replenishment" and re.search(
+            r"\beoq\b|economic order quantity|dat hang toi uu", normalize(question)):
+        details["calculation"], advice = experts.economic_order(question, lang)
+        provider = "local"
+    else:
+        area, kind, advice, provider = model_reply(domain, question, locale, area, kind, topic)
+    if data.get("layerId") and not topic:
         area = definition(domain,data["layerId"])
         advice = ""
     key = area["id"]
@@ -264,8 +285,15 @@ def advise(domain, site, data, layers, selection, revision, access):
         text = ("Highest value", "Cao nhất", "最大", "الأعلى")[lang] + " · " + name + " · " + amount(peak["value"])
     if widget["sample"]:
         text = ("Illustrative", "Minh họa", "サンプル", "توضيحي")[lang] + " · " + text
-    if advice:
+    if "calculation" in details:
+        text = advice
+    elif topic:
+        context = ("Related metric", "Chỉ số liên quan", "関連指標", "مؤشر مرتبط")[lang]
+        brief = topic["step"][lang] if lang < 2 else topic["title"][0]
+        text = (advice or brief) + "\n" + context + " · " + (
+            "" if area["metric"][lang] in text else area["metric"][lang] + " · ") + text
+    elif advice:
         text += "\n" + advice
-    return {"domain":domain, "site":site, "recordId":selection, "stateRevision":revision,
+    return {**details, "domain":domain, "site":site, "recordId":selection, "stateRevision":revision,
             "provider":provider, "text":text, "widget":dict(widget,patternId=kind),
             "analysis":analysis,"canDesign":access.design,"canStart":access.start}

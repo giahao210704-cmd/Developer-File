@@ -542,7 +542,7 @@ export function AgentRuntime({ app, data, initial }: { app: App; data: Snapshot;
                       onClick={busy ? () => controller.current?.abort() : undefined}
                       aria-label={tr(busy ? 'Cancel' : 'Send message')}
                     >
-                      {busy ? <Square /> : <ArrowUp />}
+                      {busy ? <Square fill="currentColor" aria-hidden="true" /> : <ArrowUp />}
                     </button>
                   </div>
                 </form>

@@ -23,6 +23,18 @@ Trong SCM, chọn Thảo Điền, dự phòng 0 và CM53068. Nhập **Tạo quy 
 
 Mỗi phân hệ có 12 mẫu phân tích trong `data/areas.json`. Các chỉ số có nhãn **Minh họa** sử dụng dữ liệu bổ sung cho DEV. API có kiểm soát phạm vi Fusion loại các chỉ số này khỏi kết quả. Mẫu phân tích là góc nhìn dữ liệu. Các giao dịch hỗ trợ được liệt kê ở mục **Đồng bộ bản ghi DEV**.
 
+### Danh mục nghiệp vụ và dữ liệu
+
+Mở biểu tượng lưới **Nghiệp vụ** trong workspace hoặc chọn **Thêm mục → Nghiệp vụ** trong Builder. Tìm theo tên tiếng Việt có hoặc không dấu, tên tiếng Anh hoặc tên chuyên gia. Tên chuyên gia là hồ sơ hướng dẫn được gắn với tác tử nền. Quyền của tác tử nền và phạm vi dữ liệu của phiên vẫn được kiểm tra.
+
+`data/specialists.json` chứa 62 nghiệp vụ ERP, 100 nghiệp vụ SCM và 12 nghiệp vụ mỗi bên HCM, CX. Mỗi chủ đề có mã riêng, bước kiểm tra và liên kết đến một trong 48 chỉ số. Một chỉ số có thể hỗ trợ nhiều chủ đề. Ví dụ, khi xem quản trị thuế, bút toán đang chờ chỉ là dữ liệu tham khảo. Hệ thống chưa có nguồn tờ khai thuế. Bản HTML ngoại tuyến cho phép xem danh mục. Hỏi đáp chuyên gia và tính EOQ cần backend.
+
+Chạy `python3 -m control.catalog Fusion-Catalog.csv` ở thư mục gốc để kiểm tra liên kết và xuất từ điển UTF-8 cho Excel hoặc Jupyter. Một dòng tương ứng với một mã nghiệp vụ. Ghép chỉ số theo cặp `pillar`, `layer_id`. Không cộng lặp cùng chỉ số qua các chủ đề. Trường `source` phân biệt ví dụ bổ sung, kỳ tài chính và dữ liệu workspace. Tệp chỉ chứa định nghĩa. Bước đóng gói kiểm tra mã trùng, liên kết thiếu, bản dịch và kiểu widget.
+
+Trong **SCM → Nghiệp vụ → Control Tower**, chọn dòng để hỏi theo SKU hoặc nhập ba tham số dương trong cùng hệ tiền tệ. Ví dụ `EOQ D=1200 S=50 H=3` cho kết quả 200 sản phẩm mỗi lần đặt, với giả định nhu cầu ổn định, không thiếu hàng và không chiết khấu theo lượng. D là nhu cầu năm, S là chi phí mỗi đơn, H là chi phí lưu kho mỗi đơn vị mỗi năm. Máy chủ chọn cỡ lô nguyên có chi phí thấp hơn trong hai số nguyên kề nghiệm liên tục. Kết quả mô phỏng tách khỏi đề xuất bổ sung hàng và không tạo phiếu. Thẻ **Dữ liệu và mô hình** mô tả vai trò các dịch vụ OCI và thuật toán tham khảo.
+
+Với `advise`, truyền `topicId` để cố định chủ đề hoặc `previousTopicId` để nối câu hỏi tiếp theo trong cùng ngữ cảnh. Ví dụ `scm.cycle-counting`. Máy chủ đối chiếu mã chủ đề với phân hệ và `layerId`, lấy dữ liệu đã lọc theo quyền và trả về `specialist`, `topicId`, văn bản và widget. Mô hình ngoài chỉ nhận câu hỏi và mô tả nghiệp vụ khi được cấu hình. Không đặt thông tin nhạy cảm trong câu hỏi. Lệnh `evaluate` chỉ đọc.
+
 ### API cho quy trình
 
 Gửi JSON bằng POST đến `/api/fusion/applications?business=scm`. Các giá trị khác là `erp`, `talent` và `cx`. Dùng mã bản ghi từ `load` của người dùng hiện tại.

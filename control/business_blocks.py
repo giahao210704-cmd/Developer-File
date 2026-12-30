@@ -20,7 +20,12 @@ def manifest(app):
         "ask": {"enabled": app.get("askEnabled", True)},
         "summary": {"enabled": app["summary"], "columns": app["columns"]},
         "sections": [{"id": w["id"], "agent": w["agent"]} for w in slots],
-        "widgets": [{"sectionId": w["id"], "patternId": w["kind"], **({"layerId":w["layerId"], "pattern":w.get("pattern","chain")} if w.get("layerId") else {})} for w in slots],
+        "widgets": [
+            {"sectionId": w["id"], "patternId": w["kind"],
+             **({"topicId": w["topicId"]} if w.get("topicId") else {}),
+             **({"layerId": w["layerId"], "pattern": w.get("pattern", "chain")} if w.get("layerId") else {})}
+            for w in slots
+        ],
         "actions": {"workflow": WORKFLOWS[domain][0], "steps": len(app["nodes"]),
                     "ids": [a["id"] for a in app.get("actions", [])]},
         "communications": [{"id": c["id"], "channel": c["channel"]} for c in app["comms"]],

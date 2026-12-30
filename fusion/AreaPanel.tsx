@@ -1,3 +1,4 @@
+import { topicFor } from './areaData'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Plus, Workflow, ChevronDown } from 'lucide-react'
 import {
@@ -116,6 +117,11 @@ function statusText(s: string) {
 export function areaWidget(domain: Context['domain'], answer: Advice) {
   const a = areas(domain).find((a) => a.id === answer.widget.layerId)!
   const w = makeWidget(a.agent, answer.widget.patternId, localName(a.title))
+  const topic = topicFor(answer.topicId)
+  if (topic) {
+    w.topicId = topic.id
+    w.title = localName(topic.title)
+  }
   w.layerId = a.id
   w.height = 320
   w.span = 12
@@ -158,7 +164,8 @@ export function LayerAnswer({
     !canReadLayer(app, areaWidget(ctx.domain, answer), role)
   )
     return null
-  const editable = answer.canDesign && draft.id === app.id && draft.business === ctx.domain
+  const editable =
+    !answer.calculation && answer.canDesign && draft.id === app.id && draft.business === ctx.domain
   const expected = [['ready', 'noAction'], ['needsData'], ['handoff'], ['unsupported']]
   const passed = results.length === 4 && results.every((r, i) => expected[i].includes(r.status))
   async function test() {
@@ -172,7 +179,7 @@ export function LayerAnswer({
         scenarios.map(async (scenario) => {
           const result = await postArea(
             ctx,
-            { command: 'evaluate', scenario, pattern, layerId: area.id },
+            { command: 'evaluate', scenario, pattern, topicId: answer.topicId, layerId: area.id },
             controller.signal,
           )
           const item = analysisSchema.parse(result.analysis)
@@ -236,7 +243,8 @@ export function LayerAnswer({
   return (
     <section className="areaReply" aria-label={localName(area.title)}>
       <header>
-        <strong>{localName(area.title)}</strong>
+        <strong>{localName(topicFor(answer.topicId)?.title ?? area.title)}</strong>
+        {answer.specialist && <small>{answer.specialist}</small>}
         {answer.provider !== 'local' && <small>{answer.provider.toUpperCase()}</small>}
       </header>
       <LayerDisplay domain={ctx.domain} value={answer.widget} kind={answer.widget.patternId} compact />
@@ -268,7 +276,7 @@ export function LayerAnswer({
           )}
         </div>
       )}
-      {(editable || answer.canStart) && (
+      {!answer.calculation && (editable || answer.canStart) && (
         <details
           className="areaPlan"
           onToggle={(e) => {

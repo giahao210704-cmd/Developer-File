@@ -27,7 +27,7 @@ CONFIG = [
     "data/CallAPI.json",
     "data/approved-tools.json",
     "data/workflow.json",
-    "data/areas.json", "data/pillars.json",
+    "data/areas.json", "data/specialists.json", "data/pillars.json",
     "control/personas.json",
     "index.html",
     "builder/index.html",
@@ -68,7 +68,7 @@ def package_runtime():
     paths = [
         ".dockerignore", "deploy/Containerfile", "requirements.txt", "server.py",
         "studio_api.py", "generation_api.py", "source_api.py", "assistant_api.py",
-        "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json", "data/areas.json", "data/pillars.json",
+        "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json", "data/areas.json", "data/specialists.json", "data/pillars.json",
         "allocation/*.py", "allocation/demo.json", "allocation/definition.json",
         "control/*.py", "control/*.sql", "control/personas.json",
         "fusion-agent-mvp/compose.runtime.yaml", "fusion-agent-mvp/compose.robotics.yaml",
@@ -126,6 +126,8 @@ def package(with_runtime=False):
     # Embed read-only projections computed from the checked-in synthetic catalogue only.
     import sys
     sys.path.insert(0, str(ROOT))
+    from control.catalog import compile_catalog
+    compile_catalog()
     from control.pillars import FIXTURE, records
     from control.area_engine import CATALOG, projections
     datasets = {f"{d}.{i}":projections(d,records(d,i),FIXTURE,{"grids":{}},0,True)

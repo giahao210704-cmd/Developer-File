@@ -30,6 +30,58 @@ class BusinessRuns(unittest.TestCase):
         with patch("control.pillars.access_for", return_value=rights):
             return handle(req, owner, self.store, domain)
 
+    def test_catalog_reference_integrity(self):
+        from copy import deepcopy
+        from control.catalog import compile_catalog, dictionary_csv, GROUPS
+        rows = compile_catalog()
+        self.assertEqual(len(rows), 186)
+        self.assertEqual(dictionary_csv(rows), dictionary_csv(compile_catalog()))
+        self.assertIn("Sổ cái kế toán", dictionary_csv(rows).decode("utf-8-sig"))
+        for attr, value in [("id", "scm.stock-replenishment"), ("layerId", "inventory"),
+                            ("step", ["Only English"]), ("specialist", "")]:
+            groups = deepcopy(GROUPS)
+            groups[0]["topics"][0][attr] = value
+            with self.assertRaises(ValueError):
+                compile_catalog(groups)
+        with self.assertRaises(ValueError):
+            compile_catalog(GROUPS + GROUPS[:1])
+
+    def test_specialist_catalog_routes_authorized_series(self):
+        from control import experts
+        import unicodedata
+        self.assertEqual(len(experts.TOPICS), 186)
+        self.assertEqual([len(g["topics"]) for g in experts.GROUPS], [12] + [10]*15 + [12, 12])
+        for group in experts.GROUPS:
+            d = group["domain"]
+            loaded = self.call("load", domain=d)
+            for t in group["topics"]:
+                for title in t["title"]:
+                    with self.subTest(domain=d, title=title):
+                        question = unicodedata.normalize("NFD", title.upper())
+                        result = self.call("advise", domain=d, recordId=loaded["records"][0]["id"],
+                                           locale="vi-VN", question=question)
+                        self.assertEqual(result.get("topicId"), t["id"])
+                        self.assertEqual(result["specialist"], t["specialist"])
+                        self.assertIn(t["step"][1], result["text"])
+                        self.assertEqual(result["widget"]["series"], loaded["layers"][t["layerId"]]["series"])
+
+    def test_topic_boundaries_context_and_eoq(self):
+        def ask(q, **fields):
+            return self.call("advise", question=q, locale="vi-VN", recordId="CM53068", **fields)
+        t = "scm.stock-replenishment"
+        a = ask("EOQ D=1200 S=50 H=3")
+        self.assertEqual(a["calculation"]["units"], 200)
+        self.assertEqual(a["topicId"], t)
+        self.assertEqual(ask("Bước tiếp theo?", previousTopicId=t)["topicId"], t)
+        self.assertEqual(ask("BOM", previousTopicId=t)["topicId"], "scm.bill-of-materials")
+        for q in ["EOQ", "EOQ D=100 S=20 H=0", "EOQ D=7 S=-1 H=1", "EOQ D=1 D=3 S=5 H=1"]:
+            self.assertEqual(ask(q)["calculation"]["status"], "needsData")
+        for params in [dict(topicId="erp.general-ledger"), dict(topicId=[]),
+                       dict(topicId=t,layerId="chain")]:
+            with self.assertRaises(ValueError):
+                ask("Read", **params)
+        self.assertEqual(self.call("history")["runs"], [])
+
     def test_48_layers_share_the_authorized_widget_in_four_languages(self):
         for domain, layers in area_engine.CATALOG.items():
             load = self.call("load", domain=domain)

@@ -119,6 +119,55 @@ class RedwoodUI(unittest.TestCase):
         self.assertEqual(p.request.post(self.url+"api/fusion/applications?business=scm",
                          data={"command":"history"}).json()["runs"], [])
 
+    def test_topics_tower_and_square_stop(self):
+        p = self.p
+        p.goto(self.url + "scm/")
+        launch = p.locator(".expertToggle").first
+        launch.click()
+        desk = p.locator(".expertDesk")
+        expect(desk.locator("select option")).to_have_count(10)
+        desk.get_by_role("searchbox").fill("kiem ke dinh ky")
+        expect(desk.locator(".expertDetail")).to_contain_text("Cycle Counting")
+        desk.get_by_role("button", name="Ask Oracle").click()
+        stop = p.locator(".bizChat").get_by_role("button", name="Stop response")
+        expect(stop).to_be_visible()
+        expect(stop).to_have_text("")
+        expect(stop.locator("svg")).to_have_count(1)
+        stop.click()
+        expect(stop).to_have_count(0)
+        expect(p.locator(".bizChat .sent").last).to_contain_text("Cycle Counting")
+        launch.click()
+        desk.get_by_text("Control Tower", exact=True).click()
+        expect(desk.locator(".towerList button")).to_have_count(3)
+        for i, value in enumerate(["1200", "50", "3"]):
+            desk.locator(".eoq input").nth(i).fill(value)
+        desk.locator(".eoq button").click()
+        expect(p.locator(".bizChat .areaReply")).to_contain_text("Inventory Optimization Agent")
+        expect(p.locator(".bizChat .received").last).to_contain_text("200 units per order")
+        expect(p.locator(".bizChat .areaMetric")).to_contain_text("65 units")
+        expect(p.locator(".businessRun")).to_have_count(0)
+
+    def test_specialist_in_builder_and_workspace(self):
+        p = self.p
+        p.goto(self.url + "erp/")
+        p.locator(".biz .systemMenu").click()
+        p.locator(".systemPicker .addLayer").click()
+        p.locator(".areaHead button").click()
+        desk = p.locator(".expertDesk")
+        expect(desk.locator("select option")).to_have_count(6)
+        desk.locator("select").select_option("projects")
+        desk.locator("[data-topic='erp.project-costing']").click()
+        desk.locator(".expertDetail button").click()
+        expect(p.get_by_label("Widget name", exact=True)).to_have_value("Project Costing")
+        self.click("Preview")
+        expect(p.locator(".linkedSection [data-layer=projects]")).to_have_count(1)
+        p.locator(".expertToggle").first.click()
+        desk.get_by_role("searchbox").fill("Project Costing")
+        desk.locator(".expertDetail button").click()
+        expect(p.locator(".bizChat .areaReply")).to_contain_text("Project Cost Agent")
+        expect(p.locator(".bizChat .areaMetric strong")).to_have_text(
+            p.locator(".linkedSection .areaMetric strong").inner_text())
+
     def test_area_advisor_workflow_with_human_review(self):
         p = self.p
         p.goto(self.url + "scm/")

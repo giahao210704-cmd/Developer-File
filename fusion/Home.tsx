@@ -9,7 +9,7 @@ import {
   LayoutGrid,
   Workflow,
   Layers,
-  StopCircle,
+  Square,
   Plus,
 } from 'lucide-react'
 import { useQuietMotion, usePaperMotion, revealStage } from './motion'
@@ -312,7 +312,7 @@ export function Home() {
                   progress(-1)
                 }}
               >
-                <StopCircle />
+                <Square fill="currentColor" aria-hidden="true" />
               </button>
             ) : (
               <button

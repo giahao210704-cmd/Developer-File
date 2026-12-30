@@ -1,4 +1,4 @@
-import { patternSchema, areas } from './areaData'
+import { patternSchema, areas, topicFor } from './areaData'
 import { graphSchema, inspectGraph } from './control'
 import { bindingSchema } from './source'
 import { teamSchema, configError } from './teams'
@@ -168,6 +168,7 @@ export const agentSchema = z.object({
 })
 export const widgetSchema = z.object({
   layerId: text.optional(),
+  topicId: text.optional(),
   pattern: patternSchema.optional(),
   id: text,
   kind: z.enum(kinds),
@@ -552,10 +553,14 @@ export function check(app: App) {
   }
   for (const w of app.widgets)
     if (
-      w.layerId &&
-      (!app.business ||
-        w.table ||
-        !areas(app.business).some((a) => a.id === w.layerId && a.agent === w.agent))
+      (w.topicId !== undefined &&
+        (!w.layerId ||
+          !w.topicId.startsWith(app.business + '.') ||
+          topicFor(w.topicId)?.layerId !== w.layerId)) ||
+      (w.layerId &&
+        (!app.business ||
+          w.table ||
+          !areas(app.business).some((a) => a.id === w.layerId && a.agent === w.agent)))
     )
       issues.push('Check the business layer and its assigned agent.')
   if (app.businessPanels) {

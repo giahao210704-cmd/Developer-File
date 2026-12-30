@@ -1,0 +1,373 @@
+.window.wide:has(.expertDesk) {
+  width: 890px;
+  color: #f6fafb;
+  background: #082e3a;
+  border-color: #335462;
+}
+.areaHead .btn {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.expertDesk {
+  --hair: #73979f50;
+  --dim: #b4cdd1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.54;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.expertDesk :is(button, h3, label, span, b, p, strong, small) {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.expertDesk button {
+  white-space: normal;
+  line-height: 1.5;
+  height: auto;
+}
+.expertDesk svg {
+  flex: none;
+}
+.expertDesk nav {
+  order: 0;
+  height: auto;
+  justify-content: flex-start;
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  border-block-end: 1px solid var(--hair);
+}
+.expertDesk nav button {
+  padding: 5px 1px 10px;
+  font-weight: 550;
+  color: var(--dim);
+  border-block-end: 2px solid transparent;
+}
+.expertDesk nav button[aria-pressed='true'] {
+  border-color: #efb479;
+  color: white;
+}
+.expertSearch,
+.expertBody,
+.expertControls,
+.serviceGuide > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 18px;
+  min-width: 0;
+}
+.expertSearch label {
+  position: relative;
+}
+.expertSearch label svg {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 12px;
+  color: var(--dim);
+}
+.expertDesk :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  color: #fff;
+  background-color: #041f29;
+  border: 1px solid #54757d;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.expertSearch label input[type='search'] {
+  padding-inline-start: 37px;
+}
+.expertDesk :focus-visible {
+  outline: 2px solid #f3c691;
+  outline-offset: -2px;
+}
+.expertDesk :is(input, select):focus {
+  box-shadow: none;
+  border-color: #efb479;
+}
+.expertBody {
+  align-items: start;
+}
+.expertList,
+.serviceGuide > div,
+.towerList {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: min(440px, 50dvh);
+  scrollbar-color: #53747b transparent;
+}
+.expertList {
+  min-height: min(440px, 50dvh);
+  padding-inline-end: 5px;
+}
+.expertList button,
+.expertControls button,
+.towerList button {
+  justify-content: space-between;
+  text-align: start;
+  width: 100%;
+  border-block-end: 1px solid var(--hair);
+  padding: 11px 12px;
+  gap: 10px;
+  font-size: 14px;
+}
+.expertList svg,
+.expertControls svg,
+.towerList svg {
+  color: #99bac2;
+}
+.expertDesk :is(.expertList, .expertControls, .towerList) button:hover {
+  background: #164552;
+}
+.expertList button[aria-pressed='true'] {
+  background: #105565;
+  border-inline-start: 3px solid #efb479;
+  color: white;
+  border-radius: 5px;
+}
+.expertList button[aria-pressed='true'] svg {
+  color: #fcd29b;
+}
+.expertDetail,
+.towerFigures > div {
+  background: #0d414e;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  padding: 22px;
+}
+.expertDetail {
+  display: grid;
+  gap: 14px;
+  animation: expertFade 0.16s ease-out;
+}
+.expertDetail > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b2deda;
+  font-size: 13px;
+  font-weight: 540;
+}
+.expertDesk h3 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+  line-height: 1.36;
+  margin: 0;
+}
+.expertDetail p {
+  color: #e4eef0;
+  margin: 0;
+}
+.expertSource {
+  background: #082f3b;
+  padding: 14px 16px;
+  border-radius: 6px;
+  display: grid;
+  gap: 6px;
+}
+.expertDesk small,
+.towerFigures span,
+.serviceGuide span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.expertSource strong,
+.towerFigures strong {
+  font-weight: 600;
+  font-size: 22px;
+}
+.expertDesk .btn.primary {
+  background: #fcf8f2;
+  color: #062e3a;
+  padding: 9px 14px;
+  justify-self: start;
+  font-weight: 650;
+}
+.expertDesk .btn.primary:hover {
+  color: #062e3a;
+  background: #f6d6ae;
+}
+.expertControls {
+  gap: 0 18px;
+}
+.serviceGuide,
+.tower,
+.towerFigures > div,
+.eoq {
+  display: grid;
+  gap: 10px;
+}
+.serviceGuide section > div {
+  border-block-end: 1px solid var(--hair);
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+}
+.towerFigures,
+.eoq > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.towerFigures > div {
+  align-content: start;
+  gap: 3px;
+  padding: 12px;
+}
+.towerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+}
+.towerHeader label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.towerList button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22% 44px 18px;
+}
+.towerList meter {
+  width: 100%;
+  height: 12px;
+}
+.towerList meter::-webkit-meter-optimum-value {
+  background: #da915d;
+}
+.towerList strong {
+  text-align: end;
+}
+.eoq {
+  margin-top: 12px;
+}
+.eoq > div {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+}
+.eoq label {
+  font-size: 12px;
+  color: var(--dim);
+  display: grid;
+  gap: 5px;
+}
+@keyframes expertFade {
+  from {
+    opacity: 0.5;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .expertDetail {
+    animation: none;
+  }
+}
+@media (max-width: 680px) {
+  .window.wide:has(.expertDesk) {
+    padding: 16px;
+    max-height: 94dvh;
+  }
+  .expertSearch,
+  .expertBody,
+  .expertControls,
+  .serviceGuide > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .expertDesk {
+    gap: 12px;
+  }
+  .expertDesk nav {
+    gap: 2px 12px;
+  }
+  .expertDesk nav button {
+    font-size: 12px;
+    padding-block: 5px;
+  }
+  .expertDesk .expertList {
+    min-height: 0;
+    max-height: 23dvh;
+  }
+  .expertDetail {
+    padding: 14px;
+    gap: 8px;
+  }
+  .expertDetail h3 {
+    font-size: 18px;
+  }
+  .expertSource {
+    padding: 10px;
+  }
+  .expertDesk .expertList button {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .towerFigures,
+  .eoq > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .towerFigures strong {
+    font-size: 17px;
+  }
+  .towerList button {
+    font-size: 13px;
+    gap: 6px;
+    padding: 8px 0;
+  }
+  .areaHead:has(.btn) {
+    flex-wrap: wrap;
+  }
+  .areaHead:has(.btn) span {
+    display: none;
+  }
+}
+.expertDesk .towerHeader input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #69c5bc;
+  flex: none;
+}
+.expertDesk .towerHeader label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.expertDesk .towerHeader {
+  gap: 5px;
+}
+.expertDesk .expertList button {
+  padding-block: 10px;
+}
+.expertDesk .towerList button:disabled {
+  opacity: 1;
+}
+.expertDesk .towerList button:disabled svg {
+  visibility: hidden;
+}
+@media (max-width: 680px) {
+  .expertDesk .towerHeader label {
+    font-size: 12px;
+  }
+  .expertDesk .towerHeader strong {
+    font-size: 13px;
+  }
+  .expertDesk .expertList button {
+    padding-block: 8px;
+  }
+  .expertDesk .towerFigures > div {
+    padding: 10px;
+  }
+}

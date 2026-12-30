@@ -60,7 +60,7 @@ export function restorePanels(app: App) {
   })
   return { ...app, businessPanels: { domain: d, ids } }
 }
-export function canReadLayer(app: App, w: Widget, role: Role) {
+export function canReadLayer(app: App, w: Pick<Widget, 'agent' | 'kind' | 'table'>, role: Role) {
   const agent = app.agents.find((a) => a.id === w.agent)
   return (
     !!agent &&

@@ -40,4 +40,5 @@
 **/*.sqlite3*
 
 !data/areas.json
+!data/specialists.json
 !data/pillars.json
