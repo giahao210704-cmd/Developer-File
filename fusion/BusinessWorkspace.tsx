@@ -183,12 +183,11 @@ function RunPanel({ b }: { b: Business }) {
           </button>
         )}
       </div>
-      {run.sectionId && <strong>{b.app.widgets.find((w) => w.id === run.sectionId)?.title}</strong>}
-      {run.analysis && (
-        <small>
-          {patternName(run.analysis.pattern)} · {run.analysis.count ?? 0} {tr('Records')} ·{' '}
-          {run.analysis.elapsedMs} ms
-        </small>
+      {run.sectionId && (
+        <div className="runOrigin">
+          <span>{tr(b.app.widgets.find((w) => w.id === run.sectionId)?.title ?? '')}</span>
+          {run.analysis && <small>{patternName(run.analysis.pattern)}</small>}
+        </div>
       )}
       <div className="trace">
         {steps(b)
@@ -221,11 +220,14 @@ function RunPanel({ b }: { b: Business }) {
         </p>
       )}
       <small>
-        {t('Approver', 'Người duyệt')} · {run.approver}
+        {t('Approver', 'Người duyệt')} ·{' '}
+        {run.approver === 'Business Approver'
+          ? t('Business Approver', 'Người phụ trách nghiệp vụ')
+          : run.approver}
       </small>
       {run.status === 'waiting' &&
         (b.canApprove && run.canReview !== false ? (
-          <div className="bizRow">
+          <div className="reviewChoices">
             <button
               className="bizSolid"
               disabled={b.busy || !!b.error}
@@ -233,7 +235,11 @@ function RunPanel({ b }: { b: Business }) {
             >
               {tr('Approve')}
             </button>
-            <button disabled={b.busy || !!b.error} onClick={() => void b.send('reject')}>
+            <button
+              className="bizSolid"
+              disabled={b.busy || !!b.error}
+              onClick={() => void b.send('reject')}
+            >
               {tr('Reject')}
             </button>
           </div>
@@ -248,6 +254,11 @@ function RunPanel({ b }: { b: Business }) {
       )}
       <details>
         <summary>{t('History', 'Lịch sử')}</summary>
+        {run.analysis && (
+          <p>
+            {patternName(run.analysis.pattern)} · {run.analysis.elapsedMs} ms
+          </p>
+        )}
         <code>{run.runId}</code>
         {run.history.map(([step, when]) => (
           <p key={step}>
