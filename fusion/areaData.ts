@@ -77,11 +77,28 @@ export const seriesSchema = z.object({
 export type Series = z.infer<typeof seriesSchema>
 export const layerMap = z.record(z.string(), seriesSchema)
 export type Layers = z.infer<typeof layerMap>
+export const changeSchema = z.object({
+  field: z.enum(['department', 'shift', 'probability', 'amount', 'discount', 'contractMonths']),
+  stateRevision: z.number().int().nonnegative(),
+  before: z.union([z.string(), z.number()]),
+  after: z.union([z.string(), z.number()]),
+})
+export type RecordChange = z.infer<typeof changeSchema>
 export const adviceSchema = z.object({
   recordId: z.string(),
   stateRevision: z.number(),
   provider: z.string(),
   topicId: z.string().optional(),
+  recordName: z.string().optional(),
+  change: changeSchema.optional(),
+  restricted: z.boolean().optional(),
+  modelResult: z
+    .object({
+      name: z.string(),
+      status: z.enum(['scenario', 'records', 'needsData', 'retrieval', 'unavailable']),
+      values: z.array(z.tuple([z.string(), z.number()])),
+    })
+    .optional(),
   specialist: z.string().optional(),
   calculation: z
     .object({

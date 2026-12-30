@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import oracledb
 
 from .storage import Conflict
+from . import edits
 
 WHERE = " WHERE owner_id=:owner AND scope_id=:scope"
 
@@ -41,7 +42,9 @@ class Workspace:
 
     def apply(self, records):
         # Never mutate the shared ERP fixture. A requisition is not a stock receipt.
-        return [dict(row, **self.effects.get(row["id"], {})) for row in records]
+        changes = self.data.get("changes", {})
+        return [{**row, **self.effects.get(row["id"], {}), **changes.get(row["id"], {})}
+                for row in records]
 
     def talent(self):
         return {"grids": self.data.get("grids", {}), "plans": self.data.get("plans", {})}
@@ -98,6 +101,11 @@ class Workspace:
             plans[name] = list(dict.fromkeys(plans.get(name, []) + selected))
         self.save()
 
+    def change(self, domain, item, proposed):
+        if item["id"] in self.effects:
+            raise Conflict()
+        return edits.validate(domain, proposed, item, self.revision)
+
     def proposal(self, domain, item, buffer, fixture):
         key = item["id"]
         if key in self.effects:
@@ -112,14 +120,23 @@ class Workspace:
                     "groups":[talent["grids"].get(str(i),fixture["talentGroups"])[int(key)] for i in range(5)],
                     "memberships":[n for n, members in talent["plans"].items() if key in members]}
         row = fixture["pipeline"][int(key)]
-        return {"kind":"followUp", "assignee": row[1], "stage":row[4], "amount":row[5]}
+        return {"kind":"followUp", "assignee": row[1], "stage":row[4], "amount":item["amount"]}
 
     def approve(self, run, rows, fixture):
         key = run["record"]["id"]
         item = next((r for r in rows if r["id"] == key), None)
+        if item:
+            item = self.apply([item])[0]
         if not item or item != run["record"]:
             raise Conflict()
         domain = run["domain"]
+        if run["proposal"]["kind"] == "edit":
+            change = {k:v for k,v in run["proposal"].items() if k != "kind"}
+            self.change(domain, item, change)
+            patch = self.data.setdefault("changes", {}).setdefault(key, {})
+            patch[change["field"]] = change["after"]
+            self.save()
+            return {"kind": "edit", "field": change["field"], "transactionId": run["transactionId"]}
         proposed = self.proposal(domain, item, run["buffer"], fixture)
         if proposed != run.get("proposal"):
             raise Conflict()

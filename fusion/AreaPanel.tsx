@@ -1,3 +1,5 @@
+import { EditCard } from './RecordChange'
+import type { RecordChange } from './areaData'
 import { topicFor } from './areaData'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Plus, Workflow, ChevronDown } from 'lucide-react'
@@ -132,11 +134,13 @@ export function LayerAnswer({
   answer,
   ctx,
   onSaved,
+  submitChange,
 }: {
   app: App
   answer: Advice
   ctx: Context
   onSaved?: (id: string) => void
+  submitChange?: (change: RecordChange) => void
 }) {
   const role = useStudio((s) => s.role)
   const draft = useStudio((s) => s.app)
@@ -164,8 +168,50 @@ export function LayerAnswer({
     !canReadLayer(app, areaWidget(ctx.domain, answer), role)
   )
     return null
+  if (answer.modelResult) {
+    const result = answer.modelResult
+    const title = {
+      scenario: ['Scenario', 'Kịch bản'],
+      records: ['Workspace', 'Bản ghi'],
+      needsData: ['Check inputs', 'Kiểm tra dữ liệu'],
+      retrieval: ['Local catalog', 'Danh mục nội bộ'],
+      unavailable: ['Integration required', 'Cần tích hợp'],
+    }
+    return (
+      <section className="areaReply modelResult">
+        <header>
+          <strong>{result.name}</strong>
+          <small>{localName(title[result.status])}</small>
+        </header>
+        {result.values.length > 0 && (
+          <dl>
+            {result.values.map(([k, v], i) => (
+              <div key={i}>
+                <dt>{k}</dt>
+                <dd>{v.toLocaleString(locale(), { maximumFractionDigits: 4 })}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+    )
+  }
+  if (answer.change)
+    return (
+      <EditCard
+        key={answer.stateRevision + answer.recordId + answer.change.field + String(answer.change.after)}
+        answer={answer}
+        ctx={ctx}
+        appId={app.id}
+        submit={submitChange}
+      />
+    )
   const editable =
-    !answer.calculation && answer.canDesign && draft.id === app.id && draft.business === ctx.domain
+    !answer.restricted &&
+    !answer.calculation &&
+    answer.canDesign &&
+    draft.id === app.id &&
+    draft.business === ctx.domain
   const expected = [['ready', 'noAction'], ['needsData'], ['handoff'], ['unsupported']]
   const passed = results.length === 4 && results.every((r, i) => expected[i].includes(r.status))
   async function test() {
@@ -247,7 +293,9 @@ export function LayerAnswer({
         {answer.specialist && <small>{answer.specialist}</small>}
         {answer.provider !== 'local' && <small>{answer.provider.toUpperCase()}</small>}
       </header>
-      <LayerDisplay domain={ctx.domain} value={answer.widget} kind={answer.widget.patternId} compact />
+      {!answer.restricted && (
+        <LayerDisplay domain={ctx.domain} value={answer.widget} kind={answer.widget.patternId} compact />
+      )}
       {!draft.business && draft.id === app.id && answer.canDesign && (
         <div className="areaButtons">
           <button onClick={() => edit({ business: ctx.domain })}>
@@ -276,7 +324,7 @@ export function LayerAnswer({
           )}
         </div>
       )}
-      {!answer.calculation && (editable || answer.canStart) && (
+      {!answer.restricted && !answer.calculation && (editable || answer.canStart) && (
         <details
           className="areaPlan"
           onToggle={(e) => {

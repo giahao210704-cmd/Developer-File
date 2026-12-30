@@ -1,3 +1,5 @@
+import { ScenarioDesk } from './ScenarioDesk'
+import { LiveRecords } from './LiveRecords'
 import { useState } from 'react'
 import { ArrowRight, Bot, Check, ChevronRight, Search } from 'lucide-react'
 import { areas, blocks, displayTotal, keywords, layerValue, localName, type Topic } from './areaData'
@@ -152,6 +154,17 @@ export function ExpertDesk({ domain, workspace: b, choose }: Props) {
   const value = b && a && canRead && layerValue(b.layers, a.id, b.records, b.buffer)
   const labels = [
     ['topics', t('Business functions', 'Nghiệp vụ')],
+    ...(b && (domain === 'talent' || domain === 'cx')
+      ? [
+          [
+            'records',
+            domain === 'talent'
+              ? t('People & shifts', 'Nhân sự và ca làm')
+              : t('Opportunities', 'Cơ hội'),
+          ],
+        ]
+      : []),
+    ...(b?.models?.length ? [['models', t('Analysis', 'Phân tích')]] : []),
     ...(b && domain === 'scm' ? [['tower', 'Control Tower']] : []),
     ...(domain === 'scm' ? [['services', t('Data & models', 'Dữ liệu và mô hình')]] : []),
     ...(!b || b.canDesign ? [['configure', t('Agent settings', 'Cấu hình tác tử')]] : []),
@@ -249,6 +262,10 @@ export function ExpertDesk({ domain, workspace: b, choose }: Props) {
             <p>{t('No matching functions', 'Không tìm thấy nghiệp vụ phù hợp')}</p>
           )}
         </>
+      ) : page === 'models' && b ? (
+        <ScenarioDesk b={b} choose={choose} />
+      ) : page === 'records' && b ? (
+        <LiveRecords b={b} choose={choose} />
       ) : page === 'tower' && b ? (
         <Tower b={b} choose={choose} />
       ) : page === 'services' ? (

@@ -18,7 +18,7 @@ class BusinessRuns(unittest.TestCase):
         self.addCleanup(self.store.db.close)
 
     def call(self, cmd, owner="manager", role="Operator", domain="scm", **fields):
-        payload = json.dumps(dict(command=cmd, runId="a" * 32, **fields)).encode()
+        payload = json.dumps(dict({"command":cmd, "runId":"a"*32}, **fields)).encode()
         headers = Message()
         headers["Content-Type"] = "application/json"
         headers["Content-Length"] = str(len(payload))
@@ -30,11 +30,135 @@ class BusinessRuns(unittest.TestCase):
         with patch("control.pillars.access_for", return_value=rights):
             return handle(req, owner, self.store, domain)
 
+    def test_priority_briefs_and_questions_share_scoped_facts(self):
+        for domain, top in (("erp","COST"),("scm","CM53068"),("talent","29"),("cx","0")):
+            snapshot=self.call("load",domain=domain)
+            queue=snapshot["priority"]
+            first=queue["items"][0]
+            self.assertEqual(first["recordId"],top)
+            self.assertEqual(len(queue["items"]),len(snapshot["records"]))
+            with patch("control.area_engine.model_reply",side_effect=AssertionError()):
+                reply=self.call("advise",domain=domain,question="Việc nào cần ưu tiên? Liên hệ ai?",
+                                locale="vi-VN",recordId=snapshot["records"][-1]["id"])
+            self.assertEqual(reply["recordId"],top)
+            self.assertEqual(reply["topicId"],queue["rule"]["topicId"])
+            for part in [first["facts"], first["link"], first["message"], queue["rule"]["reason"]]:
+                self.assertIn(part[1],reply["text"])
+            self.assertEqual(self.call("history",domain=domain)["runs"],[])
+        self.assertIn("33",self.call("load")["priority"]["items"][0]["link"][1])
+        self.assertNotIn("Thảo Điền",str(self.call("load",site=1)["priority"]))
+
+    def test_committed_priority_and_event_isolation(self):
+        from control.workspace_events import _subscribers
+        from threading import Event
+        me,other=Event(),Event()
+        with patch.dict(_subscribers,{("manager","scm"):{me}, ("another","scm"):{other}}):
+            self.call("start",recordId="CM53068")
+            self.call("advance",revision=1)
+            self.call("advance",revision=2)
+            with self.assertRaises(Conflict):
+                self.call("approve",role="Approver",revision=1)
+            self.assertFalse(me.is_set())
+            self.call("approve",role="Approver",revision=3)
+            self.assertTrue(me.is_set())
+            self.assertFalse(other.is_set())
+        tasks=self.call("load")["priority"]["items"]
+        self.assertEqual([v["recordId"] for v in tasks],["CM65061","CM65002"])
+        self.assertIn("9 units",tasks[-1]["link"][0])
+
+    def test_changes_require_review_and_preserve_other_sessions(self):
+        for i,(domain,question,field,value) in enumerate([
+            ("talent","Đổi ca của Lisa Fabian sang chiều","shift","Afternoon"),
+            ("talent","Change department to Sales","department","Sales"),
+            ("cx","Đặt chiết khấu 5%","discount",5),
+            ("cx","Sửa giá trị thành 10,50 triệu USD","amount",10.5),
+            ("cx","Đổi xác suất thắng thành 72%","probability",72),
+            ("cx","Set contract term to 24 months","contractMonths",24),
+        ]):
+            owner = "editor"+str(i)
+            def call(cmd,**fields):
+                return self.call(cmd,domain=domain,owner=owner,**fields)
+            preview = call("advise",recordId="0",question=question,locale="vi-VN")
+            change = preview["change"]
+            self.assertEqual(change,dict(field=field,after=value,before=call("load")["records"][0][field],stateRevision=0))
+            self.assertEqual(call("history")["runs"],[])
+            start = call("start",recordId="0",change=change)
+            self.assertEqual(start,call("start",recordId="0",change=change))
+            with self.assertRaises(Conflict):
+                call("start",recordId="0",change=dict(change,after=None))
+            call("advance",revision=1)
+            self.assertEqual(call("advance",revision=2)["status"],"waiting")
+            self.assertEqual(call("load")["records"][0][field],change["before"])
+            with self.assertRaises(PermissionError):
+                call("approve",revision=3)
+            receipt = call("approve",role="Approver",revision=3)
+            self.assertEqual(receipt,call("approve",role="Approver",revision=3))
+            self.assertEqual(call("history")["runs"][0]["changeField"],field)
+            state=call("load")
+            self.assertEqual(state["stateRevision"],1)
+            self.assertEqual(state["records"][0][field],value)
+            outside = self.call("load",domain=domain,owner="someone")
+            self.assertEqual(outside["records"][0][field],change["before"])
+            key=preview["widget"]["layerId"]
+            if field!="shift":
+                self.assertNotEqual(state["layers"][key],outside["layers"][key])
+            with self.assertRaises(Conflict):
+                call("start",recordId="0",runId="b"*32,change=change)
+            if field=="shift":
+                reply=call("advise",recordId="0",question="Lisa Fabian làm ca nào?",locale="vi-VN")
+                self.assertIn("Chiều",reply["text"])
+
+    def test_unsafe_edits_concurrency_and_rejection(self):
+        args=dict(domain="cx",recordId="0")
+        change=self.call("advise",**args,question="set discount to 6%")["change"]
+        for v in [True, 0, 120, -5, "7", 1.257, None]:
+            with self.assertRaises(ValueError):
+                self.call("start",**args,change=dict(change,after=v))
+        with self.assertRaises(PermissionError):
+            self.call("start",**args,change=dict(change,field="salary"))
+        for rid in ("a"*32,"b"*32):
+            self.call("start",**args,change=change,runId=rid)
+            for rev in [1,2]:
+                self.call("advance",domain="cx",revision=rev,runId=rid)
+        self.call("approve",domain="cx",role="Approver",revision=3)
+        with self.assertRaises(Conflict):
+            self.call("approve",domain="cx",role="Approver",revision=3,runId="b"*32)
+        self.call("reject",domain="cx",role="Approver",revision=3,runId="b"*32)
+        self.assertEqual(self.call("load",domain="cx")["stateRevision"],1)
+        with patch("control.area_engine.model_reply",side_effect=AssertionError()):
+            for q in ["Tính lương tháng", "Set salary to 1", "Tuyển ứng viên", "Hire Lisa", "Tính thuế", "Đổi ca của Michael sang đêm"]:
+                reply=self.call("advise",domain="talent",recordId="0",question=q)
+                self.assertTrue(reply["restricted"])
+                self.assertNotIn("change",reply)
+
+    def test_bounded_models_and_catalog_sources(self):
+        results={}
+        for d,n in [("talent",12),("cx",15)]:
+            models=self.call("load",domain=d)["models"]
+            self.assertEqual(len(models),n)
+            for m in models:
+                q=m["name"]+": "+m["example"]
+                reply=self.call("advise",domain=d,question=q,topicId=m["topicId"],recordId="0")
+                r=reply["modelResult"]
+                self.assertEqual(r["name"],m["name"])
+                self.assertEqual(r["status"]=="unavailable",not m["example"])
+                self.assertNotEqual(r["status"],"needsData")
+                self.assertNotIn("change",reply)
+                results[m["name"]]=r["values"]
+        self.assertEqual(results["RFM Analysis"],[["R",7],["F",3],["M",740]])
+        self.assertEqual(results["Linear Regression"][0][1],166.5)
+        self.assertEqual(results["Uplift Modeling"][-1][1],7.5)
+        self.assertEqual(results["Constraint Programming"],[["B",1],["A",2],["C",3],["B",4]])
+        for q in ["ARIMA: 1", "Multi-Armed Bandit: 2/0 1/1", "RFM Analysis: -1/0", "Logistic Regression: 1/1"]:
+            result=self.call("advise",domain="cx",recordId="0",question=q)
+            self.assertEqual(result["modelResult"]["status"],"needsData")
+        self.assertEqual(self.call("history",domain="cx")["runs"],[])
+
     def test_catalog_reference_integrity(self):
         from copy import deepcopy
         from control.catalog import compile_catalog, dictionary_csv, GROUPS
         rows = compile_catalog()
-        self.assertEqual(len(rows), 186)
+        self.assertEqual(len(rows), 362)
         self.assertEqual(dictionary_csv(rows), dictionary_csv(compile_catalog()))
         self.assertIn("Sổ cái kế toán", dictionary_csv(rows).decode("utf-8-sig"))
         for attr, value in [("id", "scm.stock-replenishment"), ("layerId", "inventory"),
@@ -49,8 +173,8 @@ class BusinessRuns(unittest.TestCase):
     def test_specialist_catalog_routes_authorized_series(self):
         from control import experts
         import unicodedata
-        self.assertEqual(len(experts.TOPICS), 186)
-        self.assertEqual([len(g["topics"]) for g in experts.GROUPS], [12] + [10]*15 + [12, 12])
+        self.assertEqual(len(experts.TOPICS), 362)
+        self.assertEqual([len(g["topics"]) for g in experts.GROUPS], [12] + [10]*35)
         for group in experts.GROUPS:
             d = group["domain"]
             loaded = self.call("load", domain=d)

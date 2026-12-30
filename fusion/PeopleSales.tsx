@@ -61,7 +61,7 @@ export function Talent({ b, nav, navAsk, tools, review, extra, all, panel }: Con
   ]
   const people = b.records.filter(
     (r) =>
-      (!department || jobs[+r.id % 4] === department) &&
+      (!department || (r.department ?? jobs[+r.id % 4]) === department) &&
       r.name.toLowerCase().includes(query.trim().toLowerCase()),
   )
   const tabs = [
@@ -200,7 +200,7 @@ export function Talent({ b, nav, navAsk, tools, review, extra, all, panel }: Con
                 {people.map((r) => (
                   <button key={r.id} onClick={() => toggle(r.id)} aria-pressed={chosen.includes(r.id)}>
                     <strong>{r.name}</strong>
-                    <span>{tr(jobs[+r.id % 4])}</span>
+                    <span>{tr(r.department ?? jobs[+r.id % 4])}</span>
                     <span>{tr(groups[key(+r.id)])}</span>
                     <MoreHorizontal />
                   </button>
@@ -230,7 +230,7 @@ export function Talent({ b, nav, navAsk, tools, review, extra, all, panel }: Con
                         {set.map((r) => (
                           <button
                             draggable={!locked && !r.transactionId}
-                            title={r.name + ' · ' + tr(jobs[+r.id % 4])}
+                            title={r.name + ' · ' + tr(r.department ?? jobs[+r.id % 4])}
                             key={r.id}
                             onDragStart={(e) =>
                               e.dataTransfer.setData('application/x-fusion-person', r.id)
@@ -247,7 +247,7 @@ export function Talent({ b, nav, navAsk, tools, review, extra, all, panel }: Con
                             <span>
                               {r.name}
                               {r.transactionId ? ' ✓' : ''}
-                              <small>{tr(jobs[+r.id % 4])}</small>
+                              <small>{tr(r.department ?? jobs[+r.id % 4])}</small>
                             </span>
                           </button>
                         ))}
@@ -413,8 +413,15 @@ export function Pipeline({ b, nav, navAsk, tools, review, extra, all, panel }: C
   const [chosen, select] = useState(false)
   const f = states[index] || states.at(-1)!
   const labels = ['Opportunity Owner Name', 'Partner Name', 'Territory Name', 'Sales Stage Method Name']
-  const scopedDeals = b.records.map((r) => ({ row: data.pipeline[+r.id], id: +r.id }))
+  const scopedDeals = b.records.map((r) => {
+    const row = data.pipeline[+r.id].slice()
+    row[5] = r.amount ?? row[5]
+    row[7] = r.probability ?? row[7]
+    return { row, id: +r.id }
+  })
   const deals = scopedDeals.filter(({ row }) => f.every((value, i) => !value || value === row[i + 1]))
+  const quoted = new Map(b.layers?.cpq?.series.map((point) => [point.recordId, point.value]))
+  const quotedTotal = deals.reduce((sum, deal) => sum + (quoted.get(String(deal.id)) ?? 0), 0)
   const open = deals.reduce((v, d) => v + Number(d.row[5]), 0)
   const probability = deals.length ? deals.reduce((v, d) => v + Number(d.row[7]), 0) / deals.length : 0
   const totals = [
@@ -550,7 +557,7 @@ export function Pipeline({ b, nav, navAsk, tools, review, extra, all, panel }: C
             [
               'Quoted Opportunity Revenue',
               '$' +
-                totals[3].toLocaleString(locale(), {
+                (b.layers?.cpq ? quotedTotal : totals[3]).toLocaleString(locale(), {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 }) +

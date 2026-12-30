@@ -870,6 +870,10 @@ function Ask({
         target &&
         (runtime ||
           mode !== 'build' ||
+          ((target === 'talent' || target === 'cx') &&
+            /\b(shift|department|discount|probability|amount|contract term|ca|phòng ban|chiết khấu|xác suất|giá trị|thời hạn hợp đồng)\b/i.test(
+              input,
+            )) ||
           !planChange(app, input).changes.length ||
           /workflow|quy trình|分析|سير العمل|widget|biểu đồ|chart/i.test(input))
       ) {

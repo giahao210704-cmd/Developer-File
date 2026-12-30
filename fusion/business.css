@@ -2848,3 +2848,124 @@ button.systemMenu,
     }
   }
 }
+
+.biz .priorityFilter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  flex: none;
+}
+.biz .priorityFilter button {
+  padding: 4px 8px;
+  min-height: 28px;
+  width: auto;
+  height: auto;
+  color: #cde0e2;
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.45;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.biz .priorityFilter button[aria-pressed='true'] {
+  color: white;
+  background: #acd8dd18;
+  border-color: #a6c9c952;
+}
+.biz .bizSide .priorityTask {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.biz .bizSide .priorityTask strong {
+  margin-top: 1px;
+}
+.biz .priorityTask .priorityFlag {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #90d4d322;
+  color: #d8fafa;
+  font-weight: 600;
+}
+.biz .priorityTask[data-level='now'] .priorityFlag {
+  background: #ff8e6c25;
+  color: #ffbaa4;
+}
+.biz .priorityTask[data-level='next'] .priorityFlag {
+  background: #ffd2771c;
+  color: #ffdc9e;
+}
+.biz .priorityTask summary,
+.biz .bizSide .priorityTask :is(.briefAsk, .priorityMail) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: auto;
+  width: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.48;
+  font-weight: 500;
+  text-align: start;
+  color: #d2edef;
+  cursor: pointer;
+  padding: 8px 0;
+  border-radius: 3px;
+}
+.biz .priorityTask .priorityMail span {
+  flex: 1;
+  min-width: 0;
+}
+.biz .priorityTask details {
+  border-bottom: 1px solid #b6dfde25;
+}
+.biz .priorityTask summary svg {
+  margin-inline-start: auto;
+  transition: transform 150ms;
+}
+.biz .priorityTask details[open] summary svg {
+  transform: rotate(180deg);
+}
+.biz .priorityTask :is(summary, .briefAsk, .priorityMail):hover {
+  color: #fff;
+  text-decoration: underline;
+}
+.biz .priorityTask dl {
+  margin: 0 0 6px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid #dfae71;
+}
+.biz .priorityTask dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b4d5d9;
+}
+.biz .priorityTask dd {
+  margin: 3px 0 12px;
+  font-size: 13px;
+  line-height: 1.53;
+}
+.biz .priorityTask dd small {
+  display: block;
+  margin-top: 5px;
+  color: #c2dbe3;
+}
+.biz .priorityTask .bizSolid {
+  margin-top: 4px;
+}
+.biz .priorityTask :focus-visible,
+.biz .priorityFilter :focus-visible {
+  outline: 2px solid #ebbf80;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .biz .priorityTask summary svg {
+    transition: none;
+  }
+}

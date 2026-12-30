@@ -1,3 +1,5 @@
+import { fieldLabel } from './RecordChange'
+import { changeSchema } from './areaData'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { ChevronRight, ShieldCheck } from 'lucide-react'
@@ -24,6 +26,7 @@ const historySchema = z.object({
       appId: z.string().optional(),
       version: z.number().optional(),
       quantity: z.number().optional(),
+      changeField: changeSchema.shape.field.optional(),
       transactionId: z.string().optional(),
     }),
   ),
@@ -156,7 +159,7 @@ export function SystemRuns({
         <button disabled={r.readOnly} key={r.runId} data-run-id={r.runId} onClick={() => resume(r)}>
           <strong>{pillar[r.domain]}</strong>
           <span>
-            {tr(reviewNames[r.domain])} · {r.recordId}
+            {r.changeField ? fieldLabel(r.changeField) : tr(reviewNames[r.domain])} · {r.recordId}
             <small>
               {r.domain === 'scm' ? fixture.sites[r.site]?.name + ' · ' : ''}
               {r.quantity !== undefined ? t('Quantity', 'Số lượng') + ' ' + r.quantity + ' · ' : ''}

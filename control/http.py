@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import oracledb
 
-from . import operating, personas
+from . import operating, personas, workspace_events
 from .applications import applications
 from .engine import CAT, validate
 from .retail_agent import answer
@@ -88,6 +88,10 @@ def dispatch(handler, *, connection_check=False, workspace=False, sample=False):
     try:
         business = workspace and "business" in parse_qs(urlsplit(handler.path).query)
         owner, token = identity(handler.headers, workspace=workspace, sample=sample, business=business)
+        if business and handler.command=="GET":
+            params = parse_qs(urlsplit(handler.path).query)
+            if params.get("watch") == ["1"]:
+                return workspace_events.subscribe(handler, owner, params["business"][0])
         store = handler.server.runs
         if sample:
             if handler.command == "POST":

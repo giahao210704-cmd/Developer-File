@@ -371,3 +371,94 @@
     padding: 10px;
   }
 }
+
+.liveList small,
+.liveTotal {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+  margin-top: 3px;
+}
+.liveTotal {
+  align-self: center;
+}
+.liveDetail dl,
+.liveDetail dd {
+  margin: 0;
+}
+.liveDetail dl > div,
+.recordChange > div,
+.recordChange > span {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.liveDetail dl > div {
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.liveDetail dd {
+  font-weight: 600;
+}
+.liveDetail dt {
+  color: var(--dim);
+}
+.liveDetail form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.liveDetail label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.recordChange {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: #7aabb51c;
+  border: 1px solid #73979f4d;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.recordChange > span {
+  font-size: 13px;
+  font-weight: 500;
+}
+.recordChange svg {
+  flex: none;
+}
+.editCard header {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.editCard header small {
+  opacity: 0.8;
+}
+
+.modelResult dl {
+  margin: 0;
+  max-height: 35dvh;
+  overflow: auto;
+}
+.modelResult dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-block-end: 1px solid #73979f55;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.modelResult dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

@@ -132,10 +132,15 @@ def package(with_runtime=False):
     from control.area_engine import CATALOG, projections
     datasets = {f"{d}.{i}":projections(d,records(d,i),FIXTURE,{"grids":{}},0,True)
                 for d in CATALOG for i in range(len(FIXTURE["sites"]) if d=="scm" else 1)}
+    from control.priorities import build
+    priority = {f"{d}.{i}":build(d,i,records(d,i),FIXTURE,{"grids":{}})
+                for d in CATALOG for i in range(len(FIXTURE["sites"]) if d=="scm" else 1)}
+    queue = json.dumps(priority,ensure_ascii=False).replace("<",r"\u003c")
     samples = json.dumps(datasets,ensure_ascii=False).replace("<",r"\u003c")
     for path in (OFFLINE, SYSTEMS):
         html = path.read_text(encoding="utf8")
         tag = '<script type="application/json" id="area-samples">'+samples+'</script>'
+        tag += '<script type="application/json" id="priority-samples">'+queue+'</script>'
         path.write_text(html.replace("<body>","<body>"+tag,1),encoding="utf8")
     manifest = json.loads(Path("package.json").read_text())
     manifest["scripts"] = {
@@ -164,7 +169,8 @@ def package(with_runtime=False):
     with zipfile.ZipFile(ARCHIVE) as archive:
         if archive.testzip() is not None:
             raise ValueError("Corrupt frontend archive")
-    releases = [OFFLINE, SYSTEMS, ARCHIVE]
+    from control.data_pack import bundles
+    releases = [OFFLINE, SYSTEMS, ARCHIVE, *bundles(OUT, SYSTEMS.read_text(encoding="utf8"), datasets)]
     if with_runtime:
         package_runtime()
         releases.append(RUNTIME)

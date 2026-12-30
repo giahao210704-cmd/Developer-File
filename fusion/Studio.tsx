@@ -1,6 +1,6 @@
 'use client'
 import { workspaceFacts, selectedSite } from './systemLink'
-import { loadSnapshot } from './business'
+import { loadSnapshot, watchBusiness } from './business'
 import { SystemMenu, SystemDialog } from './SystemMenu'
 import { BusinessWorkspace, isBusiness } from './BusinessWorkspace'
 import { Robotics } from './Robotics'
@@ -108,6 +108,7 @@ function Shell() {
   const site = business ? selectedSite(business) : 0
   const businessQuery = useQuery({
     queryKey: ['builder-business', business, site, screen],
+
     queryFn: ({ signal }) => loadSnapshot(business!, site, signal),
     enabled:
       ready &&
@@ -120,6 +121,11 @@ function Shell() {
     retry: false,
     refetchOnWindowFocus: true,
   })
+  const { refetch: refreshBusiness, isEnabled: businessEnabled } = businessQuery
+  useEffect(() => {
+    if (!businessEnabled || !business) return
+    return watchBusiness(business, () => void refreshBusiness({ cancelRefetch: false }))
+  }, [business, businessEnabled, refreshBusiness, screen])
   const data =
     q.data &&
     app.business &&

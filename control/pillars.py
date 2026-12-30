@@ -7,9 +7,10 @@ import time
 from pathlib import Path
 
 from .business_blocks import read_blocks
-from . import area_engine as engine
+from . import area_engine as engine, edits, scenarios, priorities
 from .business_state import Workspace
 from .storage import Conflict
+from .workspace_events import after_commit
 from .operating import access_for, TEAMS
 
 FIXTURE = json.loads((Path(__file__).resolve().parents[1] / "data" / "pillars.json").read_text())
@@ -25,9 +26,10 @@ def records(domain, site):
         return [dict(item, stock=stock, target=target, quantity=max(0, target-stock))
                 for item, stock, target in zip(FIXTURE["products"], wh["stock"], wh["targets"])]
     if domain == "talent":
-        return [{"id": str(i), "name": n} for i,n in enumerate(FIXTURE["people"])]
+        return [{"id": str(i), "name": n, "department": edits.DEPARTMENTS[i % 4],
+                 "shift": edits.SHIFTS[(i // 4) % 3]} for i,n in enumerate(FIXTURE["people"])]
     if domain == "cx":
-        return [{"id": str(i), "name": d[0], "amount":d[5], "probability":d[7]}
+        return [{"id": str(i), "name": d[0], "amount":d[5], "probability":d[7], "discount":0, "contractMonths":12}
                 for i,d in enumerate(FIXTURE["pipeline"])]
     raise ValueError()
 
@@ -77,8 +79,10 @@ def history(headers, owner, store, domain, queue):
             if other and (access.scope is None or not (review or access.all_runs)):
                 continue
             projected = visible_run(run, access, not other)
+            if run.get("proposal",{}).get("kind") == "edit":
+                projected["changeField"] = run["proposal"]["field"]
             entry = {k:projected[k] for k in ("domain","site","status","runId","revision","history",
-                     "quantity","transactionId","appId","version","sectionId") if k in projected}
+                     "quantity","transactionId","appId","version","sectionId","changeField") if k in projected}
             entry["recordId"] = key
             entry["readOnly"] = other and not review
             result.append(entry)
@@ -142,9 +146,11 @@ def handle(handler, owner, store, domain):
             return {"stateRevision":state.revision,"layerId":area["id"],
                     "analysis":engine.analyze(layers[area["id"]]["series"],data.get("pattern"),
                                               data.get("scenario","normal"))}
-        return engine.advise(domain, site, data, layers, projection["recordId"], state.revision, access)
+        return engine.advise(domain, site, data, layers, projection["recordId"], state.revision, access,
+                             projection["blocks"]["sections"]["record"], rows,
+                             priorities.build(domain, site, rows, FIXTURE, talent))
     if cmd in (*READS, *PREFERENCES, *TALENT_EDITS):
-        with store.transaction() as cursor:
+        with after_commit({"owner":owner}, domain, cmd), store.transaction() as cursor:
             state = Workspace(cursor, owner, domain, site)
             if cmd in PREFERENCES:
                 state.reminders(data, domain, rows)
@@ -160,10 +166,14 @@ def handle(handler, owner, store, domain):
                 result = read_blocks(domain, site, rows, data, can_start, approve)
                 return {**result, "stateRevision":state.revision}
             result = {"patternId":domain+".records", "records":rows, "canApprove":approve,
-                      "canDesign":access.design,
+                      "canDesign":access.design, "canEdit":access.may_edit and domain in edits.FIELDS,
                       "layers":engine.projections(domain, rows, FIXTURE, state.talent(), 0, access.scope is None),
                       "dismissed":[v for v in state.data.get("dismissed", []) if access.permits(site, v.split(":")[-1])],
                       "stateRevision":state.revision, "canStart":can_start, "storage":store.backend}
+            result["priority"] = priorities.build(domain, site, rows, FIXTURE, state.talent())
+            if domain in edits.FIELDS:
+                result["models"] = [m for m in scenarios.catalog(domain)
+                                    if engine.experts.validate(domain,m["topicId"])["layerId"] in result["layers"]]
             if domain == "talent":
                 talent = state.talent()
                 result["talent"] = {
@@ -183,7 +193,7 @@ def handle(handler, owner, store, domain):
     if cmd in ("advance","approve","reject") and type(data.get("revision")) != int:
         raise ValueError()
     bind = {"owner":owner, "rid":rid}
-    with store.transaction() as cursor:
+    with after_commit(bind, domain, cmd), store.transaction() as cursor:
         # The reviewer is authenticated separately and may only decide a pending run.
         if access.scope is not None and approve and cmd in ("status", "approve", "reject"):
             cursor.execute("SELECT owner_id FROM studio_business_run WHERE run_id=:rid", {"rid":rid})
@@ -209,6 +219,14 @@ def handle(handler, owner, store, domain):
             if cmd == "start":
                 if not can_start:
                     raise PermissionError()
+                previous = run["proposal"] if run["proposal"]["kind"] == "edit" else None
+                if previous:
+                    if not access.may_edit:
+                        raise PermissionError()
+                    if data.get("change") != {k:v for k,v in previous.items() if k != "kind"}:
+                        raise Conflict()
+                elif "change" in data:
+                    raise Conflict()
                 if (run["record"]["id"] != data["recordId"]
                         or run.get("pattern","chain") != data.get("pattern",run.get("pattern","chain"))
                         or run["buffer"] != data.get("buffer", run["buffer"])
@@ -234,7 +252,13 @@ def handle(handler, owner, store, domain):
             if not isinstance(section_id, str) or not re.fullmatch("[A-Za-z0-9_-]{0,64}", section_id):
                 raise ValueError()
             workspace = Workspace(cursor, owner, domain, site)
-            proposal = workspace.proposal(domain, item, buffer, FIXTURE)
+            item = workspace.apply([item])[0]
+            if "change" in data:
+                if not access.may_edit or domain not in edits.FIELDS:
+                    raise PermissionError()
+                proposal = workspace.change(domain, item, data["change"])
+            else:
+                proposal = workspace.proposal(domain, item, buffer, FIXTURE)
             pattern = data.get("pattern","chain")
             layer = engine.definition(domain, engine.DEFAULT[domain])
             projection = engine.project(layer, workspace.apply([item]), FIXTURE, workspace.talent(),
@@ -262,11 +286,12 @@ def handle(handler, owner, store, domain):
         if run["revision"] != data["revision"]:
             raise Conflict()
         if cmd == "advance" and state in ("read","calculate"):
-            if not can_start:
+            if not can_start or (run["proposal"]["kind"]=="edit" and not access.may_edit):
                 raise PermissionError()
             if state == "read":
                 item = run["record"]
-                run["quantity"] = item.get("quantity",item.get("count",1)) + run["buffer"]
+                if run["proposal"]["kind"] != "edit":
+                    run["quantity"] = item.get("quantity",item.get("count",1)) + run["buffer"]
                 run["status"] = "calculate"
             else:
                 run["status"] = "waiting"

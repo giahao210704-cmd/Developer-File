@@ -1,3 +1,7 @@
+import { PriorityActions } from './PriorityActions'
+import { localName } from './areaData'
+import { Diff } from './RecordChange'
+import { changeSchema } from './areaData'
 import { ExpertWindow } from './ExpertDesk'
 import { areaWidget, LayerAnswer } from './AreaPanel'
 import { askArea, areas, defaultArea, patternName, type Advice } from './areaData'
@@ -13,9 +17,7 @@ import {
   ArrowLeft,
   ChevronDown,
   X,
-  Bell,
   PanelRightOpen,
-  Mail,
   Download,
   Check,
   Square,
@@ -23,7 +25,6 @@ import {
   Workflow,
   PanelLeft,
   FileText,
-  ChevronRight,
 } from 'lucide-react'
 import fixture from '../data/pillars.json'
 import {
@@ -204,6 +205,7 @@ function RunPanel({ b }: { b: Business }) {
       <p>
         {label(run.record)} · {run.record.id}
       </p>
+      {run.proposal?.kind === 'edit' && <Diff change={changeSchema.parse(run.proposal)} />}
       {run.proposal?.kind === 'followUp' && (
         <p>
           {t('Assign follow-up', 'Giao theo dõi')} · {run.proposal.assignee} · {run.proposal.stage} ·{' '}
@@ -276,159 +278,26 @@ function RunPanel({ b }: { b: Business }) {
     </section>
   )
 }
-function Tasks({ b, open, review }: Context) {
-  const [localDismissed, saveLocal] = useSaved<string[]>(b.key + '.reminders', [])
-  const dismiss = offline() ? localDismissed : b.dismissed
-  const locked = !offline() && (b.busy || b.loading || !!b.error || !b.allowed)
-  const scm = b.domain === 'scm'
-  const [filter, search] = useState('')
-  const [limit, expand] = useState(5)
-  const query = filter.trim().toLocaleLowerCase(locale())
-  const tasks = [
-    ...b.records
-      .filter((r) => !r.transactionId)
-      .map((r) => ({ r, email: false, key: 'review:' + r.id })),
-    ...(scm ? b.records.slice(0, 2).map((r) => ({ r, email: true, key: 'email:' + r.id })) : []),
-  ].filter(({ key }) => !dismiss.includes(key))
-  const matches = tasks.filter(({ r }) => label(r).toLocaleLowerCase(locale()).includes(query))
-  function change(key?: string) {
-    if (!key) {
-      search('')
-      expand(5)
-    }
-    if (offline()) saveLocal(key ? [...dismiss, key] : [])
-    else void b.changeReminder(key)
-  }
-  return (
-    <>
-      <div className="bizRow">
-        <h3>
-          {tr('Priority Actions')} ({tasks.length})
-        </h3>
-        <button
-          aria-label={t('Reset reminders', 'Hiện lại nhắc việc')}
-          title={t('Reset reminders', 'Hiện lại nhắc việc')}
-          disabled={locked || (!dismiss.length && !filter)}
-          onClick={() => change()}
-        >
-          <Bell />
-        </button>
-      </div>
-      <div className="tasksList">
-        {b.run && !b.notice && (
-          <button className="bizSolid" onClick={() => b.show(true)}>
-            {t('Last decision', 'Quyết định gần nhất')} · {b.run.record.id}
-          </button>
-        )}
-        {b.records.length > 4 && (
-          <input
-            type="search"
-            aria-label={tr('Search')}
-            placeholder={tr('Search')}
-            value={filter}
-            onChange={(e) => {
-              search(e.target.value)
-              expand(5)
-            }}
-          />
-        )}
-        {!!tasks.length && !matches.length && <p role="status">{tr('No matching actions')}</p>}
-        {matches.slice(0, limit).map(({ r, key, email }) => {
-          const title = email
-            ? t('Delivery performance review for ', 'Đánh giá giao hàng của ') + r.supplier
-            : scm
-              ? r.id
-              : label(r)
-          return (
-            <article className="bizTask" key={key}>
-              <div className="bizRow">
-                <small>
-                  {b.domain === 'erp' && <em>{t('Critical', 'Khẩn cấp')}</em>}
-                  {email
-                    ? tr('Kanban Supplier Performance')
-                    : scm
-                      ? tr('Kanban Stock Anomalies')
-                      : tr(forms[b.domain] + ' Advisor')}
-                </small>
-                <button
-                  aria-label={tr('Dismiss') + ' ' + title}
-                  disabled={locked}
-                  onClick={() => change(key)}
-                >
-                  <X />
-                </button>
-              </div>
-              <strong>{title}</strong>
-              <p>
-                {email
-                  ? t('Email the supplier about delays.', 'Gửi thư về tình trạng trễ hàng.')
-                  : scm
-                    ? t('Kanban cards below threshold.', 'Số thẻ Kanban dưới ngưỡng.') +
-                      ' ' +
-                      r.stock +
-                      ' / ' +
-                      r.target
-                    : b.domain === 'erp'
-                      ? [
-                          r.count?.toLocaleString(locale()),
-                          t('pending', 'đang chờ'),
-                          '·',
-                          fixture.periods[0],
-                        ].join(' ')
-                      : explain(b, r)}
-              </p>
-              <button
-                className="bizSolid"
-                onClick={() => {
-                  b.pick(r.id)
-                  if (email) open('draft')
-                  else review(r)
-                }}
-              >
-                {email
-                  ? t('Prepare email', 'Soạn email')
-                  : r.step
-                    ? t(r.step, r.task!)
-                    : scm
-                      ? t('Review replenishment', 'Xem đề xuất bổ sung')
-                      : t('Review action', 'Xem xét đề xuất')}
-              </button>
-            </article>
-          )
-        })}
-        {matches.length > limit && (
-          <button className="bizSolid" onClick={() => expand(limit + 5)}>
-            {tr('Show more')} ({matches.length - limit})
-          </button>
-        )}
-        {!tasks.length && !dismiss.length && <p>{t('No pending actions', 'Không có việc chờ xử lý')}</p>}
-        {!tasks.length && !!dismiss.length && (
-          <button disabled={locked} onClick={() => change()}>
-            {t('Restore reminders', 'Hiện lại nhắc việc')}
-          </button>
-        )}
-      </div>
-      <div className="bizComms">
-        <h3>{tr('Communications')}</h3>
-        <button aria-label={tr('Communications')} onClick={() => open('draft')}>
-          <Mail />
-          <span>
-            {tr(b.app.comms[0]?.title || forms[b.domain])}
-            <small>{t('Summary and next steps', 'Tóm tắt và việc cần làm')}</small>
-          </span>
-          <ChevronRight />
-        </button>
-      </div>
-    </>
-  )
-}
-function Draft({ b }: { b: Business }) {
+function Draft({ b, suggested }: { b: Business; suggested: boolean }) {
+  const hint = suggested ? b.priority?.items.find((v) => v.recordId === b.selected.id) : undefined
   const [selected, select] = useState(0)
   const [fallback] = useState(() => newMessage('Email', forms[b.domain]))
-  const message = b.app.comms[selected] ?? fallback
+  const message = hint
+    ? {
+        ...fallback,
+        title: t('Follow-up', 'Trao đổi') + ' · ' + label(b.selected),
+        recipients: [],
+        content: localName(hint.message),
+      }
+    : (b.app.comms[selected] ?? fallback)
   return (
     <>
-      {b.app.comms.length > 1 && (
+      {hint && (
+        <p>
+          {t('Suggested recipient', 'Người nhận đề xuất')} · {localName(hint.recipient)}
+        </p>
+      )}
+      {!hint && b.app.comms.length > 1 && (
         <div className="bizFields">
           <label>
             {tr('Communications')}
@@ -443,18 +312,32 @@ function Draft({ b }: { b: Business }) {
         </div>
       )}
       {offline() || b.blocks ? (
-        <DraftForm key={[message.id, b.selected.id, b.buffer].join('.')} message={message} b={b} />
+        <DraftForm
+          key={[message.id, b.selected.id, b.buffer].join('.')}
+          message={message}
+          b={b}
+          suggested={!!hint}
+        />
       ) : (
         !b.blockError && <p role="status">{tr('Loading')}</p>
       )}
     </>
   )
 }
-function DraftForm({ b, message }: { b: Business; message: Communication }) {
+function DraftForm({
+  b,
+  message,
+  suggested,
+}: {
+  b: Business
+  message: Communication
+  suggested: boolean
+}) {
   const template = b.app.documents?.find(
     (doc) => doc.published && doc.id === message.template && doc.type === message.channel,
   )
   const [text, edit] = useState(() => {
+    if (suggested) return message.content
     const detail = explain(b, b.blocks?.communications.record ?? b.selected)
     const receipt = b.selected.transactionId ? '' : t('For review', 'Để xem xét')
     const parts = template?.sections.map((s) =>
@@ -747,9 +630,24 @@ function Chat({
               app={b.app}
               ctx={{ domain: b.domain, site: b.site, recordId: last.answer.recordId, buffer: b.buffer }}
               onSaved={pin}
+              submitChange={(change) => {
+                const selected = b.records.find((r) => r.id === last.answer.recordId)
+                if (!selected || !b.canEdit || b.busy) return
+                b.pick(selected.id)
+                open('tasks')
+                void b.send('start', selected, undefined, change)
+              }}
               answer={last.answer}
             />
           )}
+        {last && !typing && last.answer.stateRevision !== b.stateRevision && (
+          <small role="status">
+            {t(
+              'This response is out of date. Ask again for current values.',
+              'Dữ liệu đã thay đổi. Hỏi lại để xem giá trị mới.',
+            )}
+          </small>
+        )}
         {typing && history.at(-1)?.user && (
           <small>{t('Preparing an answer', 'Đang chuẩn bị câu trả lời')}</small>
         )}
@@ -770,7 +668,10 @@ function Chat({
               </button>
             )}
             {(!last ||
-              (!last.answer.calculation &&
+              (!last.answer.modelResult &&
+                !last.answer.change &&
+                !last.answer.restricted &&
+                !last.answer.calculation &&
                 last.answer.widget.layerId === defaultArea[b.domain] &&
                 last.answer.recordId === b.selected.id &&
                 last.buffer === b.buffer &&
@@ -870,7 +771,12 @@ function Desk({
     agent.tools.includes('Read retail snapshot')
   const b = useBusiness(domain, site, app, version, allowed)
   const light = domain === 'cx' || domain === 'talent'
-  const [mode, open] = useState<Mode>(
+  const [suggested, suggestDraft] = useState(false)
+  function open(mode: Mode) {
+    suggestDraft(false)
+    setMode(mode)
+  }
+  const [mode, setMode] = useState<Mode>(
     !offline() && sessionStorage.getItem(b.key + '.reopen')
       ? 'tasks'
       : window.innerWidth <= 950 || (light && window.innerWidth < 1220)
@@ -1124,7 +1030,15 @@ function Desk({
           {mode === 'tasks' && allowed && (
             <>
               <RunPanel b={b} />
-              <Tasks {...c} />
+              <PriorityActions
+                {...c}
+                ask={(q, id) => questions.current?.(q, false, id)}
+                compose={(record) => {
+                  b.pick(record.id)
+                  suggestDraft(true)
+                  setMode('draft')
+                }}
+              />
             </>
           )}
           {allowed && (
@@ -1138,7 +1052,7 @@ function Desk({
             />
           )}
           {mode === 'configure' && <Configure {...c} />}
-          {mode === 'draft' && allowed && <Draft b={b} />}
+          {mode === 'draft' && allowed && <Draft b={b} suggested={suggested} />}
         </div>
       </aside>
     </section>

@@ -86,6 +86,12 @@ class Access:
     scope: frozenset | None = None  # None only for the isolated sample database
     trigger: str = "Manual"
 
+    edit: bool = False
+
+    @property
+    def may_edit(self):
+        return self.start and not self.machine and (self.scope is None or self.edit)
+
     def permits(self, site, key):
         return self.scope is None or f"{site}:{key}" in self.scope
 
@@ -120,4 +126,5 @@ def access_for(headers, domain):
     require(scope)
     return Access(start, approve, monitor,
                   monitor and design and plan["builder"]["visibility"] == "All runs",
-                  design, machine, scope, trigger)
+                  design, machine, scope, trigger,
+                  team + "_WORKSPACE_EDIT" in values(headers, "X-Fusion-Privileges"))

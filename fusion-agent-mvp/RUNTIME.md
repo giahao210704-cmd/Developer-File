@@ -27,13 +27,40 @@ Mỗi phân hệ có 12 mẫu phân tích trong `data/areas.json`. Các chỉ s�
 
 Mở biểu tượng lưới **Nghiệp vụ** trong workspace hoặc chọn **Thêm mục → Nghiệp vụ** trong Builder. Tìm theo tên tiếng Việt có hoặc không dấu, tên tiếng Anh hoặc tên chuyên gia. Tên chuyên gia là hồ sơ hướng dẫn được gắn với tác tử nền. Quyền của tác tử nền và phạm vi dữ liệu của phiên vẫn được kiểm tra.
 
-`data/specialists.json` chứa 62 nghiệp vụ ERP, 100 nghiệp vụ SCM và 12 nghiệp vụ mỗi bên HCM, CX. Mỗi chủ đề có mã riêng, bước kiểm tra và liên kết đến một trong 48 chỉ số. Một chỉ số có thể hỗ trợ nhiều chủ đề. Ví dụ, khi xem quản trị thuế, bút toán đang chờ chỉ là dữ liệu tham khảo. Hệ thống chưa có nguồn tờ khai thuế. Bản HTML ngoại tuyến cho phép xem danh mục. Hỏi đáp chuyên gia và tính EOQ cần backend.
+`data/specialists.json` chứa 62 nghiệp vụ ERP, 100 nghiệp vụ SCM, 100 nghiệp vụ HCM và 100 nghiệp vụ CX. Mỗi chủ đề có mã riêng, bước kiểm tra và liên kết đến một trong 48 chỉ số. Một chỉ số có thể hỗ trợ nhiều chủ đề. Ví dụ, khi xem quản trị thuế, bút toán đang chờ chỉ là dữ liệu tham khảo. Hệ thống chưa có nguồn tờ khai thuế. Bản HTML ngoại tuyến cho phép xem danh mục. Hỏi đáp chuyên gia và tính EOQ cần backend.
 
 Chạy `python3 -m control.catalog Fusion-Catalog.csv` ở thư mục gốc để kiểm tra liên kết và xuất từ điển UTF-8 cho Excel hoặc Jupyter. Một dòng tương ứng với một mã nghiệp vụ. Ghép chỉ số theo cặp `pillar`, `layer_id`. Không cộng lặp cùng chỉ số qua các chủ đề. Trường `source` phân biệt ví dụ bổ sung, kỳ tài chính và dữ liệu workspace. Tệp chỉ chứa định nghĩa. Bước đóng gói kiểm tra mã trùng, liên kết thiếu, bản dịch và kiểu widget.
 
 Trong **SCM → Nghiệp vụ → Control Tower**, chọn dòng để hỏi theo SKU hoặc nhập ba tham số dương trong cùng hệ tiền tệ. Ví dụ `EOQ D=1200 S=50 H=3` cho kết quả 200 sản phẩm mỗi lần đặt, với giả định nhu cầu ổn định, không thiếu hàng và không chiết khấu theo lượng. D là nhu cầu năm, S là chi phí mỗi đơn, H là chi phí lưu kho mỗi đơn vị mỗi năm. Máy chủ chọn cỡ lô nguyên có chi phí thấp hơn trong hai số nguyên kề nghiệm liên tục. Kết quả mô phỏng tách khỏi đề xuất bổ sung hàng và không tạo phiếu. Thẻ **Dữ liệu và mô hình** mô tả vai trò các dịch vụ OCI và thuật toán tham khảo.
 
 Với `advise`, truyền `topicId` để cố định chủ đề hoặc `previousTopicId` để nối câu hỏi tiếp theo trong cùng ngữ cảnh. Ví dụ `scm.cycle-counting`. Máy chủ đối chiếu mã chủ đề với phân hệ và `layerId`, lấy dữ liệu đã lọc theo quyền và trả về `specialist`, `topicId`, văn bản và widget. Mô hình ngoài chỉ nhận câu hỏi và mô tả nghiệp vụ khi được cấu hình. Không đặt thông tin nhạy cảm trong câu hỏi. Lệnh `evaluate` chỉ đọc.
+
+### Hành động ưu tiên
+
+Chọn **Hành động** rồi lọc Khẩn cấp, Tiếp theo hoặc Theo dõi. Mở **Vì sao cần xử lý** để đọc phạm vi, dữ liệu, quy tắc, đối chiếu giữa các góc nhìn chuyên môn và lựa chọn. Thử hỏi “Cần ưu tiên gì?” hoặc “Vì sao cần ưu tiên CM53068? Liên hệ ai?”. Thư gợi ý là bản nháp chỉnh sửa được, không tự điền địa chỉ hoặc gửi thư. Ẩn thẻ chỉ thay đổi danh sách cá nhân. Câu hỏi tổng quát vẫn tính cả việc chưa xử lý đã ẩn.
+
+| Phân hệ | Quy tắc DEV | Đối chiếu |
+| --- | --- | --- |
+| ERP | Từ 1.000 giao dịch chờ, sau đó theo số lượng | Lô hiện tại với phần còn lại của kỳ |
+| SCM | Hết hàng, rồi thiếu và không dịch chuyển từ ba ngày | Lượng thiếu của các mã cùng nhà cung cấp trong kho, trước dự phòng |
+| HCM | Hồ sơ thiếu đánh giá được xem trước | Hồ sơ cùng phòng ban và ca, không chấm điểm nhân sự |
+| CX | Xác suất dưới 30%, dưới 50%, còn lại theo dõi | Giá trị cơ hội trừ dự báo có trọng số, không phải tổn thất thực tế |
+
+Đây là ngưỡng thử nghiệm trong `control/priorities.py`. Hai tên tác tử chỉ nguồn chuyên môn. Máy chủ đối chiếu các bản ghi đã lọc quyền bằng quy tắc xác định, không gửi chéo dữ liệu giữa các phòng ban. Tác vụ mở trong `load.priority.items` và câu trả lời dùng cùng một phép tính. Việc được duyệt xong rời danh sách khi đã có mã giao dịch, riêng sửa một trường sẽ tính lại ưu tiên.
+
+### Sửa dữ liệu bằng Ask Oracle
+
+Trong HCM mở **Nghiệp vụ → Nhân sự và ca làm**, trong CX mở **Nghiệp vụ → Cơ hội**. Có thể chọn trường, nhập giá trị hoặc hỏi trực tiếp trong workspace và Builder đã gắn đúng phân hệ. Thử “Đổi ca của Lisa Fabian thành chiều”, “Đổi phòng ban thành Kỹ thuật”, “Đặt chiết khấu 5%”, “Đổi xác suất thành 70%”, “Sửa giá trị thành 10,50 triệu USD” hoặc “Đổi thời hạn hợp đồng thành 24 tháng”.
+
+Máy chủ chỉ nhận một thay đổi hợp lệ trên bản ghi được chọn. `advise` trả về `change` với tên trường, giá trị cũ và mới, số phiên bản. Chọn **Trình duyệt** gọi `start`. Sau hai bước `advance`, phiếu chờ `approve` hoặc `reject`. Quyết định được kiểm tra trong giao dịch cơ sở dữ liệu. Phiên bản cũ phải được kiểm tra lại. Nếu mất phản hồi, tra cứu `status` theo `runId`, không tạo lượt mới.
+
+Trong môi trường có IAM, ngoài quyền chạy, người đề xuất cần đặc quyền ứng dụng `HCM_WORKSPACE_EDIT` hoặc `CX_WORKSPACE_EDIT` do proxy tin cậy gán. Tách người duyệt, kiểm tra phạm vi dòng lần nữa và chặn tài khoản tự động sửa các trường này. DEV cục bộ cho phép tự thử cả hai vai trò. Thay đổi lưu theo chủ sở hữu trên kho DEV. Không ghi trực tiếp vào tenant Fusion. Sự kiện `refresh` từ GET `/api/fusion/applications?business=cx&watch=1` với Accept `text/event-stream` chỉ báo cần đọc lại. Luồng giới hạn theo phiên và phân hệ, trong từng tiến trình. Trình duyệt đối chiếu định kỳ khi kết nối bị ngắt hoặc chạy nhiều bản sao.
+
+### Phân tích HCM và CX
+
+Trong **Nghiệp vụ → Phân tích**, thử sửa dãy số và gửi đến Ask Oracle. Trong 27 mục có 16 phép phân tích kịch bản, một phép phân cụm cơ hội theo giá trị, hai chế độ tra cứu từ khóa trên danh mục nghiệp vụ và tám mục yêu cầu tích hợp. Các phương pháp gọn trong `control/scenarios.py` dùng cho thử nghiệm. ARIMA dùng bước ngẫu nhiên có độ trôi, SARIMA dùng dự báo mùa vụ đơn giản, uplift là chênh lệch tỷ lệ thử nghiệm, cảm xúc dùng từ khóa. Bộ phân bổ tuyến tính giải trường hợp hai nhóm, lịch ca tránh xếp liên tiếp. Tra cứu danh mục chưa kết nối kho chính sách nội bộ. XGBoost, Random Forest, Isolation Forest, TFT và embedding yêu cầu kiểm định dữ liệu và mô hình bên ngoài. Không dùng kết quả để ra quyết định tuyển dụng, xếp hạng nhân viên hoặc tính lương. Các giao dịch lương, thuế và bảo hiểm cần hệ thống lương được xác minh theo địa phương.
+
+Khi đóng gói, mỗi tệp `Fusion-Data-*.zip` chứa HTML ngoại tuyến mở đúng phân hệ, từ điển CSV, bản ghi và quy tắc JSON của phân hệ đó cùng mã kiểm tra SHA-256. HTML là ứng dụng chung có thể chuyển phân hệ. Dữ liệu đóng gói chỉ đến từ bộ mẫu được quản lý trong Git.
 
 ### API cho quy trình
 

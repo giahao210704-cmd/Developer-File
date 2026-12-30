@@ -1,3 +1,4 @@
+import { changeSchema, type RecordChange } from './areaData'
 import { areas, layerMap, offlineLayers, patternSchema, analysisSchema } from './areaData'
 import type { App } from './schema'
 import { useEffect, useState, useRef } from 'react'
@@ -24,7 +25,8 @@ export function t(en: string, vi: string) {
 export const id = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
 const proposal = z.object({
-  kind: z.enum(['post', 'requisition', 'talentReview', 'followUp']),
+  kind: z.enum(['post', 'requisition', 'talentReview', 'followUp', 'edit']),
+  ...changeSchema.partial().shape,
   memberships: z.array(z.string()).optional(),
   groups: z.array(z.number()).optional(),
   assignee: z.string().optional(),
@@ -34,6 +36,10 @@ const proposal = z.object({
   processed: z.number().optional(),
 })
 const item = z.object({
+  department: z.string().optional(),
+  shift: z.string().optional(),
+  discount: z.number().optional(),
+  contractMonths: z.number().optional(),
   transactionId: z.string().optional(),
   runId: z.string().optional(),
   ordered: z.number().optional(),
@@ -111,7 +117,35 @@ const projection = z.object({
     }),
   }),
 })
+const localized = z.tuple([z.string(), z.string()])
+const priorities = z.object({
+  rule: z.object({
+    domain: localized,
+    context: localized,
+    reason: localized,
+    action: localized,
+    agents: z.array(z.string()),
+    topicId: z.string(),
+  }),
+  items: z.array(
+    z.object({
+      recordId: z.string(),
+      level: z.enum(['now', 'next', 'watch']),
+      facts: localized,
+      link: localized,
+      recipient: localized,
+      message: localized,
+    }),
+  ),
+})
+export type PriorityQueue = z.infer<typeof priorities>
+function offlineQueue(d: Domain, site: number) {
+  if (!offline()) return
+  const tag = document.getElementById('priority-samples')
+  if (tag) return priorities.parse(JSON.parse(tag.textContent || '{}')[d + '.' + site])
+}
 const schema = z.object({
+  priority: priorities.optional(),
   stateRevision: z.number().int().nonnegative(),
   dismissed: z.array(z.string()).default([]),
   talent: z
@@ -126,6 +160,17 @@ const schema = z.object({
   canStart: z.boolean(),
   layers: layerMap.optional(),
   canDesign: z.boolean().optional(),
+  canEdit: z.boolean().optional(),
+  models: z
+    .array(
+      z.object({
+        name: z.string(),
+        topicId: z.string(),
+        example: z.string(),
+        prompt: z.array(z.string()),
+      }),
+    )
+    .optional(),
   scopeKey: z.string().optional(),
 })
 type BusinessSnapshot = z.infer<typeof schema>
@@ -164,12 +209,20 @@ export function rows(d: Domain, site: number): RecordItem[] {
       const { targets, stock } = fixture.sites[site]
       return { ...r, target: targets[i], stock: stock[i], quantity: Math.max(0, targets[i] - stock[i]) }
     })
-  if (d === 'talent') return fixture.people.map((name, i) => ({ id: String(i), name }))
+  if (d === 'talent')
+    return fixture.people.map((name, i) => ({
+      id: String(i),
+      name,
+      department: departments[i % 4],
+      shift: ['Morning', 'Afternoon', 'Night'][Math.floor(i / 4) % 3],
+    }))
   return fixture.pipeline.map((d, i) => ({
     id: String(i),
     name: String(d[0]),
     amount: Number(d[5]),
     probability: Number(d[7]),
+    discount: 0,
+    contractMonths: 12,
   }))
 }
 export function useSaved<T>(key: string, initial: T) {
@@ -190,12 +243,40 @@ export function useSaved<T>(key: string, initial: T) {
   }, [key, v])
   return [v, set] as const
 }
+export function watchBusiness(domain: Domain, refresh: () => void) {
+  let events: EventSource | undefined
+  function connect() {
+    events?.close()
+    if (document.hidden) return
+    if (typeof EventSource === 'undefined') {
+      refresh()
+      return
+    }
+    events = new EventSource('/api/fusion/applications?business=' + domain + '&watch=1')
+    events.addEventListener('refresh', refresh)
+  }
+  connect()
+  // Reconcile across replicas, and recover when a proxy cannot stream SSE.
+  let checked = Date.now()
+  const timer = window.setInterval(() => {
+    if (document.hidden || (events?.readyState === 1 && Date.now() - checked < 15000)) return
+    checked = Date.now()
+    refresh()
+  }, 3000)
+  document.addEventListener('visibilitychange', connect)
+  return () => {
+    events?.close()
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', connect)
+  }
+}
 export function useBusiness(d: Domain, site: number, app: App, version: number, allowed: boolean) {
   const appId = app.id
   const [snapshot, set] = useState<BusinessSnapshot>({
     stateRevision: 0,
     dismissed: [],
     records: rows(d, site),
+    priority: offlineQueue(d, site),
     patternId: d + '.records',
     canStart: false,
     canApprove: false,
@@ -264,6 +345,59 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
+  useEffect(() => {
+    if (!allowed || offline() || loading) return
+    let active = true,
+      checking = false
+    const controller = new AbortController()
+    const refresh = async () => {
+      if (document.hidden || lock.current || checking) return
+      checking = true
+      try {
+        const raw = await call({ command: 'load' }, controller.signal)
+        if (!active || lock.current) return
+        const next = remember(d, site, raw)
+        set((prev) =>
+          prev.stateRevision !== next.stateRevision ||
+          prev.scopeKey !== next.scopeKey ||
+          prev.canEdit !== next.canEdit ||
+          prev.canStart !== next.canStart ||
+          prev.canApprove !== next.canApprove ||
+          prev.canDesign !== next.canDesign
+            ? next
+            : prev,
+        )
+        if (run?.status === 'waiting') {
+          const refreshed = runSchema.parse(
+            await call({ command: 'status', runId: run.runId }, controller.signal),
+          )
+          if (
+            active &&
+            !lock.current &&
+            refreshed.runId === run.runId &&
+            refreshed.revision > run.revision
+          )
+            update(refreshed)
+        }
+      } catch (e) {
+        if (active && (e as Error).message === '403') {
+          current.delete(d + '.' + site)
+          load(true)
+          warn(tr('Access restricted'))
+        }
+      } finally {
+        checking = false
+      }
+    }
+    const unsubscribe = watchBusiness(d, refresh)
+    return () => {
+      active = false
+      controller.abort()
+      unsubscribe()
+    }
+    // Reads only. Changing a selection should not reset live refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d, site, loading, allowed, run?.status, run?.runId])
   async function editTalent(change: TalentChange) {
     if (!snapshot.canStart || d !== 'talent') return false
     return saveChange(change)
@@ -303,7 +437,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
       wait(false)
     }
   }
-  async function send(cmd: string, record = selected, sectionId?: string) {
+  async function send(cmd: string, record = selected, sectionId?: string, change?: RecordChange) {
     if (!allowed && cmd === 'start') return
     if (lock.current || offline() || (cmd === 'start' && !!error)) return
     if (cmd === 'start' && pending) {
@@ -331,6 +465,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
       const result = runSchema.parse(
         await call({
           command: cmd,
+          change,
           runId: rid,
           revision: run?.revision,
           recordId: record.id,
@@ -366,6 +501,14 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
         sessionStorage.removeItem(runKey)
         sessionStorage.removeItem(key + '.runId')
         update(undefined)
+      }
+      if (problem === '409' && cmd === 'start') {
+        sessionStorage.removeItem(runKey)
+        set(await loadSnapshot(d, site, scope.current.signal))
+        warn(
+          t('Data changed. Refresh and review again.', 'Dữ liệu đã thay đổi. Tải lại và kiểm tra lại.'),
+        )
+        return
       }
       if (!/^4\d\d$/.test(problem) || problem === '409') reconnect(true)
       warn(

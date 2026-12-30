@@ -67,6 +67,33 @@ class BusinessPolicy(unittest.TestCase):
         h["Content-Length"] = str(len(body))
         return handle(SimpleNamespace(headers=h, command="POST", rfile=BytesIO(body)), owner, self.store, domain)
 
+    def test_priority_grouping_uses_only_permitted_rows(self):
+        queue = self.call("load","employee","SCM Employee")["priority"]
+        self.assertEqual([v["recordId"] for v in queue["items"]],["CM65061"])
+        self.assertNotIn("Consolidated Electric",str(queue))
+        restricted = self.call("load","employee","CX Employee",domain="cx")
+        self.assertNotIn("Peter Branch",str(restricted["priority"]))
+        hcm = self.call("load","employee","HCM Employee",domain="talent")
+        self.assertNotIn("Michael",hcm["priority"]["items"][0]["message"][0])
+        self.assertIn("0 of 1",hcm["priority"]["items"][0]["link"][0])
+
+    def test_edits_use_subject_grants_then_independent_reviewer(self):
+        args=dict(domain="cx",recordId="0")
+        extra={"X-Fusion-Privileges":"CX_WORKSPACE_EDIT"}
+        self.assertFalse(self.call("load",domain="cx")["canEdit"])
+        change=self.call("advise",**args,extra=extra,question="set discount to 5%")["change"]
+        for h in [None,{"X-Fusion-Privileges":"HCM_WORKSPACE_EDIT"}]:
+            with self.assertRaises(PermissionError):
+                self.call("start",**args,change=change,extra=h)
+        self.call("start",**args,change=change,extra=extra)
+        for rev in [1,2]:
+            self.call("advance",domain="cx",revision=rev,extra=extra)
+        with self.assertRaises(PermissionError):
+            self.call("approve",domain="cx",role="CX Approver, CX Manager",revision=3,extra=extra)
+        self.call("approve","reviewer","CX Approver",domain="cx",revision=3)
+        self.assertEqual(self.call("load",domain="cx")["records"][0]["discount"],5)
+        self.assertEqual(self.call("load","reviewer","CX Approver",domain="cx")["records"][0]["discount"],0)
+
     def test_same_question_filtered_by_caller_across_blocks(self):
         for d, team in TEAMS.items():
             with self.subTest(domain=d):

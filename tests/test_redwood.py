@@ -119,6 +119,74 @@ class RedwoodUI(unittest.TestCase):
         self.assertEqual(p.request.post(self.url+"api/fusion/applications?business=scm",
                          data={"command":"history"}).json()["runs"], [])
 
+    def test_builder_edits_with_handoff_and_rejection(self):
+        p=self.p
+        p.goto(self.url+"cx/")
+        p.locator(".biz .systemMenu").click()
+        p.locator(".layerLinks").get_by_role("button", name="Edit in Builder").click()
+        p.locator(".canvasColumn>.panelTitle .icon").first.click()
+        field = p.locator('.assistantDock .ask input[aria-label="Ask AI"]')
+        field.fill("Đổi thời hạn hợp đồng thành 24 tháng")
+        field.press("Enter")
+        card = p.locator(".assistantDock .editCard")
+        expect(card).to_contain_text("24 months")
+        card.locator("button").click()
+        review=p.locator(".businessRun")
+        expect(review).to_contain_text("Await approval",timeout=10000)
+        expect(review).to_contain_text("24 months")
+        review.get_by_role("button",name="Reject",exact=True).click()
+        expect(review.locator(".reviewChoices")).to_have_count(0)
+        data=p.request.post(self.url+"api/fusion/applications?business=cx",data={"command":"load"}).json()
+        self.assertEqual(data["records"][0]["contractMonths"],12)
+        self.assertEqual(data["stateRevision"],0)
+
+    def test_people_shifts_and_commercial_approvals(self):
+        p=self.p
+        other=self.context.new_page()
+        for d,tab,expected,new_value in [("talent","People & shifts","Morning","Afternoon"),
+                                         ("cx","Opportunities","0%","7%")]:
+            p.goto(self.url+d+"/")
+            p.locator(".expertToggle").first.click()
+            desk=p.locator(".expertDesk")
+            expect(desk.locator("select option")).to_have_count(10)
+            desk.locator("nav").get_by_text(tab,exact=True).click()
+            detail=desk.locator(".liveDetail")
+            expect(detail.locator("dl")).to_contain_text(expected)
+            other.goto(self.url+d+"/")
+            other.locator(".expertToggle").first.click()
+            other.locator(".expertDesk nav").get_by_text(tab,exact=True).click()
+            mirror=other.locator(".liveDetail dl")
+            expect(mirror).to_contain_text(expected)
+            if d=="talent":
+                detail.locator("form select").last.select_option("Afternoon")
+            else:
+                detail.locator("form input").fill("7")
+            detail.locator("button").click()
+            card=p.locator(".editCard")
+            expect(card).to_contain_text(new_value)
+            self.assertEqual(p.locator(".businessRun").count(),0)
+            card.locator("button").click()
+            panel=p.locator(".businessRun")
+            expect(panel).to_contain_text("Await approval")
+            expect(panel.locator(".recordChange")).to_contain_text(new_value)
+            expect(mirror).to_contain_text(expected)
+            panel.get_by_role("button",name="Approve",exact=True).click()
+            expect(panel.locator(".receipt code")).to_have_text(re.compile("^DEV-"))
+            other.bring_to_front()
+            expect(mirror).to_contain_text(new_value,timeout=8500)
+            p.bring_to_front()
+            p.reload()
+            p.locator(".expertToggle").first.click()
+            desk.locator("nav").get_by_text(tab,exact=True).click()
+            expect(detail.locator("dl")).to_contain_text(new_value)
+            desk.locator("nav").get_by_text("Analysis",exact=True).click()
+            expect(desk.locator(".liveList button")).to_have_count(12 if d=="talent" else 15)
+            if d=="cx":
+                desk.get_by_text("RFM Analysis",exact=False).first.click()
+            detail.locator("button").click()
+            expect(p.locator(".modelResult")).to_contain_text("166.5" if d=="talent" else "740")
+        other.close()
+
     def test_topics_tower_and_square_stop(self):
         p = self.p
         p.goto(self.url + "scm/")
@@ -466,6 +534,28 @@ class RedwoodUI(unittest.TestCase):
                 self.assertEqual(snap["app"]["business"], domain)
                 dialog.get_by_role("button", name="Close", exact=True).first.click()
                 expect(dialog).to_have_count(0)
+
+    def test_priority_actions_and_suggested_draft(self):
+        p=self.p
+        for d,top in (("scm","CM53068"),("cx","0"),("talent","29"),("erp","COST")):
+            with self.subTest(domain=d):
+                p.goto(self.url+d+"/")
+                panel=p.locator(".bizSide")
+                panel.locator("[data-block=tasks]").click()
+                card=panel.locator(".priorityTask").first
+                expect(card).to_have_attribute("data-record",top)
+                panel.locator(".priorityFilter button").nth(1).click()
+                card.locator("summary").click()
+                expect(card.locator("dt")).to_have_count(5)
+                card.locator(".briefAsk").click()
+                expect(p.locator(".bizChat .areaReply")).to_be_visible(timeout=9500)
+                self.assertNotEqual(p.locator(".bizChat .received").last.inner_text(),"")
+                panel.locator("[data-block=tasks]").click()
+                card.locator(".priorityMail").click()
+                expect(panel.locator("textarea")).to_have_value(re.compile("Please"))
+                expect(panel.locator("input[type=email]")).to_have_value("")
+                self.assertEqual(p.request.post(self.url+"api/fusion/applications?business="+d,
+                                 data={"command":"history"}).json()["runs"],[])
 
     def test_task_filter_and_personal_reminders(self):
         p = self.p

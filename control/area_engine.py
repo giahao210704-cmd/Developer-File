@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import re
 import time
-from . import experts
+from . import experts, edits, scenarios, priorities
 from .experts import normalize
 
 import studio_api
@@ -14,7 +14,7 @@ CATALOG = json.loads((Path(__file__).resolve().parents[1] / "data" / "areas.json
 LANGUAGES = ("en-US", "vi-VN", "ja-JP", "ar-AE")
 PATTERNS = ("chain", "parallel", "switch", "iterate", "mixed")
 KINDS = ("Bar Chart", "Data Table", "Record List", "KPI Card", "Priority List")
-AGGREGATIONS = {"finance":"latest", "analytics":"latest", "opportunities":"mean", "logistics":"max"}
+AGGREGATIONS = {"finance":"latest", "analytics":"latest", "opportunities":"mean", "subscriptions":"mean", "logistics":"max"}
 DEFAULT = {"erp": "risk", "scm": "inventory", "talent": "talent", "cx": "sales"}
 
 
@@ -89,7 +89,7 @@ def project(area, rows, fixture, talent, buffer, isolated):
             if key == "suppliers":
                 label, value = row["supplier"], short(row)
             elif key == "workforce":
-                label = ("Operations", "Engineering", "Sales", "Finance")[int(row["id"]) % 4]
+                label = row["department"]
                 value = 1
             else:
                 label, value = fixture["pipeline"][int(row["id"])][2], row["amount"]
@@ -110,8 +110,8 @@ def project(area, rows, fixture, talent, buffer, isolated):
             else:
                 probability, amount = row["probability"], row["amount"]
                 value = {"sales":amount, "opportunities":probability, "forecast":amount*probability/100,
-                         "customer":int(probability < 50),
-                         "cpq":amount if fixture["pipeline"][int(rid)][4].startswith(("05","06")) else 0}[key]
+                         "customer":int(probability < 50), "subscriptions":row["contractMonths"],
+                         "cpq":edits.quote(row) if row.get("discount") or fixture["pipeline"][int(rid)][4].startswith(("05","06")) else 0}[key]
                 if key in ("customer","cpq") and not value:
                     continue
             point(value, rid if "stock" in row else row["name"], rid)
@@ -212,7 +212,7 @@ def model_reply(domain, question, locale, area, kind, topic=None):
         raise RuntimeError("Invalid advisor response") from None
 
 
-def advise(domain, site, data, layers, selection, revision, access):
+def advise(domain, site, data, layers, selection, revision, access, record, rows, queue):
     locale = data.get("locale","en-US")
     if locale not in LANGUAGES:
         raise ValueError("Unsupported language")
@@ -226,6 +226,44 @@ def advise(domain, site, data, layers, selection, revision, access):
     area, kind, suggested = intent(domain,question,data.get("layerId"))
     topic = experts.resolve(domain, data, area, CATALOG[domain])
     details = {}
+    caution = edits.restriction(domain, question, topic, lang)
+    change = None
+    model, args = scenarios.identify(domain, question)
+    read_field = None
+    if model:
+        key = data.get("topicId", model["topicId"])
+        topic = experts.validate(domain, key, data.get("layerId"))
+        if key != model["topicId"]:
+            raise ValueError("Wrong scenario")
+    elif not caution:
+        try:
+            change = edits.parse(domain, question, record, revision)
+        except ValueError:
+            caution = ("Check the selected record and enter one supported change at a time.",
+                       "Kiểm tra bản ghi đang chọn và nhập một thay đổi hợp lệ mỗi lần.")[lang == 1]
+    if change:
+        if not access.may_edit or record.get("transactionId"):
+            raise PermissionError()
+        topic = experts.validate(domain, edits.FIELDS[domain][change["field"]][0])
+        if ((data.get("layerId") and topic["layerId"] != data["layerId"]) or
+                (data.get("topicId") and topic["id"] != data["topicId"])):
+            raise ValueError("Mismatched edit target")
+        details["change"] = change
+        details["recordName"] = record["name"]
+    if not model and not change and not caution and not data.get("topicId") and not data.get("layerId"):
+        q = normalize(question)
+        if re.search(r"\b(what|how much|which|show|current|hien tai|bao nhieu|nao|xem)\b", q):
+            for k,(topic_id,pattern) in edits.FIELDS.get(domain,{}).items():
+                if re.search(r"\b(?:"+pattern+r")\b",q):
+                    read_field = k
+                    topic = experts.validate(domain,topic_id)
+                    break
+    brief = None
+    if not any((model, change, caution, data.get("layerId"))) and data.get("topicId",queue["rule"]["topicId"])==queue["rule"]["topicId"]:
+        brief = priorities.answer(domain,queue,question,rows,selection,lang)
+        if brief:
+            selection, priority_text = brief
+            topic = experts.validate(domain,queue["rule"]["topicId"])
     if topic:
         target = definition(domain, topic["layerId"])
         if target["id"] not in layers:
@@ -234,7 +272,12 @@ def advise(domain, site, data, layers, selection, revision, access):
         area = target
         details["topicId"] = topic["id"]
         details["specialist"] = topic["specialist"]
-    if domain == "scm" and topic and topic["id"] == "scm.stock-replenishment" and re.search(
+    if model:
+        details["modelResult"], advice = scenarios.respond(domain, model, args, rows, lang, layers)
+        provider = "local"
+    elif change or caution or read_field or brief:
+        provider, advice = "local", ""
+    elif domain == "scm" and topic and topic["id"] == "scm.stock-replenishment" and re.search(
             r"\beoq\b|economic order quantity|dat hang toi uu", normalize(question)):
         details["calculation"], advice = experts.economic_order(question, lang)
         provider = "local"
@@ -289,11 +332,30 @@ def advise(domain, site, data, layers, selection, revision, access):
         text = advice
     elif topic:
         context = ("Related metric", "Chỉ số liên quan", "関連指標", "مؤشر مرتبط")[lang]
-        brief = topic["step"][lang] if lang < 2 else topic["title"][0]
-        text = (advice or brief) + "\n" + context + " · " + (
+        guidance = topic["step"][lang] if lang < 2 else topic["title"][0]
+        text = (advice or guidance) + "\n" + context + " · " + (
             "" if area["metric"][lang] in text else area["metric"][lang] + " · ") + text
     elif advice:
         text += "\n" + advice
+    if brief:
+        text = priority_text
+    elif model:
+        text = advice
+    elif read_field:
+        value = record[read_field]
+        unit = {"amount":" M USD","contractMonths":(" months"," tháng")[lang==1],
+                "probability":"%", "discount":"%"}.get(read_field,"")
+        if lang==1:
+            value = {"Morning":"Sáng","Afternoon":"Chiều","Night":"Đêm","Off":"Nghỉ",
+                     "Engineering":"Kỹ thuật","Operations":"Vận hành","Sales":"Kinh doanh",
+                     "Finance":"Tài chính"}.get(value,str(value).replace(".",","))
+        text = f"{record['name']} · {topic['title'][lang==1]} · {value}{unit}"
+    elif change:
+        text = ("Review the proposed change before submitting. No changes saved yet.",
+                "Kiểm tra thay đổi trước khi trình duyệt. Dữ liệu vẫn được giữ nguyên.")[lang == 1]
+    elif caution:
+        details["restricted"] = True
+        text = (topic["step"][lang == 1] + "\n" if topic else "") + caution
     return {**details, "domain":domain, "site":site, "recordId":selection, "stateRevision":revision,
             "provider":provider, "text":text, "widget":dict(widget,patternId=kind),
             "analysis":analysis,"canDesign":access.design,"canStart":access.start}
