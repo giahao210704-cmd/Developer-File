@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Never attach a preview to an existing volume or receive real credentials.
-set -euo pipefail
+set -Eeuo pipefail
+# Identify the failing gate even when only CI annotations are available.
+trap 'echo "::error file=fusion-agent-mvp/ops/ephemeral.sh,line=$LINENO::Temporary deployment failed at line $LINENO (exit $?)"' ERR
 unset STUDIO_LOCAL_RUNTIME STUDIO_MCP_URL STUDIO_MCP_READ_TOOL STUDIO_OCI_SECRET STUDIO_OCI_OPERATIONS OCI_AI_COMPARTMENT_ID OCI_CLASSIFIER_ENDPOINT OCI_STORAGE_NAMESPACE OCI_MEDIA_BUCKET OCI_RESULT_BUCKET
 cd "$(dirname "$0")/../.."
 unset STUDIO_ACCESS_TOKEN OPENAI_API_KEY GLM_API_KEY OPENAI_MODEL GLM_MODEL STUDIO_SHARE_AGGREGATES STUDIO_VOLUME
@@ -39,8 +41,12 @@ import json,os,time,urllib.request
 expected=set(os.environ["EXPECTED_TRACKS"].split())
 url="http://127.0.0.1:"+os.environ['PROM_PORT']+"/api/v1/targets"
 for _ in range(15):
-    with urllib.request.urlopen(url,timeout=4) as r:
-        targets=json.load(r)["data"]["activeTargets"]
+    try:
+        with urllib.request.urlopen(url,timeout=4) as r:
+            targets=json.load(r)["data"]["activeTargets"]
+    except OSError:
+        time.sleep(2)
+        continue
     if {t["labels"].get("track",t["labels"]["instance"].split(":")[0]) for t in targets} == expected and all(t["health"]=="up" for t in targets):
         print("Healthy scrapes", sorted(expected))
         break
@@ -61,6 +67,8 @@ export VIOLET_IMAGE="$BLUE_IMAGE" RAINBOW_DIR="$work/rainbow"
 python3 "$ops/rainbow.py" init dist "$work/green" "$work/violet"
 export COMPOSE_FILE="$COMPOSE_FILE:$PWD/fusion-agent-mvp/compose.rainbow.yaml"
 docker compose up -d --wait --wait-timeout 120 violet edge prometheus
+# Compose reports the new edge running before Nginx starts accepting connections.
+curl --retry 6 --retry-delay 1 --retry-connrefused -fsS "http://127.0.0.1:$STUDIO_PORT/api/devops/deployment"
 python3 "$ops/rainbow.py" split 50 30 20
 python3 "$ops/verify_rainbow.py"
 python3 "$ops/rainbow.py" promote violet
