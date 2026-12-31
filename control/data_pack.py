@@ -3,6 +3,7 @@ import hashlib
 import json
 from zipfile import ZipFile, ZIP_DEFLATED
 
+from .decision_rules import catalog as operations
 from .catalog import compile_catalog, dictionary_csv
 from .operating import TEAMS
 from .pillars import FIXTURE, records
@@ -25,12 +26,13 @@ def bundles(folder, html, datasets):
             samples.append(dict(site=i, records=rows, metrics=datasets[f"{domain}.{i}"],
                                 priorities=queue["items"]))
         data = dict(version=1, pillar=pillar, source="DEV fixtures", workflow=queue["rule"],
-                    scenarios=catalog(domain), snapshots=samples)
+                    decisions=operations(domain),scenarios=catalog(domain), snapshots=samples)
         if data["workflow"]["topicId"] not in {t["topic_id"] for t in topics}:
             raise ValueError("Unknown business workflow")
         info = f"""# Fusion Data · {pillar}
 
-Mở {pillar}.html bằng trình duyệt để xem workspace. Chọn Hành động → Vì sao cần xử lý.
+Mở {pillar}.html bằng trình duyệt. Chọn Hành động → Trung tâm hành động để thử quy trình và xuất kết quả JSON.
+Mở Vì sao cần xử lý để xem quy tắc của từng nhắc việc.
 Có thể lọc ưu tiên và soạn thư nháp ngoại tuyến. Bản web dùng chung giao diện và dữ liệu minh họa của bốn phân hệ.
 CSV và JSON chỉ chứa dữ liệu DEV của {pillar}. Không có dữ liệu phiên làm việc hoặc khóa xác thực.
 

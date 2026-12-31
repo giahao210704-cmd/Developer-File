@@ -550,6 +550,17 @@ function Chat({
     async function answerQuestion() {
       let answer: string
       let response: Advice | undefined
+      let shown = ''
+      let renderedAt = 0
+      const onFrame = (answer: Advice) => {
+        if (!canReadLayer(b.app, areaWidget(b.domain, answer), role))
+          throw Error(tr('Access restricted'))
+        if ((!shown || performance.now() - renderedAt >= 45) && !request.signal.aborted) {
+          renderedAt = performance.now()
+          shown = answer.text
+          write([...prev, { ...reply, text: shown }])
+        }
+      }
       try {
         if (offline()) {
           const records = /\ball\b|tất cả|toàn bộ|tổng|すべて|جميع/i.test(q) ? b.records : [match]
@@ -567,6 +578,7 @@ function Chat({
               last.buffer === b.buffer
               ? last.answer.topicId
               : undefined,
+            onFrame,
           )
           if (request.signal.aborted) return
           if (!canReadLayer(b.app, areaWidget(b.domain, response), role))
@@ -585,11 +597,11 @@ function Chat({
         }
         return
       }
-      let n = 0
+      let n = shown.length
       function tick() {
         if (request.signal.aborted) return
         // Avoid rendering half a surrogate pair while revealing the answer.
-        n += 7
+        n += Math.max(10, Math.ceil(answer.length / 32))
         if (n < answer.length && /[\uD800-\uDBFF]/.test(answer.charAt(n - 1))) n++
         write([...prev, { ...reply, text: answer.slice(0, n) }])
         if (n >= answer.length) {

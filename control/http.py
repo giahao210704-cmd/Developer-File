@@ -163,6 +163,31 @@ def dispatch(handler, *, connection_check=False, workspace=False, sample=False):
             503,
             {"error": "Workflow store unavailable. Verify the database configuration."},
         )
+    if (status==200 and business and handler.command=="POST" and
+            handler.headers.get("Accept")=="text/event-stream" and "widget" in result
+            and "text" in result):
+        # Stream only authorized, validated output. No unverified provider fragments.
+        handler.send_response(200)
+        if token:
+            handler.send_header("Set-Cookie","studio_dev="+token+"; HttpOnly; Path=/api/fusion; SameSite=Strict; Max-Age=28800")
+        handler.send_header("Content-Type","text/event-stream; charset=utf-8")
+        handler.send_header("Cache-Control","private, no-store, no-transform")
+        handler.send_header("X-Accel-Buffering","no")
+        handler.send_header("Connection","close")
+        handler.end_headers()
+        handler.close_connection=True
+        def emit(kind,value):
+            payload=json.dumps({"type":kind,"value":value},ensure_ascii=False)
+            handler.wfile.write(("data: "+payload+"\n\n").encode())
+            handler.wfile.flush()
+        try:
+            emit("context",dict(result,text=""))
+            for part in re.findall(r".{1,36}",result["text"],flags=re.S):
+                emit("delta",part)
+            emit("done",result["stateRevision"])
+        except (OSError,UnicodeError):
+            pass
+        return
     data = json.dumps(result).encode()
     handler.send_response(status)
     if token:

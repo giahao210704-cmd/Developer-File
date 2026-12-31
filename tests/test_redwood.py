@@ -535,6 +535,67 @@ class RedwoodUI(unittest.TestCase):
                 dialog.get_by_role("button", name="Close", exact=True).first.click()
                 expect(dialog).to_have_count(0)
 
+    def test_decision_center_approval_and_order(self):
+        p = self.p
+        p.add_init_script("localStorage.setItem('fusion.studio.locale', 'vi-VN')")
+        def workspace(d):
+            p.goto(self.url+d+"/")
+            p.locator(".bizSide [data-block=tasks]").click()
+        def button(text):
+            p.locator(".dc").get_by_role("button",name=text,exact=True).first.click()
+        workspace("cx")
+        card=p.locator(".priorityTask").nth(1)
+        expected=card.get_attribute("data-record")
+        card.locator("summary").click()
+        card.locator(".priorityFlow").click()
+        expect(p.locator(".dcGrid select").first).to_have_value(expected)
+        p.locator(".dc input[name=subject]").fill("Thảo Điền")
+        p.locator(".dc input[name=b]").fill("38")
+        button("Phân tích và kiểm tra")
+        expect(p.locator(".dcResult")).to_contain_text("Chiết khấu")
+        expect(p.locator(".dcSteps [data-state=rejected]")).to_have_count(1)
+        p.locator(".dc input[name=b]").fill("5")
+        button("Phân tích và kiểm tra")
+        button("Gửi phê duyệt")
+        expect(p.locator(".dcBadge")).to_have_text("Chờ duyệt")
+        workspace("cx")
+        p.locator(".dcLaunch").first.click()
+        p.locator(".dcCase").first.click()
+        button("Duyệt")
+        expect(p.locator(".dcSign button")).to_be_disabled()
+        p.locator(".dcSign input").first.fill("HD-DEV-001")
+        p.locator(".dcSign input[type=checkbox]").check()
+        p.locator(".dcSign button").click()
+        expect(p.locator(".dcBadge")).to_have_text("Đã ký")
+        button("Bản ghi")
+        expect(p.locator(".dcTable tbody tr")).to_have_count(7)
+        button("Phân tích")
+        p.locator(".dcAnalysis .dcPrimary").click()
+        expect(p.locator(".dcTrend")).to_be_visible()
+        for d,kind in (("erp","Invoice"),("scm","Order")):
+            workspace(d)
+            p.locator(".dcLaunch").first.click()
+            button("Bản ghi")
+            expect(p.locator(".dcTable")).to_contain_text(kind)
+        workspace("talent")
+        p.set_viewport_size({"width":390,"height":844})
+        p.locator(".dcLaunch").first.click()
+        button("Phân tích và kiểm tra")
+        button("Gửi phê duyệt")
+        button("Từ chối")
+        expect(p.locator(".dcBadge")).to_have_text("Đã từ chối")
+
+    def test_workspace_sse_matches_json(self):
+        payload=dict(command="advise",recordId="CM53068",locale="vi-VN",question="Bổ sung tồn kho")
+        url=self.url+"api/fusion/applications?business=scm"
+        answer=self.p.request.post(url,data=payload).json()
+        reply=self.p.request.post(url,headers={"Accept":"text/event-stream"},data=payload)
+        self.assertIn("text/event-stream",reply.headers["content-type"])
+        frames=[json.loads(s[6:]) for s in reply.text().splitlines() if s.startswith("data: ")]
+        self.assertEqual(frames[0]["value"]["widget"],answer["widget"])
+        self.assertEqual("".join(f["value"] for f in frames[1:-1]),answer["text"])
+        self.assertEqual(frames[-1],dict(type="done",value=answer["stateRevision"]))
+
     def test_priority_actions_and_suggested_draft(self):
         p=self.p
         for d,top in (("scm","CM53068"),("cx","0"),("talent","29"),("erp","COST")):

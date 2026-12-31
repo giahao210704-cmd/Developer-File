@@ -106,7 +106,7 @@ def handle(handler, owner, store, domain):
         raise PermissionError()
     data = json.loads(handler.rfile.read(size))
     if not isinstance(data, dict) or data.get("command") not in (
-            *READS, *PREFERENCES, *TALENT_EDITS, "start", "advance", "status", "approve", "reject", "history"):
+            *READS, *PREFERENCES, *TALENT_EDITS, "center", "start", "advance", "status", "approve", "reject", "history"):
         raise ValueError()
     if data["command"] == "history":
         return history(handler.headers, owner, store, domain, data.get("queue") is True)
@@ -124,6 +124,9 @@ def handle(handler, owner, store, domain):
     if not rows or (cmd in ("ask","blocks","start","advise","evaluate") and access.scope is not None
                     and not access.permits(site, data.get("recordId"))):
         raise PermissionError()
+    if cmd=="center":
+        from .decisions import handle as decision
+        return decision(domain,site,rows,data,access,owner,store)
     if cmd in ("advise","evaluate"):
         if data.get("domain",domain) != domain:
             raise ValueError("Mismatched workspace")

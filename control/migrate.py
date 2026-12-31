@@ -8,6 +8,8 @@ from control.storage import RunStore, check_schema
 def migrate(store):
     with store.transaction() as cur:
         check_schema(cur)
+        from . import enterprise
+        enterprise.migrate(cur,store.backend=="adb")
         if store.backend == "adb":
             cur.execute("SELECT 1 FROM user_tables WHERE table_name='STUDIO_BUSINESS_RUN'")
             if not cur.fetchone():
@@ -58,4 +60,4 @@ if __name__ == "__main__":
     ):
         raise SystemExit("A protected schema-owner job must approve ADB migration")
     migrate(RunStore(os.getenv("WORKFLOW_DB", "studio-runs.sqlite3")))
-    print("Studio schema checked and migration 002 applied")
+    print("Studio schema checked and migration 003 applied")

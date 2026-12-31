@@ -1,3 +1,4 @@
+import { DecisionCenter } from './DecisionCenter'
 import { ScenarioDesk } from './ScenarioDesk'
 import { LiveRecords } from './LiveRecords'
 import { useState } from 'react'
@@ -248,6 +249,7 @@ export function ExpertDesk({ domain, workspace: b, choose }: Props) {
                   {value && value.sample && <small>{t('Illustrative', 'Minh họa')}</small>}
                   {b && !value && <small>{tr('Access restricted')}</small>}
                 </div>
+                {b && canRead && <DecisionCenter b={b} topicId={topic.id} />}
                 <button
                   className="btn primary"
                   disabled={!!b && (!value || offline() || b.app.askEnabled === false)}

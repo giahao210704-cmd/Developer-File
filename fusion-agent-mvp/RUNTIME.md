@@ -298,3 +298,33 @@ Bản DEV mặc định chỉ dùng dữ liệu minh họa, tách theo phiên. K
 Thay SCM bằng ERP, HCM hoặc CX cho các phân hệ tương ứng. Người dùng có Actor User và Trigger Manual. Mỗi lần đọc, chạy, duyệt và xem lịch sử đều yêu cầu Fusion trả về mã bản ghi được phép. Nếu thiếu cấu hình, thiếu token hoặc Fusion từ chối thì không mở rộng phạm vi. Không dùng tài khoản quản trị thay thế.
 
 Chạy `python -m unittest discover -s tests -p 'test_operating.py'` để kiểm tra hai danh tính, bản ghi ngoài phạm vi, quyền tài khoản dịch vụ, duyệt tách người và giới hạn lịch sử bằng API thử nghiệm. Khi kết nối tenant, kiểm tra lại ánh xạ và các trường hợp này bằng danh tính thử đã được cấp quyền thực.
+
+## Trung tâm hành động
+
+Trong một workspace, chọn **Hành động → Trung tâm hành động**. Có thể mở ngay một việc từ **Vì sao cần xử lý → Mở quy trình**. Thao tác này giữ đúng bản ghi tại kho đang xem. Trong danh mục nghiệp vụ, nút **Mở quy trình** chọn trước chủ đề. Bản HTML ngoại tuyến hỗ trợ tính thử và xuất JSON. Bản có máy chủ hỗ trợ phê duyệt, lưu hồ sơ, xuất PDF và phân tích.
+
+| Phân hệ | Chủ đề | Quy trình theo nhóm | Ví dụ |
+| --- | ---: | ---: | --- |
+| ERP | 62 | 6 | Đối chiếu tổng nợ và tổng có |
+| SCM | 100 | 10 | Tính lượng thiếu theo tồn kho và mục tiêu của mã hàng |
+| HCM | 100 | 10 | Rà soát giờ làm và hồ sơ đào tạo |
+| CX | 100 | 10 | Chuyển đổi khách hàng, lập báo giá, tiếp nhận yêu cầu hỗ trợ |
+
+Mỗi chủ đề dùng tác tử và chỉ dẫn trong `data/specialists.json`, sau đó dùng quy tắc của nhóm trong `control/decision_rules.py`. Mỗi phiếu ghi nguồn, trường nhập, kết quả, mức ưu tiên và phiên bản. Kiểm tra lại các giá trị minh họa. Ngoài luồng báo giá, kết quả là hồ sơ rà soát trong DEV. Ví dụ, duyệt rà soát bảng lương chỉ ghi nhận kết quả kiểm tra. Việc tính và trả lương thuộc hệ thống payroll được cấp quyền.
+
+### Thử một báo giá trong CX
+
+1. Chọn Quản lý bán hàng, điền tên khách hàng, nhu cầu, sản phẩm và điều kiện thương mại. Thử SaaS, 10 đơn vị, 12 tháng, ngân sách 300 triệu đồng, chiết khấu 5%. Số tiền sau giảm là 136.800.000 đồng.
+2. Chọn **Phân tích và kiểm tra**. Quy tắc DEV chặn mức giảm trên 20%, biên lợi nhuận dưới 20% và giá vượt ngân sách. Sửa số liệu để xem lại. Trước khi duyệt, máy chủ đối chiếu lại giá và bản ghi nguồn.
+3. Chọn **Gửi phê duyệt**. Có thể tải lại trang, mở lại **Phiếu duyệt** và tìm phiếu theo trạng thái. Phiếu được duyệt tạo hồ sơ khách hàng, đầu mối, cơ hội và báo giá. Chỉ khi đã đánh dấu đồng ý nhận liên hệ mới có thư nháp. Người dùng có thể tải PDF và thư nháp. Hệ thống không gửi thư.
+4. Khi đã đối chiếu hợp đồng, nhập mã và đánh dấu xác nhận. Đây là xác nhận thủ công. Hệ thống không xác minh chữ ký số. Trong cùng một giao dịch, máy chủ tạo đơn SCM, thuê bao CX và hóa đơn ERP ở trạng thái nháp. Mở **Bản ghi** trong từng workspace để đối chiếu. Với hồ sơ DEV, bản ghi chia sẻ xuất hiện ở điểm mặc định của SCM. Khi ủy quyền qua Fusion, hệ thống giới hạn hiển thị theo phạm vi bản ghi của từng người và chặn đọc chéo phân hệ khi chưa có ánh xạ.
+
+### Dữ liệu, API và quyền
+
+Dùng `POST /api/fusion/applications?business=cx` với `command` là `center` và `operation` thuộc `list`, `preview`, `submit`, `approve`, `reject`, `sign`, `pdf`, `analyze`. Các mã khác là `erp`, `scm`, `talent`. Mỗi phiếu có một runId gồm 32 ký tự hex. Gửi lại cùng mã khi thử lại. Nộp phiếu cần stamp từ bản xem trước, duyệt và xác nhận cần revision hiện hành. Sau xung đột 409, lấy lại danh sách. Xem `tests/test_decision_center.py` để đối chiếu hợp đồng API và phép thử từ chối.
+
+Ở DEV cục bộ, một phiên có thể mô phỏng các vai trò. Khi có IAM, người tạo cần quyền chạy và quyền sửa workspace. Người duyệt cần quyền duyệt và phải khác người tạo. Chỉ người tạo có quyền sửa mới được xác nhận hợp đồng. Loại trừ tài khoản tự động. Nhật ký theo quyền giám sát. Tác tử và LLM không được cấp quyền ghi qua hội thoại.
+
+SQLite tự khởi tạo khi chạy DEV. Với ADB mới, quản trị viên chạy `control/schema.sql` một lần. Khi nâng cấp, dùng job có quyền quản lý schema và `STUDIO_ADB_MIGRATE=approved python -m control.migrate` với cấu hình ADB sẵn có. Không đặt quyền DDL trong máy chủ ứng dụng. Schema có nhật ký phiếu và 44 bảng FS_ gồm 24 đối tượng nghiệp vụ, 9 bảng dùng chung, 9 bảng tác tử cùng 2 bảng giá và mua sắm. Khóa ngoại gồm cả mã phân vùng. Phiên DEV sử dụng mã chủ phiên làm mã phân vùng. Cần ánh xạ tenant và mã khách hàng chính thức trước khi nhập dữ liệu thực. Bản thử nhận diện khách hàng theo tên chuẩn hóa trong cùng phân vùng. Các bảng quan hệ nhận bản ghi tạo bởi quy trình hiện có. Chúng không tự tải dữ liệu từ Oracle SaaS.
+
+Trong **Phân tích**, nhập số liệu tổng hợp để chạy dự báo theo sai số kiểm tra cuốn chiếu, hồi quy, phân cụm, kiểm tra bất thường và tối ưu ngân sách. Phân loại, tìm kiếm và hỏi đáp tra cứu danh mục nghiệp vụ bằng TF-IDF. Có thể tích hợp mô hình đã cấu hình với STUDIO_ADVISOR_MODEL. Dữ liệu phân tích là kịch bản nhập vào. Chưa có mô hình huấn luyện trên dữ liệu doanh nghiệp. Ask Oracle truyền kết quả bằng SSE sau khi kiểm tra quyền và nội dung trả về. Chỉ kết quả máy chủ xác nhận mới làm thay đổi trạng thái phiếu.

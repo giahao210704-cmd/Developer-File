@@ -16,7 +16,7 @@ def after_commit(bind, domain, command):
     # bind["owner"] is resolved by the authorization check inside the transaction.
     yield
     if domain in ("talent", "cx","erp","scm") and command in (
-        "approve","reject","assignPlan","createPlan","place","dismissReminder","restoreReminders"
+        "centerWrite","approve","reject","assignPlan","createPlan","place","dismissReminder","restoreReminders"
     ):
         with _lock:
             for listener in _subscribers.get((bind["owner"], domain), ()):

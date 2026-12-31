@@ -74,7 +74,7 @@ RETAIL_SELECT = "SELECT district,city,revenue_bn,stock_risk,readiness,fulfilment
 
 
 def check_schema(cursor):
-    """Read-only check of every relation used by the studio."""
+    """Check core relations before installing optional extensions."""
     cursor.execute(
         "SELECT run_id,owner_id,revision,payload,updated_at "
         "FROM studio_workflow_run WHERE 1=0"
@@ -107,6 +107,9 @@ class RunStore:
                 else:
                     os.close(fd)
             self.db = sqlite3.connect(path or ":memory:", check_same_thread=False)
+            self.db.execute("PRAGMA foreign_keys=ON")
+            from . import enterprise
+            enterprise.migrate(self.db.cursor(),False)
             self.db.execute(
                 "CREATE TABLE IF NOT EXISTS studio_workflow_run (run_id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,revision INTEGER NOT NULL,payload TEXT NOT NULL, updated_at DEFAULT CURRENT_TIMESTAMP)"
             )

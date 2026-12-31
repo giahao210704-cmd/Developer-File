@@ -1,3 +1,4 @@
+import { DecisionCenter } from './DecisionCenter'
 import { useState } from 'react'
 import { Bell, ChevronDown, ChevronRight, GitMerge, Mail, MessageCircle, X } from 'lucide-react'
 import type { Context } from './BusinessWorkspace'
@@ -23,6 +24,7 @@ type Props = Context & {
 export function PriorityActions({ b, open, review, ask, compose }: Props) {
   const [local, save] = useSaved<string[]>(b.key + '.reminders', [])
   const [filter, search] = useState('')
+  const [source, launch] = useState<string>()
   const [limit, expand] = useState(5)
   const [level, focus] = useState<Level | 'all'>('all')
   const [waiting, notify] = useState('')
@@ -69,6 +71,7 @@ export function PriorityActions({ b, open, review, ask, compose }: Props) {
           <Bell />
         </button>
       </div>
+      <DecisionCenter b={b} source={source} clearSource={() => launch(undefined)} />
       <div className="priorityFilter">
         {(['all', 'now', 'next', 'watch'] as const).map((l) => {
           const n = l === 'all' ? tasks.length : tasks.filter((v) => v.item.level === l).length
@@ -162,6 +165,9 @@ export function PriorityActions({ b, open, review, ask, compose }: Props) {
                     <MessageCircle size={15} /> Ask Oracle
                   </button>
                 )}
+                <button className="priorityFlow" disabled={locked} onClick={() => launch(r.id)}>
+                  {t('Open workflow', 'Mở quy trình')} <ChevronRight size={15} />
+                </button>
                 {waiting === key && (
                   <small>{t('Wait for the current reply.', 'Hãy đợi phản hồi hiện tại.')}</small>
                 )}

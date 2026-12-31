@@ -70,7 +70,7 @@ def package_runtime():
         "studio_api.py", "generation_api.py", "source_api.py", "assistant_api.py",
         "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json", "data/areas.json", "data/specialists.json", "data/pillars.json",
         "allocation/*.py", "allocation/demo.json", "allocation/definition.json",
-        "control/*.py", "control/*.sql", "control/personas.json",
+        "control/*.py", "control/*.sql", "control/assets/*.ttf", "control/assets/*.txt", "control/personas.json",
         "fusion-agent-mvp/compose.runtime.yaml", "fusion-agent-mvp/compose.robotics.yaml",
         "fusion-agent-mvp/RUNTIME.md",
         f"{gateway}/.dockerignore", f"{gateway}/Dockerfile",
@@ -132,15 +132,18 @@ def package(with_runtime=False):
     from control.area_engine import CATALOG, projections
     datasets = {f"{d}.{i}":projections(d,records(d,i),FIXTURE,{"grids":{}},0,True)
                 for d in CATALOG for i in range(len(FIXTURE["sites"]) if d=="scm" else 1)}
+    from control.decision_rules import catalog as playbooks
     from control.priorities import build
     priority = {f"{d}.{i}":build(d,i,records(d,i),FIXTURE,{"grids":{}})
                 for d in CATALOG for i in range(len(FIXTURE["sites"]) if d=="scm" else 1)}
     queue = json.dumps(priority,ensure_ascii=False).replace("<",r"\u003c")
     samples = json.dumps(datasets,ensure_ascii=False).replace("<",r"\u003c")
+    rules=json.dumps({d:playbooks(d) for d in CATALOG},ensure_ascii=False)
     for path in (OFFLINE, SYSTEMS):
         html = path.read_text(encoding="utf8")
         tag = '<script type="application/json" id="area-samples">'+samples+'</script>'
         tag += '<script type="application/json" id="priority-samples">'+queue+'</script>'
+        tag += '<script type="application/json" id="decision-samples">'+rules+'</script>'
         path.write_text(html.replace("<body>","<body>"+tag,1),encoding="utf8")
     manifest = json.loads(Path("package.json").read_text())
     manifest["scripts"] = {

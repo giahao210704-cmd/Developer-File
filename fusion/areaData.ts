@@ -170,10 +170,18 @@ export function suggestedDomain(input: string) {
   )
 }
 export type Context = { domain: Domain; site: number; recordId: string; buffer: number }
-export async function postArea(ctx: Context, body: object, signal: AbortSignal) {
+export async function postArea(
+  ctx: Context,
+  body: object,
+  signal: AbortSignal,
+  onFrame?: (answer: Advice) => void,
+) {
   const response = await fetch('/api/fusion/applications?business=' + ctx.domain, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: onFrame ? 'text/event-stream' : 'application/json',
+    },
     cache: 'no-store',
     body: JSON.stringify({ ...ctx, ...body, locale: locale() }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
@@ -189,7 +197,33 @@ export async function postArea(ctx: Context, body: object, signal: AbortSignal) 
             'تعذّر التحقق. أعد المحاولة.',
           ),
     )
-  return response.json()
+  if (!onFrame || !response.headers.get('content-type')?.includes('text/event-stream'))
+    return response.json()
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let rest = '',
+    meta: Advice | undefined
+  try {
+    for (;;) {
+      const chunk = await reader.read()
+      if (chunk.done) throw Error('Incomplete answer')
+      rest += chunk.value
+      let cut
+      while ((cut = rest.indexOf('\n\n')) >= 0) {
+        const frame = rest.slice(0, cut)
+        rest = rest.slice(cut + 2)
+        if (!frame.startsWith('data: ')) continue
+        const event = JSON.parse(frame.slice(6))
+        if (event.type === 'context' && !meta) meta = adviceSchema.parse(event.value)
+        else if (meta && event.type === 'delta' && typeof event.value === 'string') {
+          meta = { ...meta, text: meta.text + event.value }
+          onFrame(meta)
+        } else if (meta && event.type === 'done' && meta.stateRevision === event.value) return meta
+        else throw Error('Unexpected event')
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
 }
 export async function askArea(
   ctx: Context,
@@ -198,21 +232,31 @@ export async function askArea(
   layerId?: string,
   topicId?: string,
   previousTopicId?: string,
+  onFrame?: (answer: Advice) => void,
 ) {
-  const answer = adviceSchema.parse(
-    await postArea(ctx, { command: 'advise', question, layerId, topicId, previousTopicId }, signal),
+  function validate(answer: Advice) {
+    if (
+      (topicId && answer.topicId !== topicId) ||
+      (answer.topicId &&
+        (!answer.topicId.startsWith(ctx.domain + '.') ||
+          topicFor(answer.topicId)?.layerId !== answer.widget.layerId ||
+          topicFor(answer.topicId)?.specialist !== answer.specialist)) ||
+      answer.domain !== ctx.domain ||
+      answer.site !== ctx.site ||
+      (layerId && layerId !== answer.widget.layerId) ||
+      !areas(ctx.domain).some((a) => a.id === answer.widget.layerId)
+    )
+      throw Error('Unexpected workspace')
+    return answer
+  }
+  return validate(
+    adviceSchema.parse(
+      await postArea(
+        ctx,
+        { command: 'advise', question, layerId, topicId, previousTopicId },
+        signal,
+        onFrame ? (a) => onFrame(validate(a)) : undefined,
+      ),
+    ),
   )
-  if (
-    (topicId && answer.topicId !== topicId) ||
-    (answer.topicId &&
-      (!answer.topicId.startsWith(ctx.domain + '.') ||
-        topicFor(answer.topicId)?.layerId !== answer.widget.layerId ||
-        topicFor(answer.topicId)?.specialist !== answer.specialist)) ||
-    answer.domain !== ctx.domain ||
-    answer.site !== ctx.site ||
-    (layerId && layerId !== answer.widget.layerId) ||
-    !areas(ctx.domain).some((a) => a.id === answer.widget.layerId)
-  )
-    throw Error('Unexpected workspace')
-  return answer
 }
