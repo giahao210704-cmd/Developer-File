@@ -134,6 +134,7 @@
   font-weight: 650;
 }
 .dc .dcPrimary:hover:not(:disabled) {
+  color: #0c3338;
   background: #c3e9e4;
 }
 .window .dc label > :is(input, select, textarea) {
@@ -149,9 +150,13 @@
   font-size: 14px;
   border-radius: 5px;
   border: 1px solid #51727b;
-  background: #06232d;
+  background-color: #06232d;
   width: 100%;
   height: auto;
+}
+.window .dc select {
+  padding-inline-end: 30px;
+  text-overflow: ellipsis;
 }
 .dc input::placeholder {
   color: #b3c7ce;
@@ -634,12 +639,35 @@
   }
   .dcSelect {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    padding: 10px 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 8px 14px;
   }
   .dcSelect > label:first-child {
     display: flex;
+  }
+  .window .dc .dcSelect label {
+    max-width: 100%;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .dcGrid:has(select) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .dc .dcGrid select,
+  .dc .dcSelect select {
+    font-size: 14px;
+    min-height: 35px;
+  }
+  .dcNavigation {
+    overflow-x: auto;
+  }
+  .dcWorkflow .dcGrid input[type='number'] {
+    min-width: 0;
+  }
+  .dc .dcFields textarea {
+    min-height: 150px;
   }
   .dcSelect small {
     grid-column: 1/-1;

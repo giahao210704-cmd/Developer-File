@@ -580,6 +580,8 @@ class RedwoodUI(unittest.TestCase):
         workspace("talent")
         p.set_viewport_size({"width":390,"height":844})
         p.locator(".dcLaunch").first.click()
+        expect(p.locator(".dcTopic")).to_be_visible()
+        self.assertGreater(p.locator(".dcTopic").bounding_box()["width"],300)
         button("Phân tích và kiểm tra")
         button("Gửi phê duyệt")
         button("Từ chối")
