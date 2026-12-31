@@ -117,7 +117,12 @@ export async function center(b: Business, body: object, signal?: AbortSignal) {
   if (!response.ok) throw Error(String(response.status))
   return response.json()
 }
-export function useBook(b: Business, live: boolean) {
+export function useBook(b: Business, opened: boolean, watchQueue: boolean) {
+  // Let the active run recover its receipt before starting unrelated reads.
+  const enabled =
+    b.allowed &&
+    (offline() ||
+      (!b.retrying && !b.error && !b.loading && (opened || (watchQueue && !b.notice && !b.busy))))
   const q = useQuery({
     queryKey: ['decision-book', b.domain, b.site, b.scopeKey, b.version, b.app.id, b.stateRevision],
     queryFn: async ({ signal }) =>
@@ -126,16 +131,16 @@ export function useBook(b: Business, live: boolean) {
           ? JSON.parse(document.getElementById('decision-samples')!.textContent!)[b.domain]
           : await center(b, { operation: 'list' }, signal),
       ),
-    enabled: b.allowed,
+    enabled,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: true,
   })
   const refresh = q.refetch
   useEffect(() => {
-    if (!live || offline() || !b.allowed) return
+    if (!enabled || offline()) return
     return watchBusiness(b.domain, () => void refresh())
-  }, [b.domain, b.allowed, refresh, live])
+  }, [b.domain, enabled, refresh])
   return q
 }
 export function failure(e: unknown) {

@@ -427,12 +427,13 @@ export function DecisionCenter({
 }) {
   const selected = b.records.find((r) => r.id === source)
   const [opened, show] = useState('')
-  const q = useBook(b, !topicId || !!opened)
+  const q = useBook(b, !!opened || !!selected, !topicId)
   const pending = q.data?.cases.filter((c) => ['waiting', 'approved'].includes(c.phase)).length ?? 0
   return (
     <>
       <button
         type="button"
+        disabled={!offline() && (b.retrying || !!b.error || b.loading)}
         className="dcLaunch"
         onClick={() => show(topicId ?? (pending ? 'inbox' : 'flow'))}
       >
