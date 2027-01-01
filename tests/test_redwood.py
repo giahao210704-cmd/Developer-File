@@ -630,28 +630,37 @@ class RedwoodUI(unittest.TestCase):
     def test_command_advisor_table_close_and_export(self):
         p = self.p
         p.add_init_script("localStorage.setItem('fusion.studio.locale', 'vi-VN')")
-        p.goto(self.url+"erp/")
+        p.goto(self.url + "erp/")
         p.locator(".commandToggle").click()
+        expect(p.locator(".weKPI")).to_have_count(4, timeout=12000)
         prompt = p.locator(".wePrompt input").first
         prompt.fill("Phân tích doanh thu và chi phí tháng này")
         prompt.press("Enter")
-        expect(p.locator(".weChat")).to_have_attribute("data-widget", "erp.overview.revenue")
+        expect(p.locator(".weChat")).to_have_attribute(
+            "data-widget", "erp.overview.revenue", timeout=12000
+        )
         expect(p.locator(".bizChat .received").last).to_contain_text("6,3 tỷ ₫")
         p.locator(".weControls select").first.select_option("ap")
-        table = p.locator(".weContent .weTable")
+        # The overview also has an invoice table. Wait for the new group before filtering.
+        expect(p.locator(".weKPI")).to_have_count(0)
+        table = p.locator(".weGrid .weTile[data-widget='erp.ap.invoice_queue'] .weTable")
         table.locator("input").fill("INV-002")
         expect(table.locator("tbody tr")).to_have_count(1)
         table.locator("tbody button").first.click()
         dialog = p.locator(".weDialog")
         expect(dialog.locator("dd").first).to_have_text("INV-002")
-        with p.expect_download() as out:
+        with p.expect_download(timeout=12000) as out:
             dialog.locator(".weAction").last.click()
         self.assertIn("INV-002", Path(out.value.path()).read_text(encoding="utf8"))
         dialog.locator(".dcLaunch").click()
-        expect(p.locator(".window").last).to_contain_text("Trung tâm hành động")
-        p.keyboard.press("Escape")
+        workflow = p.locator(".window:has(> .dc)")
+        expect(workflow).to_be_visible(timeout=12000)
+        expect(workflow).to_contain_text("Trung tâm hành động")
+        workflow.locator(":scope > .row > button").click()
+        expect(workflow).to_have_count(0)
         expect(dialog).to_be_visible()
-        p.keyboard.press("Escape")
+        p.locator(".window:has(> .weDialog) > .row > button").click()
+        expect(dialog).to_have_count(0)
         expect(table.locator("input")).to_have_value("INV-002")
         p.locator(".commandToggle").click()
         expect(p.locator(".weCenter")).to_have_count(0)

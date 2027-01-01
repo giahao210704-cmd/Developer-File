@@ -19,7 +19,16 @@ if [[ "${RUN_TESTS:-0}" == 1 ]]; then
     python3 -m unittest discover -s tests -v 2>&1 | awk '
       { print; fflush() }
       ENVIRON["GITHUB_ACTIONS"] == "true" && /^(ERROR|FAIL): test_[[:alnum:]_]+ / {
-        print "::error title=Regression test::" $2
+        failed=$2
+        print "::error title=Regression test::" failed
+      }
+      failed && /File ".*test_[[:alnum:]_]+\.py", line [0-9]+, in test_/ {
+        # Report only source location. Keep inputs and service responses out of annotations.
+        if (match($0, /test_[[:alnum:]_]+\.py", line [0-9]+/)) {
+          split(substr($0, RSTART, RLENGTH), loc, /", line /)
+          print "::error file=tests/" loc[1] ",line=" loc[2] ",title=Test failure::" failed
+          failed=""
+        }
       }
     '
   )
