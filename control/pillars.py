@@ -93,7 +93,7 @@ def history(headers, owner, store, domain, queue):
 
 PREFERENCES = ("dismissReminder", "restoreReminders")
 TALENT_EDITS = ("place", "createPlan", "assignPlan")
-READS = ("load", "blocks", "ask", "advise", "evaluate")
+READS = ("widgets", "load", "blocks", "ask", "advise", "evaluate")
 
 
 def handle(handler, owner, store, domain):
@@ -124,6 +124,13 @@ def handle(handler, owner, store, domain):
     if not rows or (cmd in ("ask","blocks","start","advise","evaluate") and access.scope is not None
                     and not access.permits(site, data.get("recordId"))):
         raise PermissionError()
+    if cmd == "widgets":
+        from .widgets import handle as widgets
+        from .personas import values
+        grants = values(handler.headers, "X-Fusion-Privileges") if access.scope is not None else None
+        with store.transaction() as cursor:
+            state = Workspace(cursor, owner, domain, site)
+            return widgets(cursor, owner, access, domain, site, state.apply(rows), state.revision, data, grants)
     if cmd=="center":
         from .decisions import handle as decision
         return decision(domain,site,rows,data,access,owner,store)

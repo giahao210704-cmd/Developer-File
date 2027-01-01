@@ -11,6 +11,16 @@ from .personas import require
 # One object ID per owning workspace. Cross-pillar projections reference the same
 # customer, product, quote and order by ID. All changes share the caller's transaction.
 DDL = {
+    "STUDIO_WIDGET_FACT": """(
+    owner_id VARCHAR2(64) NOT NULL, pillar VARCHAR2(8) NOT NULL, site_no INTEGER NOT NULL,
+    widget_id VARCHAR2(96) NOT NULL, record_id VARCHAR2(64) NOT NULL,
+    revision INTEGER NOT NULL, payload CLOB NOT NULL CHECK(payload IS JSON),
+    PRIMARY KEY(owner_id,pillar,site_no,widget_id,record_id))""",
+    "STUDIO_WIDGET_ACCESS": """(
+    event_id VARCHAR2(32) PRIMARY KEY, owner_id VARCHAR2(64) NOT NULL,
+    pillar VARCHAR2(8) NOT NULL, site_no INTEGER NOT NULL,
+    widget_id VARCHAR2(96) NOT NULL, operation VARCHAR2(16) NOT NULL,
+    event_time VARCHAR2(32) NOT NULL)""",
     "STUDIO_ACTION_CASE": """(
     run_id VARCHAR2(32) PRIMARY KEY, owner_id VARCHAR2(64) NOT NULL,
     pillar VARCHAR2(8) NOT NULL, site_no INTEGER NOT NULL, record_id VARCHAR2(64) NOT NULL,

@@ -170,11 +170,12 @@ export function suggestedDomain(input: string) {
   )
 }
 export type Context = { domain: Domain; site: number; recordId: string; buffer: number }
-export async function postArea(
+export async function postArea<T extends { text: string; stateRevision: number } = Advice>(
   ctx: Context,
   body: object,
   signal: AbortSignal,
-  onFrame?: (answer: Advice) => void,
+  onFrame?: (answer: T) => void,
+  parse?: (value: unknown) => T,
 ) {
   const response = await fetch('/api/fusion/applications?business=' + ctx.domain, {
     method: 'POST',
@@ -197,11 +198,11 @@ export async function postArea(
             'تعذّر التحقق. أعد المحاولة.',
           ),
     )
-  if (!onFrame || !response.headers.get('content-type')?.includes('text/event-stream'))
+  if (!onFrame || !parse || !response.headers.get('content-type')?.includes('text/event-stream'))
     return response.json()
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
   let rest = '',
-    meta: Advice | undefined
+    meta: T | undefined
   try {
     for (;;) {
       const chunk = await reader.read()
@@ -213,7 +214,7 @@ export async function postArea(
         rest = rest.slice(cut + 2)
         if (!frame.startsWith('data: ')) continue
         const event = JSON.parse(frame.slice(6))
-        if (event.type === 'context' && !meta) meta = adviceSchema.parse(event.value)
+        if (event.type === 'context' && !meta) meta = parse(event.value)
         else if (meta && event.type === 'delta' && typeof event.value === 'string') {
           meta = { ...meta, text: meta.text + event.value }
           onFrame(meta)
@@ -256,6 +257,7 @@ export async function askArea(
         { command: 'advise', question, layerId, topicId, previousTopicId },
         signal,
         onFrame ? (a) => onFrame(validate(a)) : undefined,
+        (value) => validate(adviceSchema.parse(value)),
       ),
     ),
   )

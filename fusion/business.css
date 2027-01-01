@@ -1,3 +1,4 @@
+@import './widget-engine/widgets.css';
 .redFrame .systemsPage .architecture {
   max-width: 1360px;
   margin: 18px auto;

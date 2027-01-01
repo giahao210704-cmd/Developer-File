@@ -9,6 +9,7 @@ from .operating import TEAMS
 from .pillars import FIXTURE, records
 from .priorities import build
 from .scenarios import catalog
+from .widgets import GROUPS, offline_snapshot
 
 
 def bundles(folder, html, datasets):
@@ -24,14 +25,17 @@ def bundles(folder, html, datasets):
                 if item["recordId"] not in {r["id"] for r in rows}:
                     raise ValueError("Unlinked priority")
             samples.append(dict(site=i, records=rows, metrics=datasets[f"{domain}.{i}"],
-                                priorities=queue["items"]))
+                                widgets=offline_snapshot(domain,i)["panels"], priorities=queue["items"]))
         data = dict(version=1, pillar=pillar, source="DEV fixtures", workflow=queue["rule"],
-                    decisions=operations(domain),scenarios=catalog(domain), snapshots=samples)
+                    widgetGroups=[g for g in GROUPS if g["domain"]==domain], decisions=operations(domain),scenarios=catalog(domain), snapshots=samples)
         if data["workflow"]["topicId"] not in {t["topic_id"] for t in topics}:
             raise ValueError("Unknown business workflow")
         info = f"""# Fusion Data · {pillar}
 
-Mở {pillar}.html bằng trình duyệt. Chọn Hành động → Trung tâm hành động để thử quy trình và xuất kết quả JSON.
+Mở {pillar}.html bằng trình duyệt. Dùng nút Trung tâm điều hành trên thanh công cụ để xem {len(data["widgetGroups"])*4} widget.
+- widgetGroups trong data.json mô tả từng widget. snapshots[].widgets chứa dữ liệu theo kho.
+- Nhấn tiêu đề để mở chi tiết, tải báo cáo hoặc soạn bản nháp liên lạc.
+Chọn Hành động → Trung tâm hành động để thử quy trình và xuất kết quả JSON.
 Mở Vì sao cần xử lý để xem quy tắc của từng nhắc việc.
 Có thể lọc ưu tiên và soạn thư nháp ngoại tuyến. Bản web dùng chung giao diện và dữ liệu minh họa của bốn phân hệ.
 CSV và JSON chỉ chứa dữ liệu DEV của {pillar}. Không có dữ liệu phiên làm việc hoặc khóa xác thực.

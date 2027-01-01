@@ -14,7 +14,7 @@ RUN --mount=type=bind,source=.,target=/source \
     install -d -m 755 -o "$STUDIO_UID" -g "$STUDIO_UID" /data; \
     cd /source; \
     install -m 644 server.py studio_api.py generation_api.py source_api.py assistant_api.py /app/; \
-    install -m 444 data/areas.json data/specialists.json data/pillars.json data/workflow.json data/CallAPI.json data/approved-tools.json /app/data/; \
+    install -m 444 data/widgets.json data/areas.json data/specialists.json data/pillars.json data/workflow.json data/CallAPI.json data/approved-tools.json /app/data/; \
     cp -R control allocation dist /app/; \
     chmod -R u=rwX,go=rX /app/control /app/allocation /app/dist
 USER ${STUDIO_UID}:${STUDIO_UID}

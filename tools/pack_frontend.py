@@ -27,8 +27,8 @@ CONFIG = [
     "data/CallAPI.json",
     "data/approved-tools.json",
     "data/workflow.json",
-    "data/areas.json", "data/specialists.json", "data/pillars.json",
-    "control/personas.json",
+    "data/widgets.json", "data/areas.json", "data/specialists.json", "data/pillars.json",
+    "control/personas.json", "control/widget_samples.json",
     "index.html",
     "builder/index.html",
     "allocation/index.html",
@@ -68,9 +68,9 @@ def package_runtime():
     paths = [
         ".dockerignore", "deploy/Containerfile", "requirements.txt", "server.py",
         "studio_api.py", "generation_api.py", "source_api.py", "assistant_api.py",
-        "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json", "data/areas.json", "data/specialists.json", "data/pillars.json",
+        "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json", "data/widgets.json", "data/areas.json", "data/specialists.json", "data/pillars.json",
         "allocation/*.py", "allocation/demo.json", "allocation/definition.json",
-        "control/*.py", "control/*.sql", "control/assets/*.ttf", "control/assets/*.txt", "control/personas.json",
+        "control/*.py", "control/*.sql", "control/assets/*.ttf", "control/assets/*.txt", "control/personas.json", "control/widget_samples.json",
         "fusion-agent-mvp/compose.runtime.yaml", "fusion-agent-mvp/compose.robotics.yaml",
         "fusion-agent-mvp/RUNTIME.md",
         f"{gateway}/.dockerignore", f"{gateway}/Dockerfile",
@@ -136,6 +136,9 @@ def package(with_runtime=False):
     from control.priorities import build
     priority = {f"{d}.{i}":build(d,i,records(d,i),FIXTURE,{"grids":{}})
                 for d in CATALOG for i in range(len(FIXTURE["sites"]) if d=="scm" else 1)}
+    from control.widgets import offline_snapshot
+    widgets = json.dumps({k:offline_snapshot(k.split('.')[0],int(k.split('.')[1])) for k in datasets},
+                         ensure_ascii=False).replace("<",r"\u003c")
     queue = json.dumps(priority,ensure_ascii=False).replace("<",r"\u003c")
     samples = json.dumps(datasets,ensure_ascii=False).replace("<",r"\u003c")
     rules=json.dumps({d:playbooks(d) for d in CATALOG},ensure_ascii=False)
@@ -144,6 +147,7 @@ def package(with_runtime=False):
         tag = '<script type="application/json" id="area-samples">'+samples+'</script>'
         tag += '<script type="application/json" id="priority-samples">'+queue+'</script>'
         tag += '<script type="application/json" id="decision-samples">'+rules+'</script>'
+        tag += '<script type="application/json" id="widget-samples">'+widgets+'</script>'
         path.write_text(html.replace("<body>","<body>"+tag,1),encoding="utf8")
     manifest = json.loads(Path("package.json").read_text())
     manifest["scripts"] = {

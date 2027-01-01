@@ -39,6 +39,7 @@
 **/*.key
 **/*.sqlite3*
 
+!data/widgets.json
 !data/areas.json
 !data/specialists.json
 !data/pillars.json

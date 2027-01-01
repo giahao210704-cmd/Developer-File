@@ -602,6 +602,60 @@ class RedwoodUI(unittest.TestCase):
         self.assertEqual("".join(f["value"] for f in frames[1:-1]),answer["text"])
         self.assertEqual(frames[-1],dict(type="done",value=answer["stateRevision"]))
 
+    def test_command_centers_and_full_registry(self):
+        p = self.p
+        manifest = json.loads(Path("data/widgets.json").read_text(encoding="utf8"))
+        visited = set()
+        for domain in ("erp", "scm", "talent", "cx"):
+            p.goto(self.url + domain + "/?view=command")
+            expect(p.locator(".weKPI")).to_have_count(4, timeout=12000)
+            selector = p.locator(".weControls select").first
+            groups = [g for g in manifest if g["domain"] == domain]
+            expect(selector.locator("option")).to_have_count(len(groups))
+            for g in groups:
+                selector.select_option(g["id"])
+                ids = [w["widgetId"] for w in g["widgets"]]
+                tiles = p.locator(".weGrid").first.locator(".weTile")
+                expect(tiles.first).to_have_attribute("data-widget", ids[0])
+                self.assertEqual(tiles.evaluate_all("els=>els.map(e=>e.dataset.widget)"), ids)
+                visited.update(ids)
+            p.set_viewport_size({"width": 390, "height": 844})
+            p.locator(".bizSide .bizBlockHead button").last.click()
+            selector.select_option("overview")
+            expect(p.locator(".weKPI")).to_have_count(4)
+            self.assertTrue(p.locator(".weScroll").evaluate("e=>e.scrollWidth <= e.clientWidth+1"))
+            p.set_viewport_size({"width": 1440, "height": 920})
+        self.assertEqual(len(visited), 148)
+
+    def test_command_advisor_table_close_and_export(self):
+        p = self.p
+        p.add_init_script("localStorage.setItem('fusion.studio.locale', 'vi-VN')")
+        p.goto(self.url+"erp/")
+        p.locator(".commandToggle").click()
+        prompt = p.locator(".wePrompt input").first
+        prompt.fill("Phân tích doanh thu và chi phí tháng này")
+        prompt.press("Enter")
+        expect(p.locator(".weChat")).to_have_attribute("data-widget", "erp.overview.revenue")
+        expect(p.locator(".bizChat .received").last).to_contain_text("6,3 tỷ ₫")
+        p.locator(".weControls select").first.select_option("ap")
+        table = p.locator(".weContent .weTable")
+        table.locator("input").fill("INV-002")
+        expect(table.locator("tbody tr")).to_have_count(1)
+        table.locator("tbody button").first.click()
+        dialog = p.locator(".weDialog")
+        expect(dialog.locator("dd").first).to_have_text("INV-002")
+        with p.expect_download() as out:
+            dialog.locator(".weAction").last.click()
+        self.assertIn("INV-002", Path(out.value.path()).read_text(encoding="utf8"))
+        dialog.locator(".dcLaunch").click()
+        expect(p.locator(".window").last).to_contain_text("Trung tâm hành động")
+        p.keyboard.press("Escape")
+        expect(dialog).to_be_visible()
+        p.keyboard.press("Escape")
+        expect(table.locator("input")).to_have_value("INV-002")
+        p.locator(".commandToggle").click()
+        expect(p.locator(".weCenter")).to_have_count(0)
+
     def test_priority_actions_and_suggested_draft(self):
         p=self.p
         for d,top in (("scm","CM53068"),("cx","0"),("talent","29"),("erp","COST")):

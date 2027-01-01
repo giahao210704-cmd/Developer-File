@@ -69,7 +69,7 @@ export function SystemMenu({ always = false }: { always?: boolean }) {
   )
 }
 export function SystemDialog() {
-  const { app, screen, projects } = useStudio()
+  const { app, screen, projects, commandView } = useStudio()
   const [target, pick] = useState<Domain>(app.business ?? 'scm')
   const linked = projects.find((p) => p.draft.business === target)
   const facts = workspaceFacts(target)
@@ -98,7 +98,7 @@ export function SystemDialog() {
             <strong>{selected?.name ?? businessTitles[target]}</strong>
             <small>{facts.metric.insight}</small>
           </div>
-          <button onClick={() => go(target)}>
+          <button onClick={() => go(target, true, commandView)}>
             <LayoutDashboard />
             {tr('Workspace')}
             <ArrowRight />

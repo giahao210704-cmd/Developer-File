@@ -54,6 +54,7 @@ type Data = { projects: Project[]; active: string; logs: Log[]; approvals: strin
 type State = Data & {
   app: App
   screen: Screen
+  commandView?: boolean
   past: App[]
   future: App[]
   guided?: boolean
@@ -214,7 +215,10 @@ export function openSystemLayer(d: NonNullable<App['business']>, screen: Screen,
   set({ agent: agent ?? lead(state().app, d) })
   go(screen)
 }
-export function go(screen: Screen, push = true) {
+export function go(screen: Screen, push = true, command = false) {
+  const commandView =
+    isBusiness(screen) &&
+    (push ? command : new URLSearchParams(location.search).get('view') === 'command')
   if (isBusiness(screen) && state().app.business !== screen) {
     const linked = state().projects.find((p) => p.draft.business === screen)
     focusProject(linked?.draft ?? workspaceDraft(screen))
@@ -224,6 +228,7 @@ export function go(screen: Screen, push = true) {
   const app = live && project?.released ? project.released : state().app
   set({
     screen,
+    commandView,
     moduleBrowser: false,
     live,
     replyDraft: undefined,
@@ -245,7 +250,7 @@ export function go(screen: Screen, push = true) {
           : screen === 'builder'
             ? '/applications/'
             : '/' + screen + '/'
-    history.pushState(null, '', target)
+    history.pushState(null, '', target + (commandView && !offline() ? '?view=command' : ''))
   }
 }
 function focusProject(app: App, guided = false) {

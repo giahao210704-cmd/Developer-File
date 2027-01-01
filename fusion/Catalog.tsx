@@ -2,7 +2,7 @@ import { workspaceFacts, pillar, reviewNames } from './systemLink'
 import { SystemMenu } from './SystemMenu'
 import { openSystemLayer, modal } from './store'
 import thumbs from './workspaceShots.json'
-import { businessRoutes, businessTitles, businessAreas } from './business'
+import { t, businessRoutes, businessTitles, businessAreas } from './business'
 import { useState } from 'react'
 import {
   ArrowDownToLine,
@@ -279,6 +279,21 @@ export function Systems({ app }: { app: App; data: Snapshot }) {
               <small>
                 {businessAreas[screen].length} {tr('Agent sections')} · {tr(reviewNames[screen])}
               </small>
+            </button>
+          ))}
+        </div>
+        <div className="weDoors">
+          {businessRoutes.map((screen) => (
+            <button
+              key={screen}
+              onClick={() => {
+                go(screen, true, true)
+              }}
+            >
+              <span>
+                {pillar[screen]} · {t('Command center', 'Trung tâm điều hành')}
+              </span>
+              <ArrowRight size={15} />
             </button>
           ))}
         </div>

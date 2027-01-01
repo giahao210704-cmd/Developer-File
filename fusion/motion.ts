@@ -11,7 +11,7 @@ export const timing = {
   widget: 0.3,
   stagger: 0.055,
   number: 0.6,
-  chart: 0.7,
+  chart: 0.4,
   stage: 0.18,
   ease: [0.2, 0.7, 0.25, 1] as const,
 }

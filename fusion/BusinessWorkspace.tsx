@@ -1,3 +1,6 @@
+import { CommandCenter, ConversationWidget } from './widget-engine/CommandCenter'
+import { permitted, matchWidget, analyze, type Reply } from './widget-engine/registry'
+import { PanelsTopLeft } from 'lucide-react'
 import { PriorityActions } from './PriorityActions'
 import { localName } from './areaData'
 import { Diff } from './RecordChange'
@@ -478,12 +481,16 @@ function Configure({ b, open }: Context) {
 }
 type Message = { messageId: string; text: string; user: boolean }
 function Chat({
+  inCenter,
+  showWidget,
   b,
   review,
   open,
   visible,
   send,
 }: {
+  inCenter: boolean
+  showWidget: (id: string) => void
   send: Ref<(q: string, repeat?: boolean, topicId?: string) => boolean>
   b: Business
   review: (r: RecordItem, sectionId?: string) => void
@@ -495,6 +502,7 @@ function Chat({
   const [draft, type] = useState('')
   const [typing, stream] = useState(false)
   const [last, display] = useState<{ answer: Advice; buffer: number }>()
+  const [visual, setVisual] = useState<Reply>()
   const [savedSection, pin] = useState('')
   const role = useStudio((s) => s.role)
   const end = useRef(true),
@@ -523,7 +531,7 @@ function Chat({
     const el = box.current
     if (el && end.current) el.scrollTop = el.scrollHeight
     else if (typing) mark(true)
-  }, [history, visible, typing])
+  }, [history, visible, typing, visual])
   function ask(q: string, repeat = false, topicId?: string) {
     if (!b.allowed || b.app.askEnabled === false || !q.trim() || typing) return false
     const match =
@@ -539,6 +547,7 @@ function Chat({
     retry('')
     deny(false)
     display(undefined)
+    setVisual(undefined)
     pin('')
     write(prev)
     type('')
@@ -550,6 +559,7 @@ function Chat({
     async function answerQuestion() {
       let answer: string
       let response: Advice | undefined
+      let result: Reply | undefined
       let shown = ''
       let renderedAt = 0
       const onFrame = (answer: Advice) => {
@@ -562,7 +572,17 @@ function Chat({
         }
       }
       try {
-        if (offline()) {
+        const definition = !topicId && matchWidget(q, permitted(b, role), inCenter)
+        if (definition) {
+          result = await analyze({ ...b, selected: match }, definition, request.signal, (text) => {
+            if ((!shown || performance.now() - renderedAt >= 45) && !request.signal.aborted) {
+              renderedAt = performance.now()
+              shown = text
+              write([...prev, { ...reply, text }])
+            }
+          })
+          answer = result.text
+        } else if (offline()) {
           const records = /\ball\b|tất cả|toàn bộ|tổng|すべて|جميع/i.test(q) ? b.records : [match]
           answer = records.map((r) => explain(b, r)).join('\n\n')
         } else {
@@ -606,6 +626,7 @@ function Chat({
         write([...prev, { ...reply, text: answer.slice(0, n) }])
         if (n >= answer.length) {
           stream(false)
+          if (result) setVisual(result)
           if (response) display({ answer: response, buffer: b.buffer })
         } else task.current = window.setTimeout(tick, 45)
       }
@@ -634,6 +655,12 @@ function Chat({
             {m.text}
           </p>
         ))}
+        {visual &&
+          visual.stateRevision === b.stateRevision &&
+          visual.recordId === b.selected.id &&
+          permitted(b, role).some((g) =>
+            g.widgets.some((w) => w.widgetId === visual.widget.widgetId),
+          ) && <ConversationWidget reply={visual} show={showWidget} />}
         {last &&
           last.answer.site === b.site &&
           last.buffer === b.buffer &&
@@ -782,6 +809,22 @@ function Desk({
     !!agent?.roles.includes(role) &&
     agent.tools.includes('Read retail snapshot')
   const b = useBusiness(domain, site, app, version, allowed)
+  const command = useStudio((s) => !!s.commandView)
+  const [requested, focusWidget] = useState('')
+  const [opening, setOpening] = useState(0)
+  function toggleCenter(show: boolean, widget = '') {
+    if (widget) setOpening((n) => n + 1)
+    focusWidget(widget)
+    useStudio.setState({ commandView: show })
+    if (!offline()) {
+      const url = new URL(window.location.href)
+      if (show) url.searchParams.set('view', 'command')
+      else url.searchParams.delete('view')
+      window.history.replaceState(window.history.state, '', url)
+    }
+    if (show && window.innerWidth <= 950) open('closed')
+  }
+  const centerLabel = t('Command center', 'Trung tâm điều hành')
   const light = domain === 'cx' || domain === 'talent'
   const [suggested, suggestDraft] = useState(false)
   function open(mode: Mode) {
@@ -793,7 +836,7 @@ function Desk({
       ? 'tasks'
       : window.innerWidth <= 950 || (light && window.innerWidth < 1220)
         ? 'closed'
-        : light && app.summary && allowed
+        : !command && light && app.summary && allowed
           ? 'summary'
           : 'tasks',
   )
@@ -829,6 +872,17 @@ function Desk({
   const tools = (
     <>
       <SystemMenu />
+      {allowed && (
+        <button
+          className="commandToggle"
+          title={centerLabel}
+          aria-label={centerLabel}
+          aria-pressed={command}
+          onClick={() => toggleCenter(!command)}
+        >
+          <PanelsTopLeft />
+        </button>
+      )}
       {allowed && (
         <button
           className="expertToggle"
@@ -976,7 +1030,9 @@ function Desk({
     )
   return (
     <section
-      className={'biz ' + domain + (mode === 'closed' ? ' noPanel' : '')}
+      className={
+        'biz ' + domain + (command && allowed ? ' weActive' : '') + (mode === 'closed' ? ' noPanel' : '')
+      }
       data-pattern={b.patternId}
     >
       {browse && (
@@ -987,7 +1043,23 @@ function Desk({
         />
       )}
       <div className="bizMain">
-        {!light ? (
+        {command && allowed ? (
+          <CommandCenter
+            key={requested + opening + (b.scopeKey ?? '')}
+            initial={requested}
+            exit={() => toggleCenter(false)}
+            b={b}
+            choose={choose}
+            navAsk={navAsk}
+            toolbar={
+              <>
+                {nav}
+                {tools}
+              </>
+            }
+            ask={(q) => questions.current?.(q) ?? false}
+          />
+        ) : !light ? (
           <>
             <Art />
             <div className="workspaceMast">{darkTitle}</div>
@@ -1036,6 +1108,16 @@ function Desk({
             )
           )}
           {mode === 'summary' && allowed && <BusinessSummary {...c} />}
+          {mode === 'widgets' && allowed && (
+            <button className="bizSolid weLaunch" onClick={() => toggleCenter(!command)}>
+              <PanelsTopLeft />
+              <span>
+                {command
+                  ? t('Back to workspace', 'Trở về không gian làm việc')
+                  : centerLabel + ' · ' + permitted(b, role).flatMap((g) => g.widgets).length}
+              </span>
+            </button>
+          )}
           {(mode === 'sections' || mode === 'widgets') && allowed && (
             <SectionList b={b} review={review} widgets={mode === 'widgets'} showAll={showAll} />
           )}
@@ -1056,6 +1138,8 @@ function Desk({
           {allowed && (
             <Chat
               key={b.scopeKey}
+              inCenter={command}
+              showWidget={(id) => toggleCenter(true, id)}
               send={questions}
               b={b}
               review={review}

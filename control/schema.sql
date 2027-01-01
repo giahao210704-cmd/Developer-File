@@ -437,3 +437,13 @@ CREATE TABLE FS_HCM_SKILLS (
 );
 CREATE INDEX STUDIO_ACTION_INBOX ON studio_action_case(pillar,site_no,phase,owner_id);
 CREATE INDEX STUDIO_OBJ_LOOKUP ON studio_business_object(owner_id,pillar,run_id);
+CREATE TABLE STUDIO_WIDGET_FACT (
+    owner_id VARCHAR2(64) NOT NULL, pillar VARCHAR2(8) NOT NULL, site_no INTEGER NOT NULL,
+    widget_id VARCHAR2(96) NOT NULL, record_id VARCHAR2(64) NOT NULL,
+    revision INTEGER NOT NULL, payload CLOB NOT NULL CHECK(payload IS JSON),
+    PRIMARY KEY(owner_id,pillar,site_no,widget_id,record_id));
+CREATE TABLE STUDIO_WIDGET_ACCESS (
+    event_id VARCHAR2(32) PRIMARY KEY, owner_id VARCHAR2(64) NOT NULL,
+    pillar VARCHAR2(8) NOT NULL, site_no INTEGER NOT NULL,
+    widget_id VARCHAR2(96) NOT NULL, operation VARCHAR2(16) NOT NULL,
+    event_time VARCHAR2(32) NOT NULL);
