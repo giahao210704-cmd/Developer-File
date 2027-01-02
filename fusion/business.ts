@@ -24,8 +24,35 @@ export function t(en: string, vi: string) {
 }
 export const id = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
+export const importData = z
+  .object({
+    widgetId: z.string(),
+    recordId: z.string(),
+    site: z.number().int(),
+    unit: z.string(),
+    sourceRevision: z.number().int().nonnegative(),
+    stateRevision: z.number().int().nonnegative(),
+    points: z
+      .array(
+        z
+          .object({
+            label: z.string(),
+            value: z.number().finite(),
+            baseline: z.number().finite().optional(),
+            detail: z.string().optional(),
+            status: z.enum(['alert', 'pending', 'ok']).optional(),
+            target: z.string().optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(24),
+  })
+  .strict()
+export type ImportData = z.infer<typeof importData>
 const proposal = z.object({
-  kind: z.enum(['post', 'requisition', 'talentReview', 'followUp', 'edit']),
+  importData: importData.optional(),
+  kind: z.enum(['post', 'requisition', 'talentReview', 'followUp', 'edit', 'import']),
   ...changeSchema.partial().shape,
   memberships: z.array(z.string()).optional(),
   groups: z.array(z.number()).optional(),
@@ -162,6 +189,7 @@ const schema = z.object({
   canStart: z.boolean(),
   layers: layerMap.optional(),
   canDesign: z.boolean().optional(),
+  canImport: z.boolean().optional(),
   canEdit: z.boolean().optional(),
   models: z
     .array(
@@ -427,6 +455,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
         set((prev) =>
           prev.stateRevision !== next.stateRevision ||
           prev.scopeKey !== next.scopeKey ||
+          prev.canImport !== next.canImport ||
           prev.canEdit !== next.canEdit ||
           prev.canStart !== next.canStart ||
           prev.canApprove !== next.canApprove ||
@@ -504,7 +533,13 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
       wait(false)
     }
   }
-  async function send(cmd: string, record = selected, sectionId?: string, change?: RecordChange) {
+  async function send(
+    cmd: string,
+    record = selected,
+    sectionId?: string,
+    change?: RecordChange,
+    upload?: ImportData,
+  ) {
     if (!allowed && cmd === 'start') return
     if (lock.current || offline() || (cmd === 'start' && !!error)) return
     if (cmd === 'start' && pending) {
@@ -512,7 +547,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
       return
     }
     const stored = sessionStorage.getItem(runKey) ?? sessionStorage.getItem(key + '.runId')
-    const receipt = cmd === 'start' && record.runId
+    const receipt = cmd === 'start' && !upload && record.runId
     if (receipt) cmd = 'status'
     const rid = receipt || (cmd === 'start' ? id() : stored)
     if (cmd !== 'load' && !rid) return
@@ -533,6 +568,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
         await call({
           command: cmd,
           change,
+          upload,
           runId: rid,
           revision: run?.revision,
           recordId: record.id,
@@ -568,6 +604,31 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
         sessionStorage.removeItem(runKey)
         sessionStorage.removeItem(key + '.runId')
         update(undefined)
+      }
+      if (problem === '409' && cmd === 'approve') {
+        const status = runSchema.safeParse(
+          await call({ command: 'status', runId: rid }).catch(() => null),
+        )
+        if (
+          !status.success ||
+          status.data.runId !== rid ||
+          status.data.domain !== d ||
+          status.data.site !== site
+        ) {
+          reconnect(true)
+          warn(t('Checking request status…', 'Đang kiểm tra phiếu…'))
+          return
+        }
+        const latest = status.data
+        update(latest)
+        if (latest.status === 'waiting')
+          warn(
+            t(
+              'Data changed or review expired. Reject and resubmit.',
+              'Dữ liệu đã đổi hoặc phiếu hết hạn. Từ chối và gửi lại.',
+            ),
+          )
+        return
       }
       if (problem === '409' && cmd === 'start') {
         sessionStorage.removeItem(runKey)
@@ -621,6 +682,8 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
   }, [retrying, busy])
   return {
     ...snapshot,
+    previewImport: (body: object, signal: AbortSignal) =>
+      call({ ...body, command: 'previewImport' }, signal),
     editTalent,
     changeReminder,
     blocks: allowed ? projectionQuery.data?.blocks : undefined,

@@ -61,6 +61,7 @@ class Panel(Strict):
     ]
     source: Literal["database", "workspace", "sample", "workflow", "invalid", "missing", "stale"]
     points: list[Point] = Field(max_length=200)
+    reviewed: bool | None = None
     revision: int | None = None
     validUntil: int | None = None
 

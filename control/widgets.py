@@ -149,7 +149,7 @@ def projections(domain, rows, cases, objects, vi):
     return out
 
 
-def panels(domain, rows, cases, objects, facts, demo, vi=False, authorized=None):
+def panels(domain, rows, cases, objects, facts, demo, vi=False, authorized=None, metadata=None):
     # The existing workspace rows in this DEV build are illustrative. Delegated
     # identities see imported facts and real review objects only.
     live = projections(domain, rows if demo else [], cases, objects, vi)
@@ -172,7 +172,10 @@ def panels(domain, rows, cases, objects, facts, demo, vi=False, authorized=None)
             validate_points(key, points)
         except ValueError:
             points, source = [], "invalid"
-        result.append(dict(widgetId=key, patternId=w["patternId"], source=source, points=points))
+        meta = (metadata or {}).get(key, {})
+        if "validUntil" in meta and meta["validUntil"] <= time.time():
+            source, points = "stale", []
+        result.append(dict(widgetId=key, patternId=w["patternId"], source=source, points=points, **meta))
     # Align on period, never combine samples and operational data. A single
     # result serves the chart, detail sheet, advisor and export.
     by_id = {p["widgetId"]: p for p in result}
@@ -183,7 +186,8 @@ def panels(domain, rows, cases, objects, facts, demo, vi=False, authorized=None)
         if metric not in by_id or ref not in by_id:
             continue
         left, right = by_id[metric], by_id[ref]
-        if left["source"] == right["source"]:
+        if (left["source"] == right["source"] and left.get("reviewed") == right.get("reviewed")
+                and left["source"] in ("database", "sample", "workspace")):
             lookup = {p["label"]: p["value"] for p in right["points"]}
             left["points"] = [
                 (
@@ -193,7 +197,7 @@ def panels(domain, rows, cases, objects, facts, demo, vi=False, authorized=None)
                             p["value"] - lookup[p["label"]] if domain == "erp" else lookup[p["label"]]
                         ),
                     )
-                    if p["label"] in lookup
+                    if p["label"] in lookup and not (left.get("reviewed") and "baseline" in p)
                     else p
                 )
                 for p in left["points"]
@@ -237,6 +241,8 @@ def read_facts(cur, owner, domain, site, record, authorized):
             if expires is not None and type(expires) is not int:
                 raise ValueError()
             metadata[key] = {"revision": revision}
+            if payload.get("origin") == "review":
+                metadata[key]["reviewed"] = True
             if expires is not None:
                 metadata[key]["validUntil"] = expires
             facts[key] = points
@@ -298,14 +304,8 @@ def handle(cur, owner, access, domain, site, rows, revision, data, grants=None):
     book = enterprise.inbox(cur, domain, site, access, owner)
     vi = str(data.get("locale", "")).startswith("vi")
     all_panels = panels(
-        domain, rows, book["cases"], book["objects"], facts, access.scope is None, vi, authorized
+        domain, rows, book["cases"], book["objects"], facts, access.scope is None, vi, authorized, metadata
     )
-    for p in all_panels:
-        meta = metadata.get(p["widgetId"])
-        if meta:
-            p.update(meta)
-            if "validUntil" in meta and meta["validUntil"] <= time.time():
-                p.update(source="stale", points=[])
     base = dict(domain=domain, site=site, stateRevision=revision, recordId=record)
     audit(cur, owner, domain, site, key or "*", op)
     if key is None:

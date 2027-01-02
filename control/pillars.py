@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from .business_blocks import read_blocks
-from . import area_engine as engine, edits, scenarios, priorities
+from . import area_engine as engine, edits, scenarios, priorities, widget_import
 from .business_state import Workspace
 from .storage import Conflict
 from .workspace_events import after_commit, publish
@@ -93,7 +93,7 @@ def history(headers, owner, store, domain, queue):
 
 PREFERENCES = ("dismissReminder", "restoreReminders")
 TALENT_EDITS = ("place", "createPlan", "assignPlan")
-READS = ("widgets", "load", "blocks", "ask", "advise", "evaluate")
+READS = ("previewImport", "widgets", "load", "blocks", "ask", "advise", "evaluate")
 
 
 def handle(handler, owner, store, domain):
@@ -124,6 +124,18 @@ def handle(handler, owner, store, domain):
     if not rows or (cmd in ("ask","blocks","start","advise","evaluate") and access.scope is not None
                     and not access.permits(site, data.get("recordId"))):
         raise PermissionError()
+    if "upload" in data:
+        if cmd != "start" or "change" in data or not isinstance(data["upload"], dict):
+            raise ValueError()
+        widget_import.permit(store, access)
+    if cmd == "previewImport":
+        widget_import.permit(store, access)
+        item = next((r for r in rows if r["id"] == data.get("recordId")), None)
+        if not item:
+            raise ValueError()
+        with store.transaction() as cursor:
+            state = Workspace(cursor, owner, domain, site)
+            return widget_import.preview(state, domain, site, state.apply([item])[0], data, FIXTURE)
     if cmd == "widgets":
         from .widgets import handle as widgets
         from .personas import values
@@ -178,6 +190,7 @@ def handle(handler, owner, store, domain):
                 result = read_blocks(domain, site, rows, data, can_start, approve)
                 return {**result, "stateRevision":state.revision}
             result = {"patternId":domain+".records", "records":rows, "canApprove":approve,
+                      "canImport":widget_import.local(store, access) and access.may_edit,
                       "canDesign":access.design, "canEdit":access.may_edit and domain in edits.FIELDS
                       and (domain != "scm" or access.scope is None),
                       "layers":engine.projections(domain, rows, FIXTURE, state.talent(), 0, access.scope is None),
@@ -227,11 +240,15 @@ def handle(handler, owner, store, domain):
                 raise PermissionError()
             if not own and run["status"] != "waiting" and run.get("decidedBy") != owner:
                 raise PermissionError()
+            if run["proposal"]["kind"] == "import" and not widget_import.local(store, access):
+                raise PermissionError()
             if cmd == "status":
                 return visible_run(run, access, own)
             if cmd == "start":
                 if not can_start:
                     raise PermissionError()
+                if data.get("upload") != run["proposal"].get("importData"):
+                    raise Conflict()
                 previous = run["proposal"] if run["proposal"]["kind"] == "edit" else None
                 if previous:
                     if not access.may_edit:
@@ -266,7 +283,10 @@ def handle(handler, owner, store, domain):
                 raise ValueError()
             workspace = Workspace(cursor, owner, domain, site)
             item = workspace.apply([item])[0]
-            if "change" in data:
+            if "upload" in data:
+                widget_import.validate(workspace, domain, site, item, data["upload"])
+                proposal = dict(kind="import", importData=data["upload"])
+            elif "change" in data:
                 if not access.may_edit or domain not in edits.FIELDS or (domain == "scm" and access.scope is not None):
                     raise PermissionError()
                 proposal = workspace.change(domain, item, data["change"])
@@ -300,11 +320,11 @@ def handle(handler, owner, store, domain):
         if run["revision"] != data["revision"]:
             raise Conflict()
         if cmd == "advance" and state in ("read","calculate"):
-            if not can_start or (run["proposal"]["kind"]=="edit" and not access.may_edit):
+            if not can_start or (run["proposal"]["kind"] in ("edit", "import") and not access.may_edit):
                 raise PermissionError()
             if state == "read":
                 item = run["record"]
-                if run["proposal"]["kind"] != "edit":
+                if run["proposal"]["kind"] not in ("edit", "import"):
                     run["quantity"] = item.get("quantity",item.get("count",1)) + run["buffer"]
                 run["status"] = "calculate"
             else:
@@ -320,6 +340,8 @@ def handle(handler, owner, store, domain):
                     raise PermissionError()
                 # Only the committed record is a receipt, never the browser request.
                 prefix = "COUNT" if domain == "scm" and run["proposal"]["kind"] == "edit" else PREFIX[domain]
+                if run["proposal"]["kind"] == "import":
+                    prefix = "DATA"
                 run["transactionId"] = "DEV-" + prefix + "-" + secrets.token_hex(6).upper()
                 workspace = Workspace(cursor, bind["owner"], domain, site)
                 run["effect"] = workspace.approve(run, rows, FIXTURE)

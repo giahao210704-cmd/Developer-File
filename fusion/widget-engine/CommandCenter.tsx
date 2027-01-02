@@ -1,3 +1,4 @@
+import { WidgetImport } from './Import'
 import { useState, useEffect, useMemo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
@@ -112,7 +113,7 @@ export function ConversationWidget({
       <button className="weChatOpen" onClick={() => show(p.widgetId)}>
         <span>{title(def)}</span> <ArrowUpRight size={16} />
       </button>
-      <small>{sourceLabel(p.source)}</small>
+      <small>{sourceLabel(p.source, p.reviewed)}</small>
       {insight.data.text !== reply.text && (
         <p role="status">
           {t('Updated', 'Đã cập nhật')} · {insight.data.text}
@@ -130,6 +131,7 @@ export function ConversationWidget({
 
 function Detail({
   b,
+  onReview,
   panel,
   point,
   ask,
@@ -141,6 +143,7 @@ function Detail({
   point?: Point
   ask: (q: string) => boolean
   close: () => void
+  onReview: () => void
   months: number
 }) {
   const { definition: def, group } = entry(panel.widgetId)
@@ -172,7 +175,7 @@ function Detail({
   const available = !['missing', 'invalid', 'stale'].includes(panel.source)
   const [draft, edit] = useState(() =>
     [
-      title(def) + ' · ' + sourceLabel(panel.source),
+      title(def) + ' · ' + sourceLabel(panel.source, panel.reviewed),
       ...panel.points.map((p) =>
         [
           p.label,
@@ -216,7 +219,7 @@ function Detail({
     <Window title={title(def)} close={close} wide>
       <div className="weDialog wePalette">
         <div className="weSource">
-          {def.workspace} · {localName(group.title)} · {sourceLabel(panel.source)}
+          {def.workspace} · {localName(group.title)} · {sourceLabel(panel.source, panel.reviewed)}
           {panel.revision && (
             <>
               {' '}
@@ -331,6 +334,23 @@ function Detail({
             {available && panel.source !== 'database' && def.actions.includes('review_action') && (
               <DecisionCenter b={target ? { ...b, selected: target } : b} topicId={def.topicId} />
             )}
+            {b.canImport &&
+              b.canStart &&
+              !offline() &&
+              (canCount ||
+                ((panel.source === 'sample' || panel.reviewed) &&
+                  !['erp.ap.invoice_queue', 'cx.cpq.quotations'].includes(panel.widgetId))) && (
+                <WidgetImport
+                  key={stock ? target?.id : b.selected.id}
+                  b={b}
+                  panel={panel}
+                  target={stock && target ? target : b.selected}
+                  onReview={() => {
+                    close()
+                    onReview()
+                  }}
+                />
+              )}
             {def.actions.includes('export_report') && panel.points.length > 0 && (
               <>
                 <label>
@@ -377,6 +397,7 @@ function Detail({
   )
 }
 type Props = {
+  onReview: () => void
   b: Business
   navAsk: ReactNode
   toolbar: ReactNode
@@ -385,7 +406,7 @@ type Props = {
   initial: string
   exit: () => void
 }
-export function CommandCenter({ b, navAsk, toolbar, choose, ask, initial, exit }: Props) {
+export function CommandCenter({ b, onReview, navAsk, toolbar, choose, ask, initial, exit }: Props) {
   const quiet = useQuietMotion()
   const role = useStudio((s) => s.role)
   const candidates = useMemo(() => permitted(b, role), [b, role])
@@ -508,7 +529,7 @@ export function CommandCenter({ b, navAsk, toolbar, choose, ask, initial, exit }
         </div>
         {!small && (
           <footer>
-            <span>{sourceLabel(p.source)}</span>
+            <span>{sourceLabel(p.source, p.reviewed)}</span>
             <button onClick={() => open()}>
               <span>{t('Details', 'Chi tiết')}</span> <ChevronRight size={13} />
             </button>
@@ -542,7 +563,7 @@ export function CommandCenter({ b, navAsk, toolbar, choose, ask, initial, exit }
       return t('Operating cost ', 'Chi phí hoạt động ') + fmt(revenue.baseline, 'M') + '. '
     return ''
   }
-  const sources = [...new Set(showing.map((p) => sourceLabel(p.source)))]
+  const sources = [...new Set(showing.map((p) => sourceLabel(p.source, p.reviewed)))]
   return (
     <div className="weCenter wePalette">
       <div className="weTop">
@@ -726,6 +747,7 @@ export function CommandCenter({ b, navAsk, toolbar, choose, ask, initial, exit }
       )}
       {selected && !query.isError && !b.error && !b.retrying && (
         <Detail
+          onReview={onReview}
           key={[
             selected.widgetId,
             b.selected.id,

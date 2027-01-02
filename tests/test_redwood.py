@@ -602,6 +602,44 @@ class RedwoodUI(unittest.TestCase):
         self.assertEqual("".join(f["value"] for f in frames[1:-1]),answer["text"])
         self.assertEqual(frames[-1],dict(type="done",value=answer["stateRevision"]))
 
+    def test_csv_import_preview_approval_and_replay(self):
+        p = self.p
+        url = self.url + "erp/?view=command"
+        p.goto(url)
+        tile = ".weKPI[data-widget='erp.overview.revenue']"
+        p.locator(tile + " header button").click(timeout=12000)
+        form = p.locator(".weImport")
+        form.locator("summary").click()
+        with p.expect_download() as file:
+            form.get_by_text("Download template").click()
+        data = file.value.path().read_text(encoding="utf-8-sig")
+        self.assertIn("erp.overview.revenue,0,", data)
+        self.assertIn(",M,T1,100,", data)
+
+        def upload(contents):
+            form.locator("input").set_input_files(
+                dict(name="snapshot.csv", mimeType="text/csv", buffer=contents.encode())
+            )
+
+        upload(data.replace(",M,T1", ",USD,T1"))
+        expect(form.locator("[role=alert]")).to_be_visible()
+        expect(form.get_by_text("Submit for review")).to_have_count(0)
+        upload(data.replace("T1,100,", "T1,788,"))
+        expect(form.locator(".weImportRows")).to_contain_text("788")
+        form.get_by_text("Submit for review").click()
+        review = p.locator(".businessRun")
+        expect(review).to_contain_text("Await approval", timeout=12000)
+        expect(review.locator(".weImportRows")).to_contain_text("788")
+        expect(p.locator(tile)).not_to_contain_text("788")
+        p.reload()
+        expect(review.locator(".weImportRows")).to_contain_text("788", timeout=10000)
+        review.get_by_role("button", name="Approve", exact=True).click()
+        expect(review.locator(".receipt code")).to_have_text(re.compile("^DEV-DATA-"), timeout=10000)
+        expect(p.locator(tile)).to_contain_text("788", timeout=10000)
+        p.locator(tile + " header button").click()
+        expect(form).to_be_visible()
+        expect(p.locator(".weDialog")).to_contain_text("Reviewed CSV")
+
     def test_stock_count_via_widget_review_and_live_snapshot(self):
         p=self.p
         url=self.url+"scm/?view=command"

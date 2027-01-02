@@ -25,6 +25,17 @@
             "title": "Points",
             "type": "array"
           },
+          "reviewed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed"
+          },
           "revision": {
             "anyOf": [
               {

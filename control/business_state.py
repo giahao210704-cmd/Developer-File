@@ -137,6 +137,10 @@ class Workspace:
         if not item or item != run["record"]:
             raise Conflict()
         domain = run["domain"]
+        if run["proposal"]["kind"] == "import":
+            from .widget_import import commit
+            commit(self, domain, run["site"], item, run["proposal"]["importData"])
+            return {"kind": "import", "transactionId": run["transactionId"]}
         if run["proposal"]["kind"] == "edit":
             change = {k:v for k,v in run["proposal"].items() if k != "kind"}
             self.change(domain, item, change)

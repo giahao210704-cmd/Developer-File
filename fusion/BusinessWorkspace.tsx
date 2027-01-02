@@ -1,3 +1,4 @@
+import { ImportRows } from './widget-engine/Import'
 import { CommandCenter, ConversationWidget } from './widget-engine/CommandCenter'
 import { permitted, matchWidget, analyze, type Reply } from './widget-engine/registry'
 import { PanelsTopLeft } from 'lucide-react'
@@ -161,6 +162,13 @@ function explain(b: Business, r: RecordItem = b.selected) {
 }
 
 function steps(b: Business) {
+  if (b.run?.proposal?.kind === 'import')
+    return [
+      t('Read file', 'Đọc tệp'),
+      t('Check source', 'Đối chiếu nguồn'),
+      t('Await approval', 'Chờ duyệt'),
+      t('Update widget', 'Cập nhật widget'),
+    ]
   return [
     b.domain === 'scm' ? t('Read inventory', 'Đọc tồn kho') : t('Read record', 'Đọc bản ghi'),
     b.run?.proposal?.field === 'stock'
@@ -169,9 +177,11 @@ function steps(b: Business) {
         ? t('Calculate quantity', 'Tính lượng đề xuất')
         : t('Prepare recommendation', 'Lập đề xuất'),
     t('Await approval', 'Chờ duyệt'),
-    b.domain === 'scm'
-      ? t('Create requisition', 'Lập yêu cầu mua')
-      : t('Record decision', 'Ghi nhận quyết định'),
+    b.run?.proposal?.field === 'stock'
+      ? t('Update inventory', 'Cập nhật tồn kho')
+      : b.domain === 'scm'
+        ? t('Create requisition', 'Lập yêu cầu mua')
+        : t('Record decision', 'Ghi nhận quyết định'),
   ]
 }
 function RunPanel({ b }: { b: Business }) {
@@ -183,11 +193,13 @@ function RunPanel({ b }: { b: Business }) {
     <section className="businessRun" data-pattern={run.patternId} aria-live="polite">
       <div className="bizRow">
         <strong>
-          {run.proposal?.field === 'stock'
-            ? t('Inventory adjustment', 'Điều chỉnh tồn kho')
-            : b.domain === 'scm'
-              ? t('Purchase request', 'Yêu cầu mua hàng')
-              : t('Review action', 'Xem xét đề xuất')}
+          {run.proposal?.kind === 'import'
+            ? t('Widget update', 'Cập nhật widget')
+            : run.proposal?.field === 'stock'
+              ? t('Inventory adjustment', 'Điều chỉnh tồn kho')
+              : b.domain === 'scm'
+                ? t('Purchase request', 'Yêu cầu mua hàng')
+                : t('Review action', 'Xem xét đề xuất')}
         </strong>
         {b.closed && (
           <button aria-label={tr('Close')} onClick={() => b.show(false)}>
@@ -214,6 +226,7 @@ function RunPanel({ b }: { b: Business }) {
       <p>
         {label(run.record)} · {run.record.id}
       </p>
+      {run.proposal?.importData && <ImportRows data={run.proposal.importData} />}
       {run.proposal?.kind === 'edit' && <Diff change={changeSchema.parse(run.proposal)} />}
       {run.proposal?.kind === 'followUp' && (
         <p>
@@ -255,7 +268,7 @@ function RunPanel({ b }: { b: Business }) {
             </button>
             <button
               className="bizSolid"
-              disabled={b.busy || !!b.error}
+              disabled={b.busy || b.retrying}
               onClick={() => void b.send('reject')}
             >
               {tr('Reject')}
@@ -1055,6 +1068,7 @@ function Desk({
       <div className="bizMain">
         {command && allowed ? (
           <CommandCenter
+            onReview={() => open('tasks')}
             key={requested + opening + (b.scopeKey ?? '')}
             initial={requested}
             exit={() => toggleCenter(false)}

@@ -767,3 +767,77 @@
 .biz .weTable td button {
   overflow-wrap: anywhere;
 }
+.weImport {
+  border-block: 1px solid var(--rule);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.weImport summary,
+.weImport button:not(.weAction) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: #15595a;
+  font-weight: 600;
+  padding: 9px 0;
+  background: none;
+  border: 0;
+}
+.weImport summary::after {
+  content: '+';
+  margin-left: auto;
+}
+.weImport[open] summary::after {
+  content: '−';
+}
+.weImport > div,
+.weImportRows {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.weImport > div {
+  padding: 0 0 12px;
+}
+.weImport input {
+  max-width: 100%;
+  font-size: 13px;
+  width: 100%;
+  color: inherit;
+}
+.weImport input::file-selector-button {
+  cursor: pointer;
+  padding: 6px 10px;
+  border: 1px solid #a3b9b7;
+  border-radius: 5px;
+  background: white;
+  color: #154549;
+}
+.weImport [role='alert'] {
+  color: #973622;
+}
+.weImportRows ul {
+  padding: 0;
+  margin: 0;
+  max-height: 166px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.weImportRows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--rule);
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.weImportRows small {
+  display: block;
+  font-size: 12px;
+}
+.weImportRows li > div:last-child {
+  text-align: right;
+}

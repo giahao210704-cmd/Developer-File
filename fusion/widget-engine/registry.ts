@@ -90,6 +90,7 @@ const panel = z
     widgetId: text,
     patternId: pattern,
     points: z.array(point).max(200),
+    reviewed: z.boolean().optional(),
     revision: z.number().int().positive().optional(),
     validUntil: z.number().int().positive().optional(),
     source: z.enum(['stale', 'workspace', 'database', 'sample', 'workflow', 'missing', 'invalid']),
@@ -213,7 +214,8 @@ export function fmt(n: number, unit: Definition['config']['unit'], compact = tru
     }[unit]
   )
 }
-export function sourceLabel(source: Panel['source']) {
+export function sourceLabel(source: Panel['source'], reviewed = false) {
+  if (source === 'database' && reviewed) return t('Reviewed CSV', 'CSV đã duyệt')
   return {
     workspace: t('Workspace records', 'Bản ghi nội bộ'),
     stale: t('Expired snapshot', 'Dữ liệu đã hết hạn'),

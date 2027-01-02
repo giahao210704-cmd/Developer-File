@@ -39,3 +39,30 @@ The seven renderers use 37 groups and 148 registry entries. Examples are availab
 4. Remote NLU is disabled by default. Only enable after operator verification of model capability, allowed region, data transfer policy and permission to send raw questions. With the protected business overlay, the server uses OCI instance principals for Vault. Set OCI_REGION and choose STUDIO_ADVISOR_MODEL from openai, glm, gemini or oci. The first three require the corresponding OPENAI_SECRET_OCID, GLM_SECRET_OCID or GEMINI_SECRET_OCID and a model name. OCI uses STUDIO_ADVISOR_OCI_MODEL_ID and OCI_COMPARTMENT_ID. Missing references and malformed output fail closed. No customer data or keys belong in the frontend.
 
 The local evidence covers replay, rollback, stale and duplicated writes, end-to-end stock review, schema generation and mocked model isolation. Provider calls, external delivery, a multi-tenant production identity service, managed streaming and ADB DDL are outside this acceptance run.
+
+## ADR 002 · Reviewed imports for private DEV
+
+Use one bounded CSV snapshot per selected widget and record. This is a manual bridge for synthetic Jupyter data, separate from the trusted operator ETL endpoint. It is available only to human DEV operators on isolated SQLite. It never provisions infrastructure or writes to Fusion. An operator can simulate an approver in DEV. The import path refuses automated actors, viewers, delegated Fusion users and the ADB store. Keep access behind the private gateway.
+
+In a connected command center, open a KPI, expand **Import CSV**, then download the template. A template is scoped to the current selection. Keep the four binding fields unchanged. For example, on the first ERP record the file can contain these lines.
+
+~~~csv
+widgetId,site,recordId,unit,label,value,baseline,target,status,detail
+erp.overview.revenue,0,INV,M,T1,720,423,,ok,January
+erp.overview.revenue,0,INV,M,T2,754,432,,ok,February
+~~~
+
+- Use UTF-8 with a comma separator, a decimal point, at most 4 KiB and 1–24 rows. The first six fields are mandatory. One detail record is allowed for a record widget. Supply a baseline for a comparison and a target for a positive flow. Labels must be unique per target. Status may be ok, pending or alert. The template carries the registry unit. M means millions of VND and USD means millions of US dollars. CSV report exports are separate human-readable reports.
+- The proposal replaces the entire selected series. It does not change business records. A reviewed series may be replaced by another reviewed series. An authoritative ETL snapshot always requires a trusted operator, even after expiry. A later approved CSV cannot overwrite that source. The 13 current workspace and workflow projections and the two conditional projections for invoice and quotation objects are protected. The other 133 widgets support the reviewed series path.
+- For SCM Stock Level, use the separate single-row format below. The warehouse code and selected SKU must match. A changed count between 0 and 1,000,000 follows the stock correction path, with all existing checks and approvals. The stock ledger owns the resulting value.
+
+~~~csv
+warehouse,sku,count
+SCMDISFM,CM53068,17
+~~~
+
+Use the existing business JSON POST endpoint with command previewImport, including site, recordId, widgetId, csv, stateRevision and sourceRevision (0 for a new series). Preview does not persist a file or start a run. Submit the normalized importData using the upload property of start, or the stock change without its kind using change. The server validates normalized proposals independently. The user reviews the precise proposed content again in the approval panel. A transaction validates workspace state, source provenance, source revision, run version and expiry. It saves the snapshot, audit record, workspace revision, receipt and refresh event together. On conflict reject the old run and preview fresh data. On disconnect read the existing run by ID. Never restart a write automatically.
+
+No table changes are needed for this increment. The source tag is additive inside the existing projection payload. To roll back, stop new imports, finish or reject pending reviews and retain all audit records. Restore the previous application image with a compatible snapshot reader. Existing clients with strict validation must deploy with the updated API. Do not promote this local file adapter to production.
+
+Test with python -m unittest discover -s tests -p 'test_widget_import.py' and the browser test test_csv_import_preview_approval_and_replay in tests/test_redwood.py.
