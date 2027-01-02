@@ -78,7 +78,7 @@ export type Series = z.infer<typeof seriesSchema>
 export const layerMap = z.record(z.string(), seriesSchema)
 export type Layers = z.infer<typeof layerMap>
 export const changeSchema = z.object({
-  field: z.enum(['department', 'shift', 'probability', 'amount', 'discount', 'contractMonths']),
+  field: z.enum(['stock', 'department', 'shift', 'probability', 'amount', 'discount', 'contractMonths']),
   stateRevision: z.number().int().nonnegative(),
   before: z.union([z.string(), z.number()]),
   after: z.union([z.string(), z.number()]),

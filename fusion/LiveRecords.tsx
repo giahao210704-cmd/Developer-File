@@ -9,6 +9,7 @@ import { tr } from './locale'
 
 type Field = RecordChange['field']
 const fields: Record<Field, [string, string, string]> = {
+  stock: ['scm.inventory-control', 'stock', 'tồn kho'],
   department: ['talent.department-management', 'department', 'phòng ban'],
   shift: ['talent.shift-scheduling', 'shift', 'ca'],
   amount: ['cx.sales-pipeline', 'amount', 'giá trị'],
@@ -30,6 +31,7 @@ export function LiveRecords({ b, choose }: Props) {
   const [value, change] = useState('')
   const [key, pick] = useState(b.selected.id)
   const hr = b.domain === 'talent'
+  const inventory = b.domain === 'scm'
   const list = (Object.keys(fields) as Field[]).filter((k) => {
     const topic = topicFor(fields[k][0])
     const layer = areas(b.domain).find((a) => a.id === topic?.layerId)
@@ -40,24 +42,33 @@ export function LiveRecords({ b, choose }: Props) {
   const [id, en, vi] = fields[active]
   const items = b.records.filter(
     (r) =>
-      keywords(r.name).includes(keywords(query)) &&
+      keywords(r.name + ' ' + r.id).includes(keywords(query)) &&
       (!group || r.department === group || r.shift === group),
   )
   const row = items.find((r) => r.id === key) ?? items[0]
   const ready =
     !!row && !offline() && b.canEdit && !row.transactionId && b.app.askEnabled !== false && !b.busy
   const choices = options[active]
-  const max = active === 'contractMonths' ? 120 : active === 'amount' ? 1000000 : 100
+  const max = active === 'contractMonths' ? 120 : inventory || active === 'amount' ? 1000000 : 100
   function submit() {
     const target = topicFor(id)
     if (!target || !ready || !value) return
     const token = choices
       ? valueLabel(active, value)
       : value +
-        (active === 'amount' ? ' M USD' : active === 'contractMonths' ? t(' months', ' tháng') : '%')
+        (inventory
+          ? ''
+          : active === 'amount'
+            ? ' M USD'
+            : active === 'contractMonths'
+              ? t(' months', ' tháng')
+              : '%')
     choose(
       target,
-      t('Set ' + en + ' for ' + row.name + ' to ', 'Đổi ' + vi + ' của ' + row.name + ' thành ') + token,
+      t(
+        'Set ' + en + ' for ' + (inventory ? row.id : row.name) + ' to ',
+        'Đổi ' + vi + ' của ' + (inventory ? row.id : row.name) + ' thành ',
+      ) + token,
     )
   }
   return (
@@ -67,7 +78,13 @@ export function LiveRecords({ b, choose }: Props) {
           <Search size={16} />
           <input
             type="search"
-            placeholder={hr ? t('Find employee', 'Tìm nhân viên') : t('Find opportunity', 'Tìm cơ hội')}
+            placeholder={
+              inventory
+                ? t('Find SKU', 'Tìm mã hàng')
+                : hr
+                  ? t('Find employee', 'Tìm nhân viên')
+                  : t('Find opportunity', 'Tìm cơ hội')
+            }
             aria-label={tr('Search')}
             value={query}
             onChange={(e) => {
@@ -96,6 +113,8 @@ export function LiveRecords({ b, choose }: Props) {
               </optgroup>
             ))}
           </select>
+        ) : inventory ? (
+          <span className="liveTotal">{items.length} SKU</span>
         ) : (
           <span className="liveTotal">
             {items.length} {t('opportunities', 'cơ hội')} ·{' '}
@@ -118,6 +137,7 @@ export function LiveRecords({ b, choose }: Props) {
               }}
             >
               <span>
+                {inventory && r.id + ' · '}
                 {r.name}
                 <small>
                   {list
@@ -134,8 +154,12 @@ export function LiveRecords({ b, choose }: Props) {
         {row && (
           <div className="expertDetail liveDetail">
             <div>
-              {hr ? t('Employee directory', 'Danh bạ nhân viên') : t('Opportunity', 'Cơ hội')} ·{' '}
-              {t('Revision', 'Phiên bản')} {b.stateRevision}
+              {inventory
+                ? row.id
+                : hr
+                  ? t('Employee directory', 'Danh bạ nhân viên')
+                  : t('Opportunity', 'Cơ hội')}{' '}
+              · {t('Revision', 'Phiên bản')} {b.stateRevision}
             </div>
             <h3>{row.name}</h3>
             <dl>
@@ -188,14 +212,16 @@ export function LiveRecords({ b, choose }: Props) {
                       type="number"
                       value={value}
                       placeholder={
-                        active === 'amount'
-                          ? 'M USD'
-                          : active === 'contractMonths'
-                            ? t('Months', 'Tháng')
-                            : '%'
+                        inventory
+                          ? t('Units', 'Sản phẩm')
+                          : active === 'amount'
+                            ? 'M USD'
+                            : active === 'contractMonths'
+                              ? t('Months', 'Tháng')
+                              : '%'
                       }
                       min={active === 'contractMonths' ? 1 : 0}
-                      step={active === 'contractMonths' ? 1 : 0.01}
+                      step={inventory || active === 'contractMonths' ? 1 : 0.01}
                       max={max}
                       onChange={(e) => change(e.target.value)}
                     />

@@ -1,4 +1,4 @@
-"""Bounded HCM/CX proposals. No prompt, model response or client value is executable."""
+"""Bounded SCM/HCM/CX proposals. No prompt, model response or client value is executable."""
 from decimal import Decimal, ROUND_HALF_UP
 import math
 import re
@@ -9,6 +9,9 @@ from .storage import Conflict
 DEPARTMENTS = ("Operations", "Engineering", "Sales", "Finance")
 SHIFTS = ("Morning", "Afternoon", "Night", "Off")
 FIELDS = {
+    "scm": {
+        "stock": ("scm.inventory-control", "stock count|stock|on hand|ton kho thuc te|ton kho|so luong ton"),
+    },
     "talent": {
         "department": ("talent.department-management", "department|phong ban|phong|bo phan"),
         "shift": ("talent.shift-scheduling", "shift|ca lam viec|ca lam|ca"),
@@ -46,7 +49,8 @@ def validate(domain, proposal, row, revision):
         if (type(after) not in (int, float) or not 0 <= after <= 1_000_000
                 or not math.isfinite(after) or round(after, 2) != after):
             raise ValueError("Invalid numeric value")
-        if (field in ("probability", "discount") and after > 100
+        if (field == "stock" and type(after) is not int
+                or field in ("probability", "discount") and after > 100
                 or field == "contractMonths" and (type(after) is not int or not 1 <= after <= 120)):
             raise ValueError("Out of range")
     if (type(proposal["stateRevision"]) != int or proposal["stateRevision"] != revision
@@ -66,6 +70,8 @@ def parse(domain, question, row, revision):
         return None
     q = re.sub(r"^(?:(?:please|hay|vui long) )?\S+(?: nhat| chinh| doi)? +", "", q)
     name = re.escape(normalize(row["name"]))
+    if domain == "scm":
+        name = "(?:" + name + "|" + re.escape(normalize(row["id"])) + ")"
     q = re.sub(r"(?<!\w)(?:(?:for|cua|cho) )?" + name + r"(?:'s)?(?!\w)", "", q)
     q = " ".join(q.split())
     for field, (_, pattern) in FIELDS[domain].items():
@@ -79,7 +85,7 @@ def parse(domain, question, row, revision):
             options = {normalize(v): v for v in values} | dict(zip(vi, values))
             value = options.get(raw)
         else:
-            unit = {"probability": "%", "discount": "%", "amount": "m usd|million usd|trieu usd",
+            unit = {"stock": "units?|san pham|cai", "probability": "%", "discount": "%", "amount": "m usd|million usd|trieu usd",
                     "contractMonths": "months?|thang"}[field]
             number = re.fullmatch(r"([0-9]{1,7}(?:[.,]\d{1,2})?)\s*(?:" + unit + r")?", raw)
             if not number:

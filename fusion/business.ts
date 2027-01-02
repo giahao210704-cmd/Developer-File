@@ -68,6 +68,7 @@ export const runSchema = z.object({
   pattern: patternSchema.optional(),
   analysis: analysisSchema.optional(),
   canReview: z.boolean().optional(),
+  approvalExpiresAt: z.number().int().optional(),
   runId: z.string(),
   domain: z.enum(businessRoutes),
   site: z.number().int().nonnegative(),
@@ -85,6 +86,7 @@ export const runSchema = z.object({
 })
 export type Run = z.infer<typeof runSchema>
 const projection = z.object({
+  stateRevision: z.number().int().nonnegative(),
   domain: z.enum(businessRoutes),
   recordId: z.string(),
   site: z.number().int(),
@@ -243,32 +245,96 @@ export function useSaved<T>(key: string, initial: T) {
   }, [key, v])
   return [v, set] as const
 }
-export function watchBusiness(domain: Domain, refresh: () => void) {
+
+const eventSchema = z
+  .object({
+    version: z.literal(1),
+    domain: z.enum(businessRoutes),
+    site: z.number().int().nonnegative(),
+    reason: z.enum(['snapshot', 'replay', 'reset', 'current', 'update']),
+  })
+  .strict()
+type Subscription = {
+  consumers: Set<() => void>
+  dispose: () => void
+}
+const subscriptions = new Map<string, Subscription>()
+function createFeed(domain: Domain, site: number): Subscription {
   let events: EventSource | undefined
+  const consumers = new Set<() => void>()
+  let checked = Date.now()
+  function update() {
+    checked = Date.now()
+    for (const refresh of consumers) refresh()
+  }
   function connect() {
     events?.close()
     if (document.hidden) return
     if (typeof EventSource === 'undefined') {
-      refresh()
+      update()
       return
     }
-    events = new EventSource('/api/fusion/applications?business=' + domain + '&watch=1')
-    events.addEventListener('refresh', refresh)
+    const source = new EventSource(
+      '/api/fusion/applications?business=' + domain + '&watch=1&site=' + site,
+    )
+    events = source
+    let last = ''
+    source.addEventListener('refresh', (e: MessageEvent<string>) => {
+      if (
+        events !== source ||
+        document.hidden ||
+        !/^[a-f0-9]{24}\.(0|[a-f0-9]{32})$/.test(e.lastEventId)
+      )
+        return
+      try {
+        const payload = eventSchema.parse(JSON.parse(e.data))
+        if (payload.domain !== domain || payload.site !== site) return
+        if (payload.reason === 'update' && last === e.lastEventId) return
+        last = e.lastEventId
+        update()
+      } catch {
+        // A malformed notification never supplies state. Periodic reads still reconcile.
+      }
+    })
   }
   connect()
-  // Reconcile across replicas, and recover when a proxy cannot stream SSE.
-  let checked = Date.now()
   const timer = window.setInterval(() => {
-    if (document.hidden || (events?.readyState === 1 && Date.now() - checked < 15000)) return
-    checked = Date.now()
-    refresh()
+    if (!document.hidden && (events?.readyState !== 1 || Date.now() - checked >= 15000)) update()
   }, 3000)
   document.addEventListener('visibilitychange', connect)
-  return () => {
-    events?.close()
-    window.clearInterval(timer)
-    document.removeEventListener('visibilitychange', connect)
+  return {
+    consumers,
+    dispose: () => {
+      events?.close()
+      events = undefined
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', connect)
+    },
   }
+}
+export function watchBusiness(domain: Domain, refresh: () => void, site = 0) {
+  const key = domain + '.' + site
+  const feed = subscriptions.get(key) ?? createFeed(domain, site)
+  subscriptions.set(key, feed)
+  feed.consumers.add(refresh)
+  return () => {
+    feed.consumers.delete(refresh)
+    if (!feed.consumers.size) {
+      feed.dispose()
+      subscriptions.delete(key)
+    }
+  }
+}
+
+export function useExpired(seconds?: number) {
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    if (!seconds) return
+    const remaining = seconds * 1000 - Date.now()
+    const timer = window.setTimeout(() => setElapsed(seconds), Math.max(0, remaining))
+    return () => window.clearTimeout(timer)
+  }, [seconds])
+  return !seconds || seconds <= elapsed || seconds * 1000 <= Date.now()
 }
 export function useBusiness(d: Domain, site: number, app: App, version: number, allowed: boolean) {
   const appId = app.id
@@ -316,6 +382,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
     )
     if (
       data.domain !== d ||
+      data.stateRevision !== snapshot.stateRevision ||
       data.site !== site ||
       data.buffer !== buffer ||
       (!question && data.recordId !== recordId) ||
@@ -389,7 +456,7 @@ export function useBusiness(d: Domain, site: number, app: App, version: number, 
         checking = false
       }
     }
-    const unsubscribe = watchBusiness(d, refresh)
+    const unsubscribe = watchBusiness(d, refresh, site)
     return () => {
       active = false
       controller.abort()

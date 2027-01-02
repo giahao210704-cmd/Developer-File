@@ -54,6 +54,7 @@ export const decision = z.object({
     flags: z.array(z.string()).optional(),
   }),
   canReview: z.boolean().optional(),
+  approvalExpiresAt: z.number().int().optional(),
   canSign: z.boolean().optional(),
   time: z.string().optional(),
   objects: z.array(z.string()),
@@ -139,8 +140,8 @@ export function useBook(b: Business, opened: boolean, watchQueue: boolean) {
   const refresh = q.refetch
   useEffect(() => {
     if (!enabled || offline()) return
-    return watchBusiness(b.domain, () => void refresh())
-  }, [b.domain, enabled, refresh])
+    return watchBusiness(b.domain, () => void refresh(), b.site)
+  }, [b.domain, b.site, enabled, refresh])
   return q
 }
 export function failure(e: unknown) {

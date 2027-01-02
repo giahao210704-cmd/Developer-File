@@ -124,8 +124,8 @@ function Shell() {
   const { refetch: refreshBusiness, isEnabled: businessEnabled } = businessQuery
   useEffect(() => {
     if (!businessEnabled || !business) return
-    return watchBusiness(business, () => void refreshBusiness({ cancelRefetch: false }))
-  }, [business, businessEnabled, refreshBusiness, screen])
+    return watchBusiness(business, () => void refreshBusiness({ cancelRefetch: false }), site)
+  }, [business, site, businessEnabled, refreshBusiness, screen])
   const data =
     q.data &&
     app.business &&

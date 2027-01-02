@@ -2,7 +2,7 @@ import { z } from 'zod'
 import catalog from '../../data/widgets.json'
 import { areas, keywords, postArea, topicFor } from '../areaData'
 import { offline, t, type Business } from '../business'
-import { locale } from '../locale'
+import { locale, tr } from '../locale'
 import { canReadLayer, pillar } from '../systemLink'
 import type { Role } from '../schema'
 
@@ -90,7 +90,9 @@ const panel = z
     widgetId: text,
     patternId: pattern,
     points: z.array(point).max(200),
-    source: z.enum(['workspace', 'database', 'sample', 'workflow', 'missing', 'invalid']),
+    revision: z.number().int().positive().optional(),
+    validUntil: z.number().int().positive().optional(),
+    source: z.enum(['stale', 'workspace', 'database', 'sample', 'workflow', 'missing', 'invalid']),
   })
   .strict()
   .refine(
@@ -111,6 +113,9 @@ const context = z.object({
   recordId: text.optional(),
 })
 const snapshot = context.extend({ panels: z.array(panel) })
+const apiSnapshot = snapshot
+  .extend({ version: z.literal(1), readAt: z.string().datetime(), recordId: text })
+  .strict()
 const reply = context.extend({ widget: panel, text: z.string() })
 export type Reply = z.infer<typeof reply>
 function scope(b: Business) {
@@ -130,10 +135,29 @@ export async function readPanels(
   widgetId?: string,
   operation = 'read',
 ) {
-  const raw = offline()
-    ? JSON.parse(document.getElementById('widget-samples')!.textContent!)[b.domain + '.' + b.site]
-    : await postArea(scope(b), { command: 'widgets', operation, widgetId }, signal)
-  const data = snapshot.parse(raw)
+  const read = async () => {
+    const result = await fetch('/api/fusion/v1/workspaces/' + b.domain + '/snapshot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({
+        recordId: b.selected.id,
+        site: b.site,
+        stateRevision: b.stateRevision,
+        locale: locale(),
+        widgetId,
+        operation,
+      }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    })
+    if (!result.ok) throw Error(result.status === 403 ? tr('Access restricted') : String(result.status))
+    return apiSnapshot.parse(await result.json())
+  }
+  const data = offline()
+    ? snapshot.parse(
+        JSON.parse(document.getElementById('widget-samples')!.textContent!)[b.domain + '.' + b.site],
+      )
+    : await read()
   check(b, data)
   const ids = new Set(data.panels.map((x) => x.widgetId))
   if (
@@ -147,12 +171,21 @@ export async function readPanels(
 export function matchWidget(q: string, allowed: Group[], inCenter: boolean) {
   const words = ' ' + keywords(q) + ' '
   if (
-    /\b(edit|delete|change|update|approve|sua|duyet|xoa|cap nhat|dieu chinh|tang|giam xuong)\b/.test(
+    /\b(edit|delete|change|update|approve|set|doi|dat|chinh|sua|duyet|xoa|cap nhat|dieu chinh|tang|giam xuong)\b/.test(
       words,
     )
   )
     return
   const explicit = words.includes(' widget ') || words.includes(' bieu do ') || words.includes(' chart ')
+  if (
+    /\b(stock count|stock level|on hand|ton kho|inventory level)\b/.test(words) &&
+    !/\b(reorder|forecast|valuation|du bao|gia tri|bo sung|ton kho du phong)\b/.test(words)
+  ) {
+    const stock = allowed
+      .flatMap((g) => g.widgets)
+      .find((w) => w.widgetId === 'scm.inventory.stock_level')
+    if (stock) return stock
+  }
   const comparison = /doanh thu .*chi phi|revenue .*cost/.test(words)
   const ranked = allowed
     .flatMap((g) => g.widgets)
@@ -182,13 +215,22 @@ export function fmt(n: number, unit: Definition['config']['unit'], compact = tru
 }
 export function sourceLabel(source: Panel['source']) {
   return {
-    workspace: t('DEV records', 'Bản ghi DEV'),
+    workspace: t('Workspace records', 'Bản ghi nội bộ'),
+    stale: t('Expired snapshot', 'Dữ liệu đã hết hạn'),
     sample: t('Illustrative data', 'Dữ liệu minh họa'),
     database: t('Database', 'Cơ sở dữ liệu'),
     workflow: t('Workflow', 'Quy trình'),
     missing: t('No data connected', 'Chưa kết nối dữ liệu'),
     invalid: t('Invalid data', 'Dữ liệu không hợp lệ'),
   }[source]
+}
+export async function readInsight(b: Business, widgetId: string, signal: AbortSignal) {
+  const data = reply.parse(
+    await postArea(scope(b), { command: 'widgets', operation: 'analysis', widgetId }, signal),
+  )
+  check(b, data)
+  if (data.widget.widgetId !== widgetId) throw Error('Unexpected result')
+  return data
 }
 export async function analyze(
   b: Business,
@@ -205,7 +247,7 @@ export async function analyze(
   if (offline()) {
     const panels = await readPanels(b, signal)
     const widget = panels.find((p) => p.widgetId === def.widgetId)!
-    const point = widget.points.at(-1)
+    const point = widget.points.find((p) => p.recordId === b.selected.id) ?? widget.points.at(-1)
     return {
       ...scope(b),
       stateRevision: b.stateRevision,

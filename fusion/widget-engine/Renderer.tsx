@@ -434,7 +434,7 @@ export function Renderer({
   if (!panel.points.length)
     return (
       <p className="weEmpty">
-        {['missing', 'invalid'].includes(panel.source)
+        {['stale', 'missing', 'invalid'].includes(panel.source)
           ? sourceLabel(panel.source)
           : t('No items at this time', 'Hiện không có mục nào')}
       </p>

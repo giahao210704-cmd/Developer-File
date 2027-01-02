@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { Check, Circle, Clock3, Download, Mail, Send, ShieldCheck, X } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { type Business, label, id, offline, t } from './business'
+import { useExpired, type Business, label, id, offline, t } from './business'
 import { localName, topicFor } from './areaData'
 import {
   type Decision,
@@ -219,6 +219,7 @@ function Confirmation({
   const [draft, display] = useState(false)
   const quote = !!v.details.sku
   const ids = v.objects.map((k) => k.split('-')[0])
+  const expired = useExpired(v.approvalExpiresAt)
   const body = { runId: v.runId, revision: v.revision }
   return (
     <>
@@ -245,9 +246,18 @@ function Confirmation({
         </p>
       )}
       <Result v={v} rule={rule} />
+      {expired && (v.canReview || v.canSign) && (
+        <p role="status">
+          {t('Approval expired. Create a new proposal.', 'Phiếu hết hạn. Hãy tạo đề xuất mới.')}
+        </p>
+      )}
       {v.canReview && (
         <div className="dcButtons">
-          <button disabled={busy} className="dcPrimary" onClick={() => void send('approve', body)}>
+          <button
+            disabled={busy || expired}
+            className="dcPrimary"
+            onClick={() => void send('approve', body)}
+          >
             <Check />
             {t('Approve', 'Duyệt')}
           </button>
@@ -257,7 +267,7 @@ function Confirmation({
           </button>
         </div>
       )}
-      {v.canSign && (
+      {v.canSign && !expired && (
         <form
           className="dcSign"
           onSubmit={(e) => {

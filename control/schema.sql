@@ -447,3 +447,9 @@ CREATE TABLE STUDIO_WIDGET_ACCESS (
     pillar VARCHAR2(8) NOT NULL, site_no INTEGER NOT NULL,
     widget_id VARCHAR2(96) NOT NULL, operation VARCHAR2(16) NOT NULL,
     event_time VARCHAR2(32) NOT NULL);
+
+CREATE TABLE STUDIO_SYNC_EVENT (
+    owner_id VARCHAR2(64) NOT NULL, pillar VARCHAR2(8) NOT NULL, site_no INTEGER NOT NULL,
+    sequence_no INTEGER NOT NULL, event_id VARCHAR2(32) NOT NULL UNIQUE,
+    event_kind VARCHAR2(16) NOT NULL, record_id VARCHAR2(64), event_time VARCHAR2(32) NOT NULL,
+    PRIMARY KEY(owner_id,pillar,site_no,sequence_no));

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Workspace refresh v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "domain", "site", "reason"],
+  "properties": {
+    "version": {"const": 1},
+    "domain": {"enum": ["erp", "scm", "talent", "cx"]},
+    "site": {"type": "integer", "minimum": 0},
+    "reason": {"enum": ["snapshot", "update", "current", "replay", "reset"]}
+  }
+}

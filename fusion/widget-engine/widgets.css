@@ -548,6 +548,18 @@
   gap: 12px;
   min-width: 0;
 }
+.weCount {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  padding-block: 10px;
+  border-block: 1px solid var(--rule);
+}
+.weCount .weAction:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.weCount input,
 .weDialog :is(select, textarea) {
   margin: 6px 0;
   width: 100%;

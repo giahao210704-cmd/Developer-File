@@ -43,7 +43,7 @@ class Workspace:
     def apply(self, records):
         # Never mutate the shared ERP fixture. A requisition is not a stock receipt.
         changes = self.data.get("changes", {})
-        return [{**row, **self.effects.get(row["id"], {}), **changes.get(row["id"], {})}
+        return [{**row, **changes.get(row["id"], {}), **self.effects.get(row["id"], {})}
                 for row in records]
 
     def talent(self):
@@ -104,6 +104,13 @@ class Workspace:
     def change(self, domain, item, proposed):
         if item["id"] in self.effects:
             raise Conflict()
+        if domain == "scm":
+            # Imports are read projections, not the local stock ledger.
+            self.cursor.execute("SELECT 1 FROM studio_widget_fact WHERE owner_id=:own AND pillar='scm'"
+                                " AND site_no=:s AND record_id=:r AND widget_id='scm.inventory.stock_level'",
+                                dict(own=self.bind["owner"], s=int(self.bind["scope"].split(".")[1]), r=item["id"]))
+            if self.cursor.fetchone():
+                raise Conflict()
         return edits.validate(domain, proposed, item, self.revision)
 
     def proposal(self, domain, item, buffer, fixture):
@@ -135,6 +142,10 @@ class Workspace:
             self.change(domain, item, change)
             patch = self.data.setdefault("changes", {}).setdefault(key, {})
             patch[change["field"]] = change["after"]
+            if change["field"] == "discount":
+                patch["priorDiscount"] = change["before"]
+            if domain == "scm":
+                patch["quantity"] = max(0, item["target"] - patch["stock"])
             self.save()
             return {"kind": "edit", "field": change["field"], "transactionId": run["transactionId"]}
         proposed = self.proposal(domain, item, run["buffer"], fixture)

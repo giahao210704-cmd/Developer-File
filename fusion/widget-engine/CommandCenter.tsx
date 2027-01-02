@@ -30,6 +30,7 @@ import {
   readPanels,
   entry,
   sourceLabel,
+  readInsight,
   title,
   csv,
   fmt,
@@ -60,8 +61,51 @@ function period(p: Panel, months: number) {
   const kind = entry(p.widgetId).definition.config.chartType
   return kind === 'line' || kind === 'bar' ? { ...p, points: p.points.slice(-months) } : p
 }
-export function ConversationWidget({ reply, show }: { reply: Reply; show: (key: string) => void }) {
-  const p = reply.widget
+export function ConversationWidget({
+  reply,
+  show,
+  b,
+}: {
+  reply: Reply
+  show: (key: string) => void
+  b: Business
+}) {
+  const id = reply.widget.widgetId
+  // Refresh the bounded read, never resend a prompt, create a proposal, or change chat history.
+  const enabled = !offline() && b.allowed && !b.error && !b.retrying && !b.loading
+  const insight = useQuery({
+    queryKey: [
+      'chat-widget',
+      b.domain,
+      b.site,
+      b.scopeKey,
+      b.app.id,
+      b.version,
+      b.selected.id,
+      b.stateRevision,
+      id,
+      locale(),
+      reply.text,
+    ],
+    queryFn: ({ signal }) => readInsight(b, id, signal),
+    initialData: reply.stateRevision === b.stateRevision ? reply : undefined,
+    staleTime: 5000,
+    retry: false,
+    gcTime: 0,
+    enabled,
+  })
+  const refresh = insight.refetch
+  useEffect(() => {
+    if (enabled) return watchBusiness(b.domain, () => void refresh(), b.site)
+  }, [enabled, b.domain, b.site, refresh])
+  if (insight.isError || (!enabled && !offline()))
+    return (
+      <button className="bizSolid" disabled={!enabled} onClick={() => void refresh()}>
+        {t('Unable to verify data. Retry', 'Chưa xác minh được dữ liệu. Thử lại')}
+      </button>
+    )
+  if (!insight.data) return <small role="status">{tr('Loading')}</small>
+  const p = insight.data.widget
   const def = entry(p.widgetId).definition
   return (
     <article className="weChat wePalette" data-widget={p.widgetId}>
@@ -69,6 +113,11 @@ export function ConversationWidget({ reply, show }: { reply: Reply; show: (key: 
         <span>{title(def)}</span> <ArrowUpRight size={16} />
       </button>
       <small>{sourceLabel(p.source)}</small>
+      {insight.data.text !== reply.text && (
+        <p role="status">
+          {t('Updated', 'Đã cập nhật')} · {insight.data.text}
+        </p>
+      )}
       <Renderer
         panel={p}
         comparison={compare(entry(p.widgetId).group.domain)}
@@ -104,9 +153,23 @@ function Detail({
           0,
           panel.points.findIndex((p) => p.label === point.label && p.target === point.target),
         )
-      : panel.points.length - 1,
+      : panel.points.findIndex((p) => p.recordId === b.selected.id) >= 0
+        ? panel.points.findIndex((p) => p.recordId === b.selected.id)
+        : panel.points.length - 1,
   )
   const focus = panel.points[pointIndex]
+  const [count, setCount] = useState('')
+  const stock = panel.widgetId === 'scm.inventory.stock_level'
+  const target = b.records.find((r) => r.id === focus?.recordId)
+  const canCount =
+    stock &&
+    target &&
+    panel.source === 'workspace' &&
+    !target.transactionId &&
+    b.canEdit &&
+    !offline() &&
+    b.app.askEnabled !== false
+  const available = !['missing', 'invalid', 'stale'].includes(panel.source)
   const [draft, edit] = useState(() =>
     [
       title(def) + ' · ' + sourceLabel(panel.source),
@@ -154,6 +217,18 @@ function Detail({
       <div className="weDialog wePalette">
         <div className="weSource">
           {def.workspace} · {localName(group.title)} · {sourceLabel(panel.source)}
+          {panel.revision && (
+            <>
+              {' '}
+              · {t('Revision', 'Phiên bản')} {panel.revision}
+            </>
+          )}
+          {panel.validUntil && (
+            <>
+              {' '}
+              · {t('Expires', 'Hết hạn')} {new Date(panel.validUntil * 1000).toLocaleString(locale())}
+            </>
+          )}
         </div>
         <div className="weDetailGrid">
           <div>
@@ -161,7 +236,10 @@ function Detail({
               <Renderer
                 panel={panel}
                 trend={def.patternId === 'cardWidget'}
-                select={(p) => inspect(panel.points.indexOf(p))}
+                select={(p) => {
+                  setCount('')
+                  inspect(panel.points.indexOf(p))
+                }}
                 comparison={
                   group.id === 'overview' || panel.widgetId === 'scm.demand.demand_forecast'
                     ? compare(b.domain)
@@ -174,7 +252,10 @@ function Detail({
                 <select
                   value={panel.points.indexOf(focus)}
                   aria-label={t('Data point', 'Điểm dữ liệu')}
-                  onChange={(e) => inspect(+e.target.value)}
+                  onChange={(e) => {
+                    setCount('')
+                    inspect(+e.target.value)
+                  }}
                 >
                   {panel.points.map((p, i) => (
                     <option key={i} value={i}>
@@ -188,19 +269,68 @@ function Detail({
           </div>
           <aside>
             <strong>{topicFor(def.topicId)?.specialist}</strong>
-            <p>{localName(group.advice)}</p>
+            {available && <p>{localName(group.advice)}</p>}
+            {canCount && (
+              <form
+                className="weCount"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  if (
+                    target &&
+                    count &&
+                    ask(
+                      t(
+                        'Set stock for ' + target.id + ' to ',
+                        'Đổi tồn kho của ' + target.id + ' thành ',
+                      ) + count,
+                    )
+                  )
+                    close()
+                }}
+              >
+                <label>
+                  {t('Physical count', 'Số lượng kiểm kê')} · {target.id}
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000000}
+                    step={1}
+                    required
+                    value={count}
+                    placeholder={String(target.stock)}
+                    onChange={(e) => setCount(e.target.value)}
+                  />
+                </label>
+                <button
+                  className="weAction"
+                  type="submit"
+                  disabled={b.busy || !count || Number(count) === target.stock}
+                >
+                  {t('Review adjustment', 'Xem điều chỉnh')}
+                </button>
+              </form>
+            )}
             {b.app.askEnabled !== false && def.actions.includes('request_analysis') && (
               <button
                 className="weAction"
                 onClick={() => {
-                  if (ask(t('Analyze widget ', 'Phân tích widget ') + title(def))) close()
+                  if (
+                    ask(
+                      t('Analyze widget ', 'Phân tích widget ') +
+                        title(def) +
+                        (target ? ' ' + (b.domain === 'scm' ? target.id : target.name) : ''),
+                    )
+                  )
+                    close()
                 }}
               >
                 <MessagesSquare size={16} />
                 Ask Oracle
               </button>
             )}
-            {def.actions.includes('review_action') && <DecisionCenter b={b} topicId={def.topicId} />}
+            {available && panel.source !== 'database' && def.actions.includes('review_action') && (
+              <DecisionCenter b={target ? { ...b, selected: target } : b} topicId={def.topicId} />
+            )}
             {def.actions.includes('export_report') && panel.points.length > 0 && (
               <>
                 <label>
@@ -300,8 +430,18 @@ export function CommandCenter({ b, navAsk, toolbar, choose, ask, initial, exit }
     !b.loading &&
     !b.busy
   useEffect(() => {
-    if (watch) return watchBusiness(b.domain, () => void refresh())
-  }, [watch, b.domain, refresh])
+    if (watch) return watchBusiness(b.domain, () => void refresh(), b.site)
+  }, [watch, b.domain, b.site, refresh])
+  useEffect(() => {
+    const expiry = Math.min(
+      ...(query.data ?? []).flatMap((p) =>
+        p.validUntil && p.source === 'database' ? [p.validUntil * 1000] : [],
+      ),
+    )
+    if (!Number.isFinite(expiry) || expiry - Date.now() > 2147483000) return
+    const timeout = window.setTimeout(() => void refresh(), Math.max(500, expiry - Date.now() + 50))
+    return () => window.clearTimeout(timeout)
+  }, [query.data, refresh])
   const panels = useMemo(
     () => query.data?.filter((p) => candidates.includes(entry(p.widgetId).group)) ?? [],
     [query.data, candidates],
@@ -586,7 +726,13 @@ export function CommandCenter({ b, navAsk, toolbar, choose, ask, initial, exit }
       )}
       {selected && !query.isError && !b.error && !b.retrying && (
         <Detail
-          key={selected.widgetId + b.selected.id}
+          key={[
+            selected.widgetId,
+            b.selected.id,
+            selected.revision,
+            selected.source,
+            b.stateRevision,
+          ].join('.')}
           b={b}
           months={months}
           panel={period(selected, months)}

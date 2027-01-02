@@ -184,11 +184,22 @@ test('only the verified business and team endpoints receive the delegated token'
     'x-fusion-user-token': 'delegation-test-value',
     'x-fusion-privileges': 'batch-duty',
   }
-  for (const route of ['applications?business=scm', 'team', 'workflows', 'applications', 'assistant']) {
+  for (const route of [
+    'applications?business=scm',
+    'team',
+    'workflows',
+    'applications',
+    'assistant',
+    'v1/workspaces/scm/snapshot',
+    'v1/workspaces/untrusted/snapshot',
+  ]) {
     const path = url + '/api/fusion/' + route
     const trusted = await (await fetch(path, { headers })).json()
-    assert.equal(!!trusted.delegated, ['applications?business=scm', 'team'].includes(route))
-    assert.equal(!!trusted.duty, route !== 'assistant')
+    assert.equal(
+      !!trusted.delegated,
+      ['applications?business=scm', 'team', 'v1/workspaces/scm/snapshot'].includes(route),
+    )
+    assert.equal(!!trusted.duty, !['assistant', 'v1/workspaces/untrusted/snapshot'].includes(route))
     const denied = await (
       await fetch(path, { headers: { ...headers, 'x-studio-secret': 'unknown' } })
     ).json()

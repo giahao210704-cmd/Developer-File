@@ -66,6 +66,7 @@ def package_runtime():
     subprocess.run(["bash", "fusion-agent-mvp/cli/install-oracle.sh"], check=True)
     gateway = "fusion-agent-mvp/gateway"
     paths = [
+        "contracts/workspace-v1.openapi.json", "contracts/workspace-refresh.v1.json", "docs/Workspace-Sync.md",
         ".dockerignore", "deploy/Containerfile", "requirements.txt", "server.py",
         "studio_api.py", "generation_api.py", "source_api.py", "assistant_api.py",
         "data/CallAPI.json", "data/approved-tools.json", "data/workflow.json", "data/widgets.json", "data/areas.json", "data/specialists.json", "data/pillars.json",

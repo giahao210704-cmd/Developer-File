@@ -1,11 +1,19 @@
 # Optional overlay for the private IAM/ADB stack. Never attach to a public DEV ingress.
 services:
   studio:
+    build:
+      args:
+        INSTALL_OCI: "true"
     environment:
       STUDIO_ADVISOR_MODEL: ${STUDIO_ADVISOR_MODEL:-local}
-      OPENAI_API_KEY:
+      OPENAI_SECRET_OCID:
       OPENAI_MODEL:
-      GLM_API_KEY:
+      GEMINI_SECRET_OCID:
+      GEMINI_MODEL:
+      STUDIO_ADVISOR_OCI_MODEL_ID:
+      OCI_COMPARTMENT_ID:
+      OCI_REGION:
+      GLM_SECRET_OCID:
       GLM_MODEL:
       STUDIO_FUSION_ORIGIN: ${STUDIO_FUSION_ORIGIN:?Set the HTTPS origin of the Fusion tenant}
       STUDIO_BUSINESS_POLICY_DIR: /run/policies

@@ -78,7 +78,7 @@ Kết quả gồm `text`, `widget` với `layerId`, `patternId`, chuỗi số li
 
 Phân tích hỗ trợ `chain` để đọc và tổng hợp, `parallel` để tính tổng và cực đại đồng thời, `iterate` để chọn các dòng dương, `switch` để dừng khi tổng không dương và `mixed` để kết hợp. Mỗi kết quả ghi trạng thái, các bước và thời gian xử lý. Các ca thử có tên `normal`, `missing`, `failure` và `unexpected`. Phép phân tích chỉ đọc. Tạo hoặc quyết định phiếu đi qua API riêng, kiểm tra quyền và phiên bản của phiếu.
 
-Mặc định `STUDIO_ADVISOR_MODEL=local` phân loại theo từ khóa và tạo câu trả lời từ dữ liệu DEV. Trên hạ tầng riêng có xác thực proxy, dùng cấu hình trong `fusion-agent-mvp/compose.business.yaml` của kho mã nguồn. Chọn `openai` với `OPENAI_API_KEY` và `OPENAI_MODEL` hoặc `glm` với `GLM_API_KEY` và `GLM_MODEL` trong kho bí mật máy chủ. Khi bật, nhà cung cấp nhận câu hỏi nguyên văn, ngôn ngữ và danh mục chỉ số. Hãy kiểm tra chính sách dữ liệu trước khi bật. Backend tự tính số liệu, kiểm tra loại widget và giới hạn kết quả theo quyền. Mô hình không nhận token Fusion hay quyền thực hiện giao dịch.
+Mặc định `STUDIO_ADVISOR_MODEL=local` phân loại theo từ khóa và tạo câu trả lời từ dữ liệu DEV. Trên hạ tầng riêng có xác thực proxy, dùng cấu hình trong `fusion-agent-mvp/compose.business.yaml` của kho mã nguồn. Chọn `openai`, `glm`, `gemini` hoặc `oci`. Dùng tham chiếu OCI Vault trong cấu hình máy chủ theo [hướng dẫn đồng bộ](../docs/Workspace-Sync.md). Khi bật, nhà cung cấp nhận câu hỏi nguyên văn, ngôn ngữ và danh mục chỉ số. Hãy kiểm tra chính sách dữ liệu trước khi bật. Backend tự tính số liệu, kiểm tra loại widget và giới hạn kết quả theo quyền. Mô hình không nhận token Fusion hay quyền thực hiện giao dịch.
 
 ## Sáu khối trong thanh bên
 

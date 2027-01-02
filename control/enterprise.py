@@ -11,6 +11,11 @@ from .personas import require
 # One object ID per owning workspace. Cross-pillar projections reference the same
 # customer, product, quote and order by ID. All changes share the caller's transaction.
 DDL = {
+    "STUDIO_SYNC_EVENT": """(
+    owner_id VARCHAR2(64) NOT NULL, pillar VARCHAR2(8) NOT NULL, site_no INTEGER NOT NULL,
+    sequence_no INTEGER NOT NULL, event_id VARCHAR2(32) NOT NULL UNIQUE,
+    event_kind VARCHAR2(16) NOT NULL, record_id VARCHAR2(64), event_time VARCHAR2(32) NOT NULL,
+    PRIMARY KEY(owner_id,pillar,site_no,sequence_no))""",
     "STUDIO_WIDGET_FACT": """(
     owner_id VARCHAR2(64) NOT NULL, pillar VARCHAR2(8) NOT NULL, site_no INTEGER NOT NULL,
     widget_id VARCHAR2(96) NOT NULL, record_id VARCHAR2(64) NOT NULL,
@@ -101,6 +106,11 @@ def persist(cur, case, owner, actor):
         )
         if cur.rowcount != 1:
             raise Conflict()
+    from .workspace_events import publish
+    publish(cur, owner, case["domain"], case["site"], "decision", case["recordId"])
+    if case["phase"] == "signed" and case["domain"] == "cx":
+        for pillar in ("erp", "scm"):
+            publish(cur, owner, pillar, 0, "decision")
     foundation.project(cur, case, owner, actor, write)
     write(
         cur,

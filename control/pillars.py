@@ -10,7 +10,7 @@ from .business_blocks import read_blocks
 from . import area_engine as engine, edits, scenarios, priorities
 from .business_state import Workspace
 from .storage import Conflict
-from .workspace_events import after_commit
+from .workspace_events import after_commit, publish
 from .operating import access_for, TEAMS
 
 FIXTURE = json.loads((Path(__file__).resolve().parents[1] / "data" / "pillars.json").read_text())
@@ -164,6 +164,7 @@ def handle(handler, owner, store, domain):
             state = Workspace(cursor, owner, domain, site)
             if cmd in PREFERENCES:
                 state.reminders(data, domain, rows)
+                publish(cursor, owner, domain, site, "preferences")
             if cmd in TALENT_EDITS:
                 if not can_start or domain != "talent":
                     raise PermissionError()
@@ -171,17 +172,19 @@ def handle(handler, owner, store, domain):
                 if isinstance(people, list) and any(not access.permits(site, person) for person in people):
                     raise PermissionError()
                 state.edit_talent(data, FIXTURE)
+                publish(cursor, owner, domain, site, "talent")
             rows = state.apply(rows)
             if cmd in ("blocks", "ask"):
                 result = read_blocks(domain, site, rows, data, can_start, approve)
                 return {**result, "stateRevision":state.revision}
             result = {"patternId":domain+".records", "records":rows, "canApprove":approve,
-                      "canDesign":access.design, "canEdit":access.may_edit and domain in edits.FIELDS,
+                      "canDesign":access.design, "canEdit":access.may_edit and domain in edits.FIELDS
+                      and (domain != "scm" or access.scope is None),
                       "layers":engine.projections(domain, rows, FIXTURE, state.talent(), 0, access.scope is None),
                       "dismissed":[v for v in state.data.get("dismissed", []) if access.permits(site, v.split(":")[-1])],
                       "stateRevision":state.revision, "canStart":can_start, "storage":store.backend}
             result["priority"] = priorities.build(domain, site, rows, FIXTURE, state.talent())
-            if domain in edits.FIELDS:
+            if domain in ("talent", "cx"):
                 result["models"] = [m for m in scenarios.catalog(domain)
                                     if engine.experts.validate(domain,m["topicId"])["layerId"] in result["layers"]]
             if domain == "talent":
@@ -264,7 +267,7 @@ def handle(handler, owner, store, domain):
             workspace = Workspace(cursor, owner, domain, site)
             item = workspace.apply([item])[0]
             if "change" in data:
-                if not access.may_edit or domain not in edits.FIELDS:
+                if not access.may_edit or domain not in edits.FIELDS or (domain == "scm" and access.scope is not None):
                     raise PermissionError()
                 proposal = workspace.change(domain, item, data["change"])
             else:
@@ -274,7 +277,7 @@ def handle(handler, owner, store, domain):
             projection = engine.project(layer, workspace.apply([item]), FIXTURE, workspace.talent(),
                                         buffer, access.scope is None)
             analysis = engine.analyze(projection["series"],pattern)
-            if domain=="scm" and proposal["ordered"] <= 0:
+            if proposal["kind"]=="requisition" and proposal["ordered"] <= 0:
                 raise Conflict()
             run = dict(proposal=proposal,sectionId=section_id,domain=domain,site=site,runId=rid,revision=1,record=item,buffer=buffer,
                        appId=app_id, version=version,
@@ -283,6 +286,7 @@ def handle(handler, owner, store, domain):
                        approver=(TEAMS[domain] if access.scope is not None else "Business") + " Approver",history=[["read",int(time.time())]])
             cursor.execute("INSERT INTO studio_business_run (owner_id,run_id,revision,payload)"
                            " VALUES(:owner,:rid,1,:payload)",{**bind,"payload":json.dumps(run)})
+            publish(cursor, owner, domain, site, "run", item["id"])
             return visible_run(run, access, own)
         else:
             raise PermissionError()
@@ -305,12 +309,18 @@ def handle(handler, owner, store, domain):
                 run["status"] = "calculate"
             else:
                 run["status"] = "waiting"
+                run["approvalExpiresAt"] = int(time.time()) + 1800
         elif cmd in ("approve","reject") and state == "waiting":
             run["status"] = "approved" if cmd == "approve" else "rejected"
             run["decidedBy"] = owner
             if cmd == "approve":
+                if time.time() >= run.get("approvalExpiresAt", 0):
+                    raise Conflict()
+                if domain == "scm" and run["proposal"]["kind"] == "edit" and access.scope is not None:
+                    raise PermissionError()
                 # Only the committed record is a receipt, never the browser request.
-                run["transactionId"] = "DEV-" + PREFIX[domain] + "-" + secrets.token_hex(6).upper()
+                prefix = "COUNT" if domain == "scm" and run["proposal"]["kind"] == "edit" else PREFIX[domain]
+                run["transactionId"] = "DEV-" + prefix + "-" + secrets.token_hex(6).upper()
                 workspace = Workspace(cursor, bind["owner"], domain, site)
                 run["effect"] = workspace.approve(run, rows, FIXTURE)
                 run["stateRevision"] = workspace.revision
@@ -323,4 +333,5 @@ def handle(handler, owner, store, domain):
                        {**bind,"payload":json.dumps(run),"expected":run["revision"]-1})
         if cursor.rowcount != 1:
             raise Conflict()
+        publish(cursor, bind["owner"], domain, site, "run", run["record"]["id"])
         return visible_run(run, access, own)

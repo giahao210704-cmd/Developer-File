@@ -91,7 +91,10 @@ def dispatch(handler, *, connection_check=False, workspace=False, sample=False):
         if business and handler.command=="GET":
             params = parse_qs(urlsplit(handler.path).query)
             if params.get("watch") == ["1"]:
-                return workspace_events.subscribe(handler, owner, params["business"][0])
+                if len(params["business"]) != 1 or len(params.get("site", ["0"])) != 1:
+                    raise ValueError()
+                return workspace_events.subscribe(handler, owner, params["business"][0],
+                                                  int(params.get("site", ["0"])[0]))
         store = handler.server.runs
         if sample:
             if handler.command == "POST":

@@ -331,7 +331,8 @@ def handle(domain, site, rows, data, access, owner, store):
             if proposal["details"].get("flags"):
                 raise ValueError()
             case = dict(
-                proposal, runId=rid, revision=0, stamp=sig, phase="waiting", history=[], objects=[]
+                proposal, runId=rid, revision=0, stamp=sig, phase="waiting", history=[], objects=[],
+                approvalExpiresAt=int(datetime.now(timezone.utc).timestamp()) + 1800
             )
         else:
             require(case is not None)
@@ -346,6 +347,8 @@ def handle(domain, site, rows, data, access, owner, store):
                     return enterprise.visible(case, source, owner, access)
                 if case["phase"] != "approved":
                     raise Conflict()
+                if datetime.now(timezone.utc).timestamp() >= case.get("approvalExpiresAt", 0):
+                    raise Conflict()
                 case.update(contract=contract, phase="signed")
             else:
                 require(access.approve and (access.scope is None or source != owner))
@@ -359,6 +362,8 @@ def handle(domain, site, rows, data, access, owner, store):
                 if case["phase"] != "waiting":
                     raise Conflict()
                 if op == "approve":
+                    if datetime.now(timezone.utc).timestamp() >= case.get("approvalExpiresAt", 0):
+                        raise Conflict()
                     row = snapshot(domain, site, rows, cur, source, case["recordId"])
                     if stamp(plan(domain, site, row, case), row) != case["stamp"]:
                         raise Conflict()

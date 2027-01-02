@@ -1,0 +1,353 @@
+{
+  "components": {
+    "schemas": {
+      "Panel": {
+        "additionalProperties": false,
+        "properties": {
+          "patternId": {
+            "enum": [
+              "cardWidget",
+              "chartWidget",
+              "messageListWidget",
+              "changeListWidget",
+              "multiRecordWidget",
+              "recordWidget",
+              "sankeyWidget"
+            ],
+            "title": "Patternid",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "maxItems": 200,
+            "title": "Points",
+            "type": "array"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "source": {
+            "enum": [
+              "database",
+              "workspace",
+              "sample",
+              "workflow",
+              "invalid",
+              "missing",
+              "stale"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "validUntil": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validuntil"
+          },
+          "widgetId": {
+            "title": "Widgetid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "widgetId",
+          "patternId",
+          "source",
+          "points"
+        ],
+        "title": "Panel",
+        "type": "object"
+      },
+      "Point": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "label": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "recordId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recordid"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "ok",
+                  "alert"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "Point",
+        "type": "object"
+      },
+      "Read": {
+        "additionalProperties": false,
+        "properties": {
+          "locale": {
+            "default": "en-US",
+            "enum": [
+              "vi-VN",
+              "en-US",
+              "ar-AE",
+              "ja-JP"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "operation": {
+            "default": "read",
+            "enum": [
+              "read",
+              "detail",
+              "export"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "recordId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Recordid",
+            "type": "string"
+          },
+          "site": {
+            "minimum": 0.0,
+            "title": "Site",
+            "type": "integer"
+          },
+          "stateRevision": {
+            "minimum": 0.0,
+            "title": "Staterevision",
+            "type": "integer"
+          },
+          "widgetId": {
+            "anyOf": [
+              {
+                "maxLength": 96,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widgetid"
+          }
+        },
+        "required": [
+          "site",
+          "recordId",
+          "stateRevision"
+        ],
+        "title": "Read",
+        "type": "object"
+      },
+      "Snapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "enum": [
+              "erp",
+              "scm",
+              "talent",
+              "cx"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "panels": {
+            "items": {
+              "$ref": "#/components/schemas/Panel"
+            },
+            "maxItems": 40,
+            "title": "Panels",
+            "type": "array"
+          },
+          "readAt": {
+            "format": "date-time",
+            "title": "Readat",
+            "type": "string"
+          },
+          "recordId": {
+            "title": "Recordid",
+            "type": "string"
+          },
+          "site": {
+            "title": "Site",
+            "type": "integer"
+          },
+          "stateRevision": {
+            "title": "Staterevision",
+            "type": "integer"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "readAt",
+          "domain",
+          "site",
+          "stateRevision",
+          "recordId",
+          "panels"
+        ],
+        "title": "Snapshot",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Workspace snapshots",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/fusion/v1/workspaces/{domain}/snapshot": {
+      "post": {
+        "description": "Read an authorized widget set at the caller's current workspace revision.",
+        "operationId": "snapshot_api_fusion_v1_workspaces__domain__snapshot_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "enum": [
+                "erp",
+                "scm",
+                "talent",
+                "cx"
+              ],
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Read"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Refresh the workspace"
+          },
+          "422": {
+            "description": "Invalid read request"
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        },
+        "summary": "Snapshot"
+      }
+    }
+  }
+}

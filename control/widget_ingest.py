@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from .enterprise import write
+from .workspace_events import publish
 from .pillars import records, FIXTURE
 from .storage import RunStore, Conflict
 from .widgets import REGISTRY, audit, validate_points
@@ -18,7 +19,7 @@ def prepare(batch):
     seen = set()
     items = []
     for row in batch:
-        if not isinstance(row, dict) or set(row) != {
+        if not isinstance(row, dict) or set(row) - {"validUntil"} != {
             "ownerId",
             "site",
             "widgetId",
@@ -54,8 +55,18 @@ def prepare(batch):
         points = validate_points(wid, row["points"])
         if any(p.get("recordId", rid) != rid for p in points):
             raise ValueError("Cross-record snapshot")
+        if wid == "scm.inventory.stock_level" and (
+            len(points) != 1
+            or any(type(points[0].get(k)) is not int or points[0][k] < 0 for k in ("value", "baseline"))
+        ):
+            raise ValueError("Expected one stock count and threshold")
+        payload = dict(points=points, version=w["version"], unit=row["unit"])
+        if "validUntil" in row:
+            if type(row["validUntil"]) is not int or not 0 < row["validUntil"] <= 253402300799:
+                raise ValueError("Expected expiry in Unix seconds")
+            payload["validUntil"] = row["validUntil"]
         body = json.dumps(
-            dict(points=points, version=w["version"], unit=row["unit"]),
+            payload,
             allow_nan=False,
             ensure_ascii=False,
         )
@@ -86,6 +97,8 @@ def ingest(store, batch):
                     cur, "INSERT INTO studio_widget_fact VALUES (:own,:p,:s,:wid,:r,:rev,:body)", params
                 )
             audit(cur, params["own"], params["p"], params["s"], params["wid"], "ingest")
+        for scope in sorted({(i["own"], i["p"], i["s"], i["r"]) for i in items}):
+            publish(cur, *scope[:3], "import", scope[3])
     return len(items)
 
 

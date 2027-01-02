@@ -8,6 +8,7 @@ import { runSchema } from './business'
 
 export const fieldLabel = (field: RecordChange['field']) =>
   ({
+    stock: t('Stock count', 'Tồn kho thực tế'),
     department: t('Department', 'Phòng ban'),
     shift: t('Shift', 'Ca làm việc'),
     probability: t('Win probability', 'Xác suất thắng'),
@@ -29,7 +30,14 @@ export const valueLabel = (field: RecordChange['field'], value: string | number)
     }
     return t(value, labels[value] || value)
   }
-  const unit = field === 'amount' ? ' M USD' : field === 'contractMonths' ? t(' months', ' tháng') : '%'
+  const unit =
+    field === 'stock'
+      ? t(' units', ' sản phẩm')
+      : field === 'amount'
+        ? ' M USD'
+        : field === 'contractMonths'
+          ? t(' months', ' tháng')
+          : '%'
   return value.toLocaleString(locale()) + unit
 }
 export function Diff({ change }: { change: RecordChange }) {

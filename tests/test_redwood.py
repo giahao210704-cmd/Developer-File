@@ -602,6 +602,39 @@ class RedwoodUI(unittest.TestCase):
         self.assertEqual("".join(f["value"] for f in frames[1:-1]),answer["text"])
         self.assertEqual(frames[-1],dict(type="done",value=answer["stateRevision"]))
 
+    def test_stock_count_via_widget_review_and_live_snapshot(self):
+        p=self.p
+        url=self.url+"scm/?view=command"
+        p.goto(url)
+        p.locator(".weControls select").first.select_option("inventory")
+        tile=".weGrid .weTile[data-widget='scm.inventory.stock_level']"
+        table=p.locator(tile+" .weTable")
+        expect(table).to_be_visible(timeout=10000)
+        mirror=self.context.new_page()
+        mirror.goto(url)
+        mirror.locator(".weControls select").first.select_option("inventory")
+        visible=mirror.locator(tile+" tbody tr").first
+        expect(visible).to_be_visible(timeout=10000)
+        table.locator("tbody button").first.click()
+        form=p.locator(".weCount")
+        expect(form).to_contain_text("CM53068")
+        form.locator("input").fill("17")
+        form.locator("button").click()
+        expect(p.locator(".editCard")).to_contain_text("17 units",timeout=10000)
+        p.locator(".editCard button").click()
+        review=p.locator(".businessRun")
+        expect(review).to_contain_text("Await approval",timeout=12000)
+        expect(visible).not_to_contain_text("17")
+        review.get_by_role("button",name="Approve",exact=True).click()
+        expect(review.locator(".receipt code")).to_have_text(re.compile("^DEV-COUNT-"),timeout=10000)
+        expect(visible).to_contain_text("17",timeout=9000)
+        prompt=mirror.locator(".wePrompt input").first
+        prompt.fill("Stock level CM53068")
+        prompt.press("Enter")
+        expect(mirror.locator(".bizChat .received").last).to_contain_text("On hand 17",timeout=10000)
+        expect(mirror.locator(".weChat")).to_have_attribute("data-widget","scm.inventory.stock_level")
+        mirror.close()
+
     def test_command_centers_and_full_registry(self):
         p = self.p
         manifest = json.loads(Path("data/widgets.json").read_text(encoding="utf8"))

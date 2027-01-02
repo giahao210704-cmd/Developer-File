@@ -3,6 +3,7 @@ import { permitted, matchWidget, analyze, type Reply } from './widget-engine/reg
 import { PanelsTopLeft } from 'lucide-react'
 import { PriorityActions } from './PriorityActions'
 import { localName } from './areaData'
+import { useExpired } from './business'
 import { Diff } from './RecordChange'
 import { changeSchema } from './areaData'
 import { ExpertWindow } from './ExpertDesk'
@@ -162,9 +163,11 @@ function explain(b: Business, r: RecordItem = b.selected) {
 function steps(b: Business) {
   return [
     b.domain === 'scm' ? t('Read inventory', 'Đọc tồn kho') : t('Read record', 'Đọc bản ghi'),
-    b.domain === 'scm'
-      ? t('Calculate quantity', 'Tính lượng đề xuất')
-      : t('Prepare recommendation', 'Lập đề xuất'),
+    b.run?.proposal?.field === 'stock'
+      ? t('Check count', 'Kiểm tra số đếm')
+      : b.domain === 'scm'
+        ? t('Calculate quantity', 'Tính lượng đề xuất')
+        : t('Prepare recommendation', 'Lập đề xuất'),
     t('Await approval', 'Chờ duyệt'),
     b.domain === 'scm'
       ? t('Create requisition', 'Lập yêu cầu mua')
@@ -173,15 +176,18 @@ function steps(b: Business) {
 }
 function RunPanel({ b }: { b: Business }) {
   const run = b.run
+  const expired = useExpired(run?.approvalExpiresAt)
   if (!run || !b.notice) return null
   const progress = ['read', 'calculate', 'waiting', 'approved', 'rejected'].indexOf(run.status)
   return (
     <section className="businessRun" data-pattern={run.patternId} aria-live="polite">
       <div className="bizRow">
         <strong>
-          {b.domain === 'scm'
-            ? t('Purchase request', 'Yêu cầu mua hàng')
-            : t('Review action', 'Xem xét đề xuất')}
+          {run.proposal?.field === 'stock'
+            ? t('Inventory adjustment', 'Điều chỉnh tồn kho')
+            : b.domain === 'scm'
+              ? t('Purchase request', 'Yêu cầu mua hàng')
+              : t('Review action', 'Xem xét đề xuất')}
         </strong>
         {b.closed && (
           <button aria-label={tr('Close')} onClick={() => b.show(false)}>
@@ -232,12 +238,17 @@ function RunPanel({ b }: { b: Business }) {
           ? t('Business Approver', 'Người phụ trách nghiệp vụ')
           : run.approver}
       </small>
+      {run.status === 'waiting' && expired && (
+        <p role="status">
+          {t('Approval expired. Reject and resubmit.', 'Phiếu hết hạn. Từ chối và gửi lại đề xuất.')}
+        </p>
+      )}
       {run.status === 'waiting' &&
         (b.canApprove && run.canReview !== false ? (
           <div className="reviewChoices">
             <button
               className="bizSolid"
-              disabled={b.busy || !!b.error}
+              disabled={b.busy || !!b.error || expired}
               onClick={() => void b.send('approve')}
             >
               {tr('Approve')}
@@ -431,7 +442,7 @@ function Configure({ b, open }: Context) {
                     ? t('Target − on hand + reserve', 'Mục tiêu − tồn kho + dự phòng')
                     : forms[b.domain],
                   'Business Approver',
-                  'DEV · ' + forms[b.domain],
+                  forms[b.domain],
                 ][i]
               }
             </small>
@@ -656,11 +667,10 @@ function Chat({
           </p>
         ))}
         {visual &&
-          visual.stateRevision === b.stateRevision &&
           visual.recordId === b.selected.id &&
           permitted(b, role).some((g) =>
             g.widgets.some((w) => w.widgetId === visual.widget.widgetId),
-          ) && <ConversationWidget reply={visual} show={showWidget} />}
+          ) && <ConversationWidget b={b} reply={visual} show={showWidget} />}
         {last &&
           last.answer.site === b.site &&
           last.buffer === b.buffer &&
@@ -1096,16 +1106,7 @@ function Desk({
               )}
             </small>
           ) : (
-            (offline() || (!b.canStart && !b.loading)) && (
-              <small>
-                {!offline()
-                  ? tr('View only')
-                  : t(
-                      'Read only. Connect the DEV backend to run workflows.',
-                      'Chỉ xem. Cần backend DEV để chạy quy trình.',
-                    )}
-              </small>
-            )
+            !offline() && !b.canStart && !b.loading && <small>{tr('View only')}</small>
           )}
           {mode === 'summary' && allowed && <BusinessSummary {...c} />}
           {mode === 'widgets' && allowed && (

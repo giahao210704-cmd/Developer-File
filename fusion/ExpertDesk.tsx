@@ -155,13 +155,15 @@ export function ExpertDesk({ domain, workspace: b, choose }: Props) {
   const value = b && a && canRead && layerValue(b.layers, a.id, b.records, b.buffer)
   const labels = [
     ['topics', t('Business functions', 'Nghiệp vụ')],
-    ...(b && (domain === 'talent' || domain === 'cx')
+    ...(b && (domain === 'talent' || domain === 'cx' || domain === 'scm')
       ? [
           [
             'records',
             domain === 'talent'
               ? t('People & shifts', 'Nhân sự và ca làm')
-              : t('Opportunities', 'Cơ hội'),
+              : domain === 'scm'
+                ? t('Stock counts', 'Kiểm kê')
+                : t('Opportunities', 'Cơ hội'),
           ],
         ]
       : []),

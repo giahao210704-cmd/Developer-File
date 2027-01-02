@@ -190,6 +190,7 @@ function proxy(req, res, backend, identity) {
   for (const name of [
     'accept',
     'accept-language',
+    'last-event-id',
     'content-type',
     'content-length',
     'cookie',
@@ -253,9 +254,14 @@ function trustedContext(req, config) {
     'x-studio-actor',
   ]
   const path = req.url.split('?')[0]
-  if (['/api/fusion/applications', '/api/fusion/team', '/api/fusion/workflows'].includes(path))
+  const snapshot = /^\/api\/fusion\/v1\/workspaces\/(scm|erp|cx|talent)\/snapshot$/.test(path)
+  if (
+    snapshot ||
+    ['/api/fusion/applications', '/api/fusion/team', '/api/fusion/workflows'].includes(path)
+  )
     keys.push('x-fusion-privileges')
   if (
+    snapshot ||
     path === '/api/fusion/team' ||
     (path === '/api/fusion/applications' && new URLSearchParams(req.url.split('?')[1]).has('business'))
   )
